@@ -63,6 +63,10 @@ Macro StringGadget(Gadget, x, y, Width, Height, Text, Flags = 0)
   Radget::RadStringGadget(Gadget, x, y, Width, Height, Text, Flags)
 EndMacro
 
+Macro ListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Radget::RadListViewGadget(Gadget, x, y, Width, Height, Flags)
+EndMacro
+
 ;--- Eventos -------------------------------------------------------------------
 
 Macro EventType()
@@ -93,6 +97,46 @@ EndMacro
 
 Macro GetGadgetAttribute(Gadget, Attribute)
   Radget::RadGetGadgetAttribute(Gadget, Attribute)
+EndMacro
+
+Macro AddGadgetItem(Gadget, Position, Text, Image = 0, Flags = 0)
+  Radget::RadAddGadgetItem(Gadget, Position, Text, Image, Flags)
+EndMacro
+
+Macro RemoveGadgetItem(Gadget, Item)
+  Radget::RadRemoveGadgetItem(Gadget, Item)
+EndMacro
+
+Macro ClearGadgetItems(Gadget)
+  Radget::RadClearGadgetItems(Gadget)
+EndMacro
+
+Macro CountGadgetItems(Gadget)
+  Radget::RadCountGadgetItems(Gadget)
+EndMacro
+
+Macro SetGadgetItemText(Gadget, Item, Text, Column = 0)
+  Radget::RadSetGadgetItemText(Gadget, Item, Text, Column)
+EndMacro
+
+Macro GetGadgetItemText(Gadget, Item, Column = 0)
+  Radget::RadGetGadgetItemText(Gadget, Item, Column)
+EndMacro
+
+Macro SetGadgetItemState(Gadget, Item, State)
+  Radget::RadSetGadgetItemState(Gadget, Item, State)
+EndMacro
+
+Macro GetGadgetItemState(Gadget, Item)
+  Radget::RadGetGadgetItemState(Gadget, Item)
+EndMacro
+
+Macro SetGadgetItemData(Gadget, Item, Value)
+  Radget::RadSetGadgetItemData(Gadget, Item, Value)
+EndMacro
+
+Macro GetGadgetItemData(Gadget, Item)
+  Radget::RadGetGadgetItemData(Gadget, Item)
 EndMacro
 
 Macro DisableGadget(Gadget, State)

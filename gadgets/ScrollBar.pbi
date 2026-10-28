@@ -11,7 +11,10 @@
 ; Eventos: #PB_EventType_Change cada vez que cambia el valor por el usuario.
 ;==============================================================================
 
+Prototype ProtoScrollNotify(*owner, State)
+
 Structure RadScrollBar Extends RadGadget
+  Notify.ProtoScrollNotify    ; si es parte de otro gadget: avisa al dueño en vez de mandar Change
   Minimum.i
   Maximum.i
   PageLength.i
@@ -162,7 +165,11 @@ Procedure.i ScrollStep(*g.RadScrollBar, Delta)
   ScrollClamp(*g)
   If *g\State <> Old
     Redraw(*g)
-    PostGadgetEvent(*g, #PB_EventType_Change)
+    If *g\Owner And *g\Notify
+      *g\Notify(*g\Owner, *g\State)
+    Else
+      PostGadgetEvent(*g, #PB_EventType_Change)
+    EndIf
     ProcedureReturn #True
   EndIf
   ProcedureReturn #False
@@ -234,7 +241,7 @@ Procedure ScrollBarEvent(*g.RadScrollBar, Type)
       Redraw(*g)
 
     Case #PB_EventType_MouseWheel
-      ScrollStep(*g, -GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * 3)
+      ScrollStep(*g, -GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines)
   EndSelect
 EndProcedure
 

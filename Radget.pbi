@@ -1,7 +1,7 @@
 ﻿;==============================================================================
 ; Radget - Gadgets personalizables para PureBasic basados en CanvasGadget
 ;------------------------------------------------------------------------------
-; Versión : 0.4.0 (fase 3 - texto)
+; Versión : 0.5.0 (fase 4 - listas)
 ; Requiere: PureBasic 6.50 o superior
 ; Licencia: MIT (ver LICENSE)
 ;
@@ -20,7 +20,7 @@ CompilerEndIf
 DeclareModule Radget
   EnableExplicit
 
-  #Radget_Version$ = "0.4.0"
+  #Radget_Version$ = "0.5.0"
 
   ;--- Colores de un tema ------------------------------------------------------
   Enumeration RadColor
@@ -89,6 +89,17 @@ DeclareModule Radget
   Declare   RadSetGadgetState(Gadget, State)
   Declare.i RadGetGadgetState(Gadget)
   Declare   RadSetGadgetAttribute(Gadget, Attribute, Value)
+  ; elementos (listas)
+  Declare.i RadAddGadgetItem(Gadget, Position, Text$, ImageID = 0, Flags = 0)
+  Declare   RadRemoveGadgetItem(Gadget, Item)
+  Declare   RadClearGadgetItems(Gadget)
+  Declare.i RadCountGadgetItems(Gadget)
+  Declare   RadSetGadgetItemText(Gadget, Item, Text$, Column = 0)
+  Declare.s RadGetGadgetItemText(Gadget, Item, Column = 0)
+  Declare   RadSetGadgetItemState(Gadget, Item, State)
+  Declare.i RadGetGadgetItemState(Gadget, Item)
+  Declare   RadSetGadgetItemData(Gadget, Item, Value)
+  Declare.i RadGetGadgetItemData(Gadget, Item)
   Declare.i RadGetGadgetAttribute(Gadget, Attribute)
   Declare   RadDisableGadget(Gadget, State)
   Declare   RadHideGadget(Gadget, State)
@@ -99,6 +110,7 @@ DeclareModule Radget
   Declare.i RadGetGadgetColor(Gadget, ColorType)
   Declare   RadFreeGadget(Gadget)
   Declare   RadSetTabNavigation(State)
+  Declare   RadSetWheelLines(Lines)
 
   ;--- Gadgets -----------------------------------------------------------------
   
@@ -126,6 +138,7 @@ DeclareModule Radget
   Declare.i RadTrackBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
   Declare.i RadSpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
   Declare.i RadStringGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
+  Declare.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
 
 EndDeclareModule
 
@@ -151,6 +164,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/TrackBar.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Spin.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/String.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/ListView.pbi"
 
 EndModule
 

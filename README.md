@@ -8,7 +8,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 3 (texto). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 4 (listas, en curso). Ver la hoja de ruta en el proyecto.
 
 | Radget | Equivale a |
 |---|---|
@@ -24,6 +24,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadTrackBarGadget` | `TrackBarGadget` |
 | `RadSpinGadget` | `SpinGadget` |
 | `RadStringGadget` | `StringGadget` (más texto de sugerencia, botón borrar y ver contraseña) |
+| `RadListViewGadget` | `ListViewGadget` |
 | `RadToggleGadget` | *(nuevo)* interruptor deslizante |
 
 ## Requisitos
@@ -105,6 +106,8 @@ examples/           programas de prueba
 - Radget usa temporizadores de ventana con los números `$5AD00001` (repetición al mantener pulsado) y `$5AD00002` (parpadeo del cursor). Sus eventos `#PB_Event_Timer` también llegan al bucle; basta con comprobar `EventTimer()`.
 - El menú contextual de los campos de texto es nativo (`CreatePopupMenu`) y usa los identificadores de menú `$5AD0`–`$5AD5`; sus eventos `#PB_Event_Menu` también llegan al bucle. Los textos se cambian con `RadSetEditMenuText()`.
 - `RadStringGadget`: `#RadString_ClearButton`, `#RadString_PasswordToggle` y `RadSetGadgetPlaceholder()` son mejoras propias. Al entrar con Tab se selecciona todo el texto.
+- `RadListViewGadget` manda `LeftClick` / `LeftDoubleClick` / `RightClick` sobre un elemento y `Change` cuando la selección cambia con el teclado. Busca por la letra inicial al teclear. Con selección múltiple: Ctrl+flechas mueve el cursor y Espacio marca/desmarca (en ClickSelect basta con las flechas). La rueda avanza 1 línea por paso (`RadSetWheelLines()` lo cambia). Su barra de desplazamiento es un `RadScrollBarGadget` interno que se mueve, oculta y libera con la lista (usar las funciones `Rad*` o las macros para moverla).
+- Las operaciones con elementos (`AddGadgetItem`, `RemoveGadgetItem`...) redibujan la lista una sola vez, cuando el programa vuelve a procesar eventos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 
 ## Licencia
