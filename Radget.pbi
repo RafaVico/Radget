@@ -1,7 +1,7 @@
 ﻿;==============================================================================
 ; Radget - Gadgets personalizables para PureBasic basados en CanvasGadget
 ;------------------------------------------------------------------------------
-; Versión : 0.1.0 (fase 0 - núcleo)
+; Versión : 0.2.0 (fase 1 - gadgets básicos)
 ; Requiere: PureBasic 6.50 o superior
 ; Licencia: MIT (ver LICENSE)
 ;
@@ -20,7 +20,7 @@ CompilerEndIf
 DeclareModule Radget
   EnableExplicit
 
-  #Radget_Version$ = "0.1.0"
+  #Radget_Version$ = "0.2.0"
 
   ;--- Colores de un tema ------------------------------------------------------
   Enumeration RadColor
@@ -85,6 +85,8 @@ DeclareModule Radget
   Declare.s RadGetGadgetText(Gadget)
   Declare   RadSetGadgetState(Gadget, State)
   Declare.i RadGetGadgetState(Gadget)
+  Declare   RadSetGadgetAttribute(Gadget, Attribute, Value)
+  Declare.i RadGetGadgetAttribute(Gadget, Attribute)
   Declare   RadDisableGadget(Gadget, State)
   Declare   RadHideGadget(Gadget, State)
   Declare   RadResizeGadget(Gadget, x, y, Width, Height)
@@ -96,7 +98,19 @@ DeclareModule Radget
   Declare   RadSetTabNavigation(State)
 
   ;--- Gadgets -----------------------------------------------------------------
+  
+  ; Flags de RadToggleGadget
+  #RadToggle_TextLeft = $1    ; texto a la izquierda, interruptor a la derecha
+  
   Declare.i RadButtonGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
+  Declare.i RadButtonImageGadget(Gadget, x, y, Width, Height, ImageID, Flags = 0)
+  Declare.i RadCheckBoxGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
+  Declare.i RadOptionGadget(Gadget, x, y, Width, Height, Text$)
+  Declare.i RadToggleGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
+  Declare.i RadTextGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
+  Declare.i RadFrameGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
+  Declare.i RadHyperLinkGadget(Gadget, x, y, Width, Height, Text$, Color, Flags = 0)
+  Declare.i RadProgressBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
 
 EndDeclareModule
 
@@ -110,6 +124,13 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "core/Draw.pbi"
 
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Button.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/CheckBox.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Option.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Toggle.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Text.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Frame.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/HyperLink.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/ProgressBar.pbi"
 
 EndModule
 

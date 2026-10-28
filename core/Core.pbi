@@ -3,18 +3,32 @@
 ;==============================================================================
 
 ;--- Métodos que puede implementar cada tipo de gadget -------------------------
-Prototype   ProtoDraw(*g, Width.d, Height.d)    ; dibujar (unidades lógicas)
-Prototype   ProtoEvent(*g, EventType)           ; procesar un evento del canvas
-Prototype   ProtoSetText(*g, Text$)             ; opcional: tras cambiar el texto
-Prototype   ProtoSetState(*g, State)            ; opcional: por defecto guarda State
-Prototype.i ProtoGetState(*g)                   ; opcional: por defecto devuelve State
-Prototype   ProtoFree(*g)                       ; opcional: liberar recursos propios
-Prototype.i ProtoFilter(*g, EventType)          ; opcional: traduce el EventType del canvas
-                                                ; al del gadget estándar (o #RadEventType_Ignored)
+Prototype   ProtoDraw(*g, Width.d, Height.d)        ; dibujar (unidades lógicas)
+Prototype   ProtoEvent(*g, EventType)               ; procesar un evento del canvas
+Prototype   ProtoSetText(*g, Text$)                 ; opcional: tras cambiar el texto
+Prototype   ProtoSetState(*g, State)                ; opcional: por defecto guarda State
+Prototype.i ProtoGetState(*g)                       ; opcional: por defecto devuelve State
+Prototype   ProtoSetAttribute(*g, Attribute, Value) ; opcional
+Prototype.i ProtoGetAttribute(*g, Attribute)        ; opcional
+Prototype   ProtoResize(*g, x, y, Width, Height)    ; opcional: gadgets compuestos
+Prototype   ProtoLayout(*g)                         ; opcional: recolocar partes antes de dibujar
+Prototype   ProtoActivate(*g)                       ; opcional: acción al hacer clic / Espacio
+Prototype   ProtoFree(*g)                           ; opcional: liberar recursos propios
+Prototype.i ProtoFilter(*g, EventType)              ; opcional: traduce el EventType del canvas
+                                                    ; al del gadget estándar (o #RadEventType_Ignored)
 
 Enumeration RadType
   #RadType_None
   #RadType_Button
+  #RadType_ButtonImage
+  #RadType_CheckBox
+  #RadType_Option
+  #RadType_Toggle
+  #RadType_Text
+  #RadType_Frame
+  #RadType_FramePart
+  #RadType_HyperLink
+  #RadType_ProgressBar
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
@@ -26,6 +40,8 @@ Structure RadGadget
   GadgetList.i        ; lista de gadgets donde se creó (para el orden de Tab)
   Order.i             ; orden de creación (orden de Tab)
   Focusable.i         ; puede recibir el foco con Tab
+  ReturnActivates.i   ; Intro activa el gadget (botones, enlaces)
+  Group.i             ; grupo de OptionGadget (0 = ninguno)
   Text$
   State.i
   Theme$              ; "" = tema global
@@ -45,12 +61,20 @@ Structure RadGadget
   Scale.d
   Width.d
   Height.d
+  ; gadgets compuestos por varios canvas
+  *Owner.RadGadget    ; en una parte: el gadget al que pertenece
+  *NextPart.RadGadget ; siguiente parte (lista enlazada)
   ; métodos
   Draw.ProtoDraw
   OnEvent.ProtoEvent
   SetText.ProtoSetText
   SetState.ProtoSetState
   GetState.ProtoGetState
+  SetAttribute.ProtoSetAttribute
+  GetAttribute.ProtoGetAttribute
+  Resize.ProtoResize
+  Layout.ProtoLayout
+  Activate.ProtoActivate
   OnFree.ProtoFree
   Filter.ProtoFilter
 EndStructure
@@ -59,6 +83,11 @@ Global NewMap Gadgets.i()       ; Str(número de gadget) -> *RadGadget
 Global OrderCounter.i
 Global TabNavigation.i = #True
 Global EventFilter.i = #True
+Global NewMap Parts.i()         ; Str(número de gadget) -> *RadGadget de las partes
+Global DrawScale.d = 1.0        ; escala del canvas que se está dibujando
+
+; Último gadget Radget creado (para formar los grupos de OptionGadget)
+Global LastCreatedType.i, LastCreatedList.i, LastCreatedGroup.i, GroupCounter.i
 
 ;--- Registro ------------------------------------------------------------------
 
@@ -71,6 +100,7 @@ EndProcedure
 
 Procedure.i ThemeOf(*g.RadGadget)
   Protected *t = 0
+  If *g\Owner : *g = *g\Owner : EndIf
   If *g\Theme$ <> "" : *t = ThemePtr(*g\Theme$) : EndIf
   If *t = 0 : *t = GlobalTheme() : EndIf
   ProcedureReturn *t
@@ -78,7 +108,8 @@ EndProcedure
 
 ;--- Dibujo --------------------------------------------------------------------
 
-Procedure Redraw(*g.RadGadget)
+; Dibuja un solo canvas
+Procedure DrawOne(*g.RadGadget)
   Protected w.d, h.d
   If *g = 0 Or *g\Draw = 0 Or IsGadget(*g\Gadget) = 0 : ProcedureReturn : EndIf
   w = GadgetWidth(*g\Gadget)
@@ -89,10 +120,24 @@ Procedure Redraw(*g.RadGadget)
     If *g\Scale <= 0 : *g\Scale = 1.0 : EndIf
     *g\Width  = w
     *g\Height = h
+    DrawScale = *g\Scale
     ScaleCoordinates(*g\Scale, *g\Scale)
     *g\Draw(*g, w, h)
     StopVectorDrawing()
   EndIf
+EndProcedure
+
+; Recoloca (si hace falta) y dibuja el gadget y todas sus partes
+Procedure Redraw(*g.RadGadget)
+  Protected *p.RadGadget
+  If *g = 0 : ProcedureReturn : EndIf
+  If *g\Layout : *g\Layout(*g) : EndIf
+  DrawOne(*g)
+  *p = *g\NextPart
+  While *p
+    DrawOne(*p)
+    *p = *p\NextPart
+  Wend
 EndProcedure
 
 Procedure RefreshAll()
@@ -101,7 +146,18 @@ Procedure RefreshAll()
   Next
 EndProcedure
 
-;--- Ratón (unidades lógicas) -----------------------------------------------------
+; Mueve/redimensiona un gadget solo si cambia algo (evita parpadeos)
+Procedure PlaceGadget(Gadget, x, y, Width, Height)
+  If Width < 1 : Width = 1 : EndIf
+  If Height < 1 : Height = 1 : EndIf
+  If IsGadget(Gadget)
+    If GadgetX(Gadget) <> x Or GadgetY(Gadget) <> y Or GadgetWidth(Gadget) <> Width Or GadgetHeight(Gadget) <> Height
+      ResizeGadget(Gadget, x, y, Width, Height)
+    EndIf
+  EndIf
+EndProcedure
+
+;--- Ratón (unidades lógicas) ----------------------------------------------------
 
 Procedure.d CanvasMouseX(*g.RadGadget)
   ProcedureReturn ToLogical(GetGadgetAttribute(*g\Gadget, #PB_Canvas_MouseX), *g\Scale)
@@ -124,19 +180,55 @@ Procedure PostGadgetEvent(*g.RadGadget, EventType)
   EndIf
 EndProcedure
 
+;--- Filtros de eventos comunes --------------------------------------------------
+
+; Gadgets que solo mandan LeftClick (botones, casillas, opciones, enlaces...)
+Procedure.i ClickFilter(*g.RadGadget, Type)
+  If Type = #PB_EventType_LeftClick And *g\ClickValid
+    ProcedureReturn Type
+  EndIf
+  ProcedureReturn #RadEventType_Ignored
+EndProcedure
+
+; Gadgets que no mandan ningún evento (Text, Frame, ProgressBar)
+Procedure.i NoEventFilter(*g.RadGadget, Type)
+  ProcedureReturn #RadEventType_Ignored
+EndProcedure
+
 ;--- Foco y Tab --------------------------------------------------------------------
 
+; Siguiente gadget con foco. En los grupos de Option solo entra en la opción
+; seleccionada (o en la primera/última si no hay ninguna), como el estándar.
 Procedure FocusNext(*g.RadGadget, Backward)
-  Protected *c.RadGadget, *best.RadGadget = 0, *wrap.RadGadget = 0
+  Protected *c.RadGadget, *best.RadGadget = 0, *wrap.RadGadget = 0, Skip
+  Protected NewMap GroupSelected.i()
+
+  ForEach Gadgets()
+    *c = Gadgets()
+    If *c\Type = #RadType_Option And *c\Group And *c\State
+      GroupSelected(Str(*c\Group)) = #True
+    EndIf
+  Next
+
   ForEach Gadgets()
     *c = Gadgets()
     If *c <> *g And *c\GadgetList = *g\GadgetList And *c\Focusable And *c\Disabled = #False And *c\Hidden = #False
-      If Backward = #False
-        If *c\Order > *g\Order And (*best = 0 Or *c\Order < *best\Order) : *best = *c : EndIf
-        If *wrap = 0 Or *c\Order < *wrap\Order : *wrap = *c : EndIf
-      Else
-        If *c\Order < *g\Order And (*best = 0 Or *c\Order > *best\Order) : *best = *c : EndIf
-        If *wrap = 0 Or *c\Order > *wrap\Order : *wrap = *c : EndIf
+      Skip = #False
+      If *c\Type = #RadType_Option And *c\Group
+        If *c\Group = *g\Group
+          Skip = #True
+        ElseIf *c\State = 0 And FindMapElement(GroupSelected(), Str(*c\Group))
+          Skip = #True
+        EndIf
+      EndIf
+      If Skip = #False
+        If Backward = #False
+          If *c\Order > *g\Order And (*best = 0 Or *c\Order < *best\Order) : *best = *c : EndIf
+          If *wrap = 0 Or *c\Order < *wrap\Order : *wrap = *c : EndIf
+        Else
+          If *c\Order < *g\Order And (*best = 0 Or *c\Order > *best\Order) : *best = *c : EndIf
+          If *wrap = 0 Or *c\Order > *wrap\Order : *wrap = *c : EndIf
+        EndIf
       EndIf
     EndIf
   Next
@@ -144,6 +236,77 @@ Procedure FocusNext(*g.RadGadget, Backward)
   If *best
     SetActiveGadget(*best\Gadget)
   EndIf
+EndProcedure
+
+;--- Comportamiento común de los gadgets que se activan con clic ---------------------
+; Hover, pulsado con ratón (solo cuenta si se suelta dentro), Espacio y, si
+; ReturnActivates, Intro. Llama a *g\Activate y deja ClickValid preparado para
+; ClickFilter. El LeftClick del ratón lo manda el canvas; el del teclado se envía aquí.
+
+Procedure KeyboardActivate(*g.RadGadget)
+  If *g\Activate : *g\Activate(*g) : EndIf
+  *g\ClickValid = #True
+  Redraw(*g)
+  PostGadgetEvent(*g, #PB_EventType_LeftClick)
+EndProcedure
+
+Procedure ClickableEvent(*g.RadGadget, Type)
+  Protected Key, Inside
+
+  Select Type
+    Case #PB_EventType_MouseEnter
+      *g\Hover = #True
+      Redraw(*g)
+
+    Case #PB_EventType_MouseLeave
+      *g\Hover = #False
+      Redraw(*g)
+
+    Case #PB_EventType_MouseMove
+      If *g\Pressed
+        Inside = MouseInside(*g)
+        If Inside <> *g\Hover
+          *g\Hover = Inside
+          Redraw(*g)
+        EndIf
+      EndIf
+
+    Case #PB_EventType_LeftButtonDown
+      *g\Pressed = #True
+      *g\Hover   = #True
+      If *g\Focusable And *g\Focused = #False
+        SetActiveGadget(*g\Gadget)
+      EndIf
+      Redraw(*g)
+
+    Case #PB_EventType_LeftButtonUp
+      Inside = MouseInside(*g)
+      *g\ClickValid = Bool(*g\Pressed And Inside)
+      If *g\ClickValid And *g\Activate
+        *g\Activate(*g)
+      EndIf
+      *g\Pressed = #False
+      *g\Hover   = Inside
+      Redraw(*g)
+
+    Case #PB_EventType_KeyDown
+      Key = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
+      If Key = #PB_Shortcut_Space
+        If *g\KeyPressed = #False
+          *g\KeyPressed = #True
+          Redraw(*g)
+        EndIf
+      ElseIf Key = #PB_Shortcut_Return And *g\ReturnActivates
+        KeyboardActivate(*g)
+      EndIf
+
+    Case #PB_EventType_KeyUp
+      Key = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
+      If Key = #PB_Shortcut_Space And *g\KeyPressed
+        *g\KeyPressed = #False
+        KeyboardActivate(*g)
+      EndIf
+  EndSelect
 EndProcedure
 
 ;--- Despacho de eventos del canvas ------------------------------------------------
@@ -178,10 +341,20 @@ EndProcedure
 
 ;--- Creación y liberación -----------------------------------------------------------
 
-; Libera la estructura interna (no el canvas)
+; Libera la estructura interna y las partes (no el canvas principal)
 Procedure ReleaseRad(*g.RadGadget)
+  Protected *p.RadGadget, *n.RadGadget
   If *g = 0 : ProcedureReturn : EndIf
   If *g\OnFree : *g\OnFree(*g) : EndIf
+  *p = *g\NextPart
+  While *p
+    *n = *p\NextPart
+    If FindMapElement(Parts(), Str(*p\Gadget)) : DeleteMapElement(Parts()) : EndIf
+    If IsGadget(*p\Gadget) : FreeGadget(*p\Gadget) : EndIf
+    FreeStructure(*p)
+    *p = *n
+  Wend
+  *g\NextPart = 0
   If IsGadget(*g\Gadget)
     UnbindGadgetEvent(*g\Gadget, @CanvasEventHandler())
   EndIf
@@ -192,8 +365,9 @@ Procedure ReleaseRad(*g.RadGadget)
 EndProcedure
 
 ; Crea el canvas y registra el gadget. *g debe venir de AllocateStructure().
+; Keyboard = #False para gadgets que no reciben foco (Text, Frame...).
 ; Devuelve lo mismo que el comando estándar (número con #PB_Any, distinto de 0 si no).
-Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0)
+Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0, Keyboard = #True)
   Protected Result, Number, *old.RadGadget
 
   If Gadget <> #PB_Any
@@ -201,7 +375,8 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
     If *old : ReleaseRad(*old) : EndIf
   EndIf
 
-  Result = CanvasGadget(Gadget, x, y, Width, Height, CanvasFlags | #PB_Canvas_Keyboard)
+  If Keyboard : CanvasFlags = CanvasFlags | #PB_Canvas_Keyboard : EndIf
+  Result = CanvasGadget(Gadget, x, y, Width, Height, CanvasFlags)
   If Result = 0
     FreeStructure(*g)
     ProcedureReturn 0
@@ -216,12 +391,42 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
   *g\FrontColor = -1
   *g\BackColor  = -1
   *g\Scale      = DpiScale()
+  If Keyboard = #False : *g\Focusable = #False : EndIf
 
   Gadgets(Str(Number)) = *g
   BindGadgetEvent(Number, @CanvasEventHandler())
-  Redraw(*g)
 
+  LastCreatedType  = *g\Type
+  LastCreatedList  = *g\GadgetList
+  LastCreatedGroup = 0
+
+  Redraw(*g)
   ProcedureReturn Result
+EndProcedure
+
+; Crea una parte adicional (canvas sin teclado) de un gadget compuesto y la
+; añade al final de su lista de partes. *p debe venir de AllocateStructure().
+Procedure.i CreatePart(*owner.RadGadget, *p.RadGadget, Draw)
+  Protected *last.RadGadget
+  *p\Gadget = CanvasGadget(#PB_Any, 0, 0, 1, 1)
+  If *p\Gadget = 0
+    FreeStructure(*p)
+    ProcedureReturn 0
+  EndIf
+  *p\Type       = #RadType_FramePart
+  *p\Owner      = *owner
+  *p\Window     = -1
+  *p\FrontColor = -1
+  *p\BackColor  = -1
+  *p\Scale      = DpiScale()
+  *p\Draw       = Draw
+  *last = *owner
+  While *last\NextPart
+    *last = *last\NextPart
+  Wend
+  *last\NextPart = *p
+  Parts(Str(*p\Gadget)) = *p
+  ProcedureReturn *p
 EndProcedure
 
 ;--- API pública: eventos ------------------------------------------------------------
@@ -233,6 +438,9 @@ Procedure.i RadEventType()
   Protected Type = EventType()
   Protected *g.RadGadget
   If EventFilter
+    If FindMapElement(Parts(), Str(EventGadget()))
+      ProcedureReturn #RadEventType_Ignored     ; partes de gadgets compuestos
+    EndIf
     *g = GetRad(EventGadget())
     If *g And *g\Filter
       ProcedureReturn *g\Filter(*g, Type)
@@ -300,29 +508,69 @@ Procedure.i RadGetGadgetState(Gadget)
   ProcedureReturn GetGadgetState(Gadget)
 EndProcedure
 
-Procedure RadDisableGadget(Gadget, State)
+Procedure RadSetGadgetAttribute(Gadget, Attribute, Value)
   Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    If *g\SetAttribute
+      *g\SetAttribute(*g, Attribute, Value)
+      Redraw(*g)
+    EndIf
+  Else
+    SetGadgetAttribute(Gadget, Attribute, Value)
+  EndIf
+EndProcedure
+
+Procedure.i RadGetGadgetAttribute(Gadget, Attribute)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    If *g\GetAttribute
+      ProcedureReturn *g\GetAttribute(*g, Attribute)
+    EndIf
+    ProcedureReturn 0
+  EndIf
+  ProcedureReturn GetGadgetAttribute(Gadget, Attribute)
+EndProcedure
+
+Procedure RadDisableGadget(Gadget, State)
+  Protected *g.RadGadget = GetRad(Gadget), *p.RadGadget
   DisableGadget(Gadget, State)
   If *g
     *g\Disabled   = Bool(State)
     *g\Hover      = #False
     *g\Pressed    = #False
     *g\KeyPressed = #False
+    *p = *g\NextPart
+    While *p
+      DisableGadget(*p\Gadget, State)
+      *p\Disabled = *g\Disabled
+      *p = *p\NextPart
+    Wend
     Redraw(*g)
   EndIf
 EndProcedure
 
 Procedure RadHideGadget(Gadget, State)
-  Protected *g.RadGadget = GetRad(Gadget)
+  Protected *g.RadGadget = GetRad(Gadget), *p.RadGadget
   HideGadget(Gadget, State)
   If *g
     *g\Hidden = Bool(State)
+    *p = *g\NextPart
+    While *p
+      HideGadget(*p\Gadget, State)
+      *p\Hidden = *g\Hidden
+      *p = *p\NextPart
+    Wend
   EndIf
 EndProcedure
 
 Procedure RadResizeGadget(Gadget, x, y, Width, Height)
-  ResizeGadget(Gadget, x, y, Width, Height)
-  Redraw(GetRad(Gadget))
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g And *g\Resize
+    *g\Resize(*g, x, y, Width, Height)
+  Else
+    ResizeGadget(Gadget, x, y, Width, Height)
+  EndIf
+  Redraw(*g)
 EndProcedure
 
 ; Size = 0 -> tamaño del tema. FontID = #PB_Default -> fuente del tema.
@@ -347,7 +595,7 @@ Procedure.i RadGetGadgetFont(Gadget)
   ProcedureReturn GetGadgetFont(Gadget)
 EndProcedure
 
-; #PB_Gadget_FrontColor -> texto, #PB_Gadget_BackColor -> relleno del control.
+; #PB_Gadget_FrontColor -> texto (o barra), #PB_Gadget_BackColor -> fondo/relleno.
 ; Color = #PB_Default vuelve al color del tema.
 Procedure RadSetGadgetColor(Gadget, ColorType, Color)
   Protected *g.RadGadget = GetRad(Gadget)
@@ -404,4 +652,19 @@ Procedure.s RadGetGadgetTheme(Gadget)
     ProcedureReturn *g\Theme$
   EndIf
   ProcedureReturn ""
+EndProcedure
+
+;--- Utilidades de color comunes a los gadgets ---------------------------------------
+
+; Fondo de un gadget "transparente" (casillas, textos...): BackColor o WindowBack
+Procedure.i GadgetBackColor(*g.RadGadget, *t.RadTheme)
+  If *g\BackColor <> -1 : ProcedureReturn *g\BackColor : EndIf
+  ProcedureReturn *t\Color[#RadColor_WindowBack]
+EndProcedure
+
+; Color del texto: deshabilitado, FrontColor o el del tema
+Procedure.i GadgetTextColor(*g.RadGadget, *t.RadTheme)
+  If *g\Disabled : ProcedureReturn *t\Color[#RadColor_TextDisabled] : EndIf
+  If *g\FrontColor <> -1 : ProcedureReturn *g\FrontColor : EndIf
+  ProcedureReturn *t\Color[#RadColor_Text]
 EndProcedure

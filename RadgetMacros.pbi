@@ -19,6 +19,34 @@ Macro ButtonGadget(Gadget, x, y, Width, Height, Text, Flags = 0)
   Radget::RadButtonGadget(Gadget, x, y, Width, Height, Text, Flags)
 EndMacro
 
+Macro ButtonImageGadget(Gadget, x, y, Width, Height, Image, Flags = 0)
+  Radget::RadButtonImageGadget(Gadget, x, y, Width, Height, Image, Flags)
+EndMacro
+
+Macro CheckBoxGadget(Gadget, x, y, Width, Height, Text, Flags = 0)
+  Radget::RadCheckBoxGadget(Gadget, x, y, Width, Height, Text, Flags)
+EndMacro
+
+Macro OptionGadget(Gadget, x, y, Width, Height, Text)
+  Radget::RadOptionGadget(Gadget, x, y, Width, Height, Text)
+EndMacro
+
+Macro TextGadget(Gadget, x, y, Width, Height, Text, Flags = 0)
+  Radget::RadTextGadget(Gadget, x, y, Width, Height, Text, Flags)
+EndMacro
+
+Macro FrameGadget(Gadget, x, y, Width, Height, Text, Flags = 0)
+  Radget::RadFrameGadget(Gadget, x, y, Width, Height, Text, Flags)
+EndMacro
+
+Macro HyperLinkGadget(Gadget, x, y, Width, Height, Text, Color, Flags = 0)
+  Radget::RadHyperLinkGadget(Gadget, x, y, Width, Height, Text, Color, Flags)
+EndMacro
+
+Macro ProgressBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
+  Radget::RadProgressBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags)
+EndMacro
+
 ;--- Eventos -------------------------------------------------------------------
 
 Macro EventType()
@@ -41,6 +69,14 @@ EndMacro
 
 Macro GetGadgetState(Gadget)
   Radget::RadGetGadgetState(Gadget)
+EndMacro
+
+Macro SetGadgetAttribute(Gadget, Attribute, Value)
+  Radget::RadSetGadgetAttribute(Gadget, Attribute, Value)
+EndMacro
+
+Macro GetGadgetAttribute(Gadget, Attribute)
+  Radget::RadGetGadgetAttribute(Gadget, Attribute)
 EndMacro
 
 Macro DisableGadget(Gadget, State)

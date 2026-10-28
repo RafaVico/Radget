@@ -8,7 +8,19 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 0 (núcleo + `RadButtonGadget`). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 1 (gadgets básicos). Ver la hoja de ruta en el proyecto.
+
+| Radget | Equivale a |
+|---|---|
+| `RadButtonGadget` | `ButtonGadget` (incluye `#PB_Button_MultiLine`) |
+| `RadButtonImageGadget` | `ButtonImageGadget` |
+| `RadCheckBoxGadget` | `CheckBoxGadget` (incluye tres estados) |
+| `RadOptionGadget` | `OptionGadget` |
+| `RadTextGadget` | `TextGadget` |
+| `RadFrameGadget` | `FrameGadget` |
+| `RadHyperLinkGadget` | `HyperLinkGadget` |
+| `RadProgressBarGadget` | `ProgressBarGadget` |
+| `RadToggleGadget` | *(nuevo)* interruptor deslizante |
 
 ## Requisitos
 
@@ -74,6 +86,10 @@ examples/           programas de prueba
 
 - El canvas manda eventos que el gadget estándar no mandaría (`MouseMove`, `MouseEnter`, `KeyDown`, un `LeftClick` al soltar fuera del botón…). Usando `RadEventType()` en lugar de `EventType()` se reciben solo los del gadget estándar; el resto llegan como `#RadEventType_Ignored`. Con `RadgetMacros.pbi`, `EventType()` ya hace esto. `RadSetEventFilter(#False)` desactiva el filtro.
 - `SetGadgetFont()` admite un tercer parámetro opcional con el tamaño en píxeles lógicos.
+- `RadOptionGadget`: los grupos se forman como en el estándar, pero un gadget **nativo** creado entre dos opciones no corta el grupo (Radget no lo ve). Crear un gadget Radget sí lo corta.
+- `RadFrameGadget` está hecho con 4 canvas para no tapar lo que hay dentro. Hay que moverlo/ocultarlo con las funciones `Rad*` (o las macros), y `GadgetHeight()` devuelve solo la altura de la banda del título.
+- `RadButtonImageGadget` acepta `ImageID(#Imagen)` como el estándar, y también el número `#Imagen`. Para centrar la imagen a su tamaño Radget necesita el número (`ImageWidth()`/`ImageHeight()` no admiten un ImageID): con un ImageID lo busca entre los números estáticos. Solo si la imagen se creó con `#PB_Any` y se pasa su ImageID no puede encontrarlo y la ajusta a un cuadrado; en ese caso, pasar el número.
+- `RadHyperLinkGadget` recibe el foco con Tab y se activa con Espacio/Intro. Con `Color = #PB_Default` usa el color de acento del tema.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 
 ## Licencia

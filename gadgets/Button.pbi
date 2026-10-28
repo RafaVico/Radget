@@ -1,36 +1,92 @@
 ﻿;==============================================================================
-; Radget - RadButtonGadget
+; Radget - RadButtonGadget y RadButtonImageGadget
 ;------------------------------------------------------------------------------
-; Equivalente a ButtonGadget(). Flags soportados:
+; RadButtonGadget(#Gadget, x, y, Ancho, Alto, Texto$ [, Flags])
 ;   #PB_Button_Left, #PB_Button_Right  alineación del texto (centrado por defecto)
 ;   #PB_Button_Default                 botón por defecto (color de acento)
 ;   #PB_Button_Toggle                  botón conmutable (Get/SetGadgetState)
-;   #PB_Button_MultiLine               (pendiente, fase 1)
-; Eventos: #PB_EventType_LeftClick (ratón, Espacio o Intro)
+;   #PB_Button_MultiLine               texto en varias líneas si no cabe
+;
+; RadButtonImageGadget(#Gadget, x, y, Ancho, Alto, ImageID [, Flags])
+;   Acepta ImageID(#Imagen) como el estándar, o directamente el número de
+;   imagen (#Imagen). El tamaño se obtiene con ImageWidth/ImageHeight, que
+;   necesitan el número: con ImageID se busca el número entre los estáticos;
+;   si la imagen se creó con #PB_Any y se pasa su ImageID, se ajusta a un
+;   cuadrado (pasar el número para evitarlo).
+;   #PB_Button_Toggle
+;   Atributos: #PB_Button_Image, #PB_Button_PressedImage
+;
+; Eventos: #PB_EventType_LeftClick (ratón soltado dentro, Espacio o Intro)
 ;==============================================================================
 
 Structure RadButton Extends RadGadget
-  ImageID.i           ; reservado: icono (fase 1)
+  ImageID.i
+  ImageW.d            ; 0 = tamaño desconocido
+  ImageH.d
+  PressedID.i
+  PressedW.d
+  PressedH.d
 EndStructure
 
-Procedure ButtonDraw(*g.RadButton, Width.d, Height.d)
-  Protected *t.RadTheme = ThemeOf(*g)
-  Protected Accent = Bool(*g\Flags & #PB_Button_Default)
-  Protected Down   = Bool((*g\Pressed And *g\Hover) Or *g\KeyPressed)
-  Protected Fill, Border, TextColor, Align
-  Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth]
-  Protected PadX.d = *t\Value[#RadValue_PaddingX]
+; Busca el número de imagen que corresponde a un ImageID entre los números
+; estáticos (0 .. #MaxImageScan). Las imágenes creadas con #PB_Any no se
+; pueden recorrer, en ese caso devuelve -1.
+#MaxImageScan = 4095
+Procedure.i ImageNumberFromID(ID)
+  Protected i
+  If ID = 0 : ProcedureReturn -1 : EndIf
+  For i = 0 To #MaxImageScan
+    If IsImage(i) And ImageID(i) = ID
+      ProcedureReturn i
+    EndIf
+  Next
+  ProcedureReturn -1
+EndProcedure
 
-  If (*g\Flags & #PB_Button_Toggle) And *g\State
-    Accent = #True
+; Interpreta Value como número de imagen o como ImageID
+Procedure ButtonSetImage(*g.RadButton, Value, Pressed)
+  Protected ID, W.d, H.d, Num = -1
+  If IsImage(Value)
+    Num = Value
+  Else
+    Num = ImageNumberFromID(Value)
   EndIf
+  If Num <> -1
+    ID = ImageID(Num)
+    W  = ImageWidth(Num)
+    H  = ImageHeight(Num)
+  Else
+    ID = Value              ; tamaño desconocido: se ajusta a un cuadrado
+  EndIf
+  If Pressed
+    *g\PressedID = ID : *g\PressedW = W : *g\PressedH = H
+  Else
+    *g\ImageID = ID : *g\ImageW = W : *g\ImageH = H
+  EndIf
+EndProcedure
+
+Procedure.i ButtonIsDown(*g.RadButton)
+  ProcedureReturn Bool((*g\Pressed And *g\Hover) Or *g\KeyPressed)
+EndProcedure
+
+Procedure.i ButtonIsAccent(*g.RadButton)
+  If *g\Flags & #PB_Button_Default : ProcedureReturn #True : EndIf
+  If (*g\Flags & #PB_Button_Toggle) And *g\State : ProcedureReturn #True : EndIf
+  ProcedureReturn #False
+EndProcedure
+
+; Dibuja el fondo del botón y devuelve el color que debe tener el contenido
+Procedure.i ButtonDrawFace(*g.RadButton, *t.RadTheme, Width.d, Height.d)
+  Protected Accent = ButtonIsAccent(*g), Down = ButtonIsDown(*g)
+  Protected Fill, Border, Content
+  Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth]
 
   DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
 
   If *g\Disabled
-    Fill      = *t\Color[#RadColor_ControlDisabled]
-    Border    = *t\Color[#RadColor_BorderDisabled]
-    TextColor = *t\Color[#RadColor_TextDisabled]
+    Fill    = *t\Color[#RadColor_ControlDisabled]
+    Border  = *t\Color[#RadColor_BorderDisabled]
+    Content = *t\Color[#RadColor_TextDisabled]
   ElseIf Accent
     If Down
       Fill = *t\Color[#RadColor_AccentPressed]
@@ -39,8 +95,8 @@ Procedure ButtonDraw(*g.RadButton, Width.d, Height.d)
     Else
       Fill = *t\Color[#RadColor_Accent]
     EndIf
-    Border    = Fill
-    TextColor = *t\Color[#RadColor_AccentText]
+    Border  = Fill
+    Content = *t\Color[#RadColor_AccentText]
   Else
     If Down
       Fill = *t\Color[#RadColor_ControlPressed]
@@ -54,13 +110,13 @@ Procedure ButtonDraw(*g.RadButton, Width.d, Height.d)
     Else
       Border = *t\Color[#RadColor_Border]
     EndIf
-    TextColor = *t\Color[#RadColor_Text]
+    Content = *t\Color[#RadColor_Text]
   EndIf
 
   ; colores fijados con SetGadgetColor()
   If *g\Disabled = #False
-    If *g\BackColor  <> -1 : Fill      = *g\BackColor  : EndIf
-    If *g\FrontColor <> -1 : TextColor = *g\FrontColor : EndIf
+    If *g\BackColor  <> -1 : Fill    = *g\BackColor  : EndIf
+    If *g\FrontColor <> -1 : Content = *g\FrontColor : EndIf
   EndIf
 
   ; foco: borde más grueso con el color de foco
@@ -74,6 +130,16 @@ Procedure ButtonDraw(*g.RadButton, Width.d, Height.d)
   EndIf
 
   DrawRoundBox(0, 0, Width, Height, *t\Value[#RadValue_Radius], Fill, Border, BorderWidth)
+  ProcedureReturn Content
+EndProcedure
+
+Procedure ButtonDraw(*g.RadButton, Width.d, Height.d)
+  Protected *t.RadTheme = ThemeOf(*g)
+  Protected Content, Align
+  Protected PadX.d = *t\Value[#RadValue_PaddingX], PadY.d = *t\Value[#RadValue_PaddingY]
+  Protected NewList Lines.s()
+
+  Content = ButtonDrawFace(*g, *t, Width, Height)
 
   If *g\Flags & #PB_Button_Left
     Align = #RadAlign_Left
@@ -84,15 +150,26 @@ Procedure ButtonDraw(*g.RadButton, Width.d, Height.d)
   EndIf
 
   ApplyFont(*g, *t)
-  DrawTextBox(*g\Text$, PadX, 0, Width - 2 * PadX, Height, Align, TextColor)
+  If *g\Flags & #PB_Button_MultiLine
+    WrapText(*g\Text$, Width - 2 * PadX, Lines())
+    DrawTextLines(Lines(), PadX, PadY, Width - 2 * PadX, Height - 2 * PadY, Align, Content, #True)
+  Else
+    DrawTextBox(*g\Text$, PadX, 0, Width - 2 * PadX, Height, Align, Content)
+  EndIf
 EndProcedure
 
-; Un botón estándar solo manda LeftClick, y solo si se suelta dentro
-Procedure.i ButtonFilter(*g.RadButton, Type)
-  If Type = #PB_EventType_LeftClick And *g\ClickValid
-    ProcedureReturn Type
+Procedure ButtonImageDraw(*g.RadButton, Width.d, Height.d)
+  Protected *t.RadTheme = ThemeOf(*g)
+  Protected Pad.d = *t\Value[#RadValue_PaddingY] + 2, Alpha = 255
+  Protected ID = *g\ImageID, W.d = *g\ImageW, H.d = *g\ImageH
+
+  ButtonDrawFace(*g, *t, Width, Height)
+
+  If *g\PressedID And (ButtonIsDown(*g) Or ((*g\Flags & #PB_Button_Toggle) And *g\State))
+    ID = *g\PressedID : W = *g\PressedW : H = *g\PressedH
   EndIf
-  ProcedureReturn #RadEventType_Ignored
+  If *g\Disabled : Alpha = 110 : EndIf
+  DrawImageFit(ID, W, H, Pad, Pad, Width - 2 * Pad, Height - 2 * Pad, Alpha)
 EndProcedure
 
 Procedure ButtonActivate(*g.RadButton)
@@ -101,81 +178,48 @@ Procedure ButtonActivate(*g.RadButton)
   EndIf
 EndProcedure
 
-Procedure ButtonEvent(*g.RadButton, Type)
-  Protected Key, Inside
-
-  Select Type
-    Case #PB_EventType_MouseEnter
-      *g\Hover = #True
-      Redraw(*g)
-
-    Case #PB_EventType_MouseLeave
-      *g\Hover = #False
-      Redraw(*g)
-
-    Case #PB_EventType_MouseMove
-      If *g\Pressed
-        Inside = MouseInside(*g)
-        If Inside <> *g\Hover
-          *g\Hover = Inside
-          Redraw(*g)
-        EndIf
-      EndIf
-
-    Case #PB_EventType_LeftButtonDown
-      *g\Pressed = #True
-      *g\Hover   = #True
-      If *g\Focused = #False
-        SetActiveGadget(*g\Gadget)
-      EndIf
-      Redraw(*g)
-
-    Case #PB_EventType_LeftButtonUp
-      Inside = MouseInside(*g)
-      *g\ClickValid = Bool(*g\Pressed And Inside)
-      If *g\ClickValid
-        ButtonActivate(*g)
-        ; el LeftClick del ratón lo genera el propio canvas (llega después)
-      EndIf
-      *g\Pressed = #False
-      *g\Hover   = Inside
-      Redraw(*g)
-
-    Case #PB_EventType_KeyDown
-      Key = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
-      If Key = #PB_Shortcut_Space
-        If *g\KeyPressed = #False
-          *g\KeyPressed = #True
-          Redraw(*g)
-        EndIf
-      ElseIf Key = #PB_Shortcut_Return
-        ButtonActivate(*g)
-        Redraw(*g)
-        *g\ClickValid = #True
-        PostGadgetEvent(*g, #PB_EventType_LeftClick)
-      EndIf
-
-    Case #PB_EventType_KeyUp
-      Key = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
-      If Key = #PB_Shortcut_Space And *g\KeyPressed
-        *g\KeyPressed = #False
-        ButtonActivate(*g)
-        Redraw(*g)
-        *g\ClickValid = #True
-        PostGadgetEvent(*g, #PB_EventType_LeftClick)
-      EndIf
+Procedure ButtonImageSetAttribute(*g.RadButton, Attribute, Value)
+  Select Attribute
+    Case #PB_Button_Image        : ButtonSetImage(*g, Value, #False)
+    Case #PB_Button_PressedImage : ButtonSetImage(*g, Value, #True)
   EndSelect
 EndProcedure
 
-Procedure.i RadButtonGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
+Procedure.i ButtonImageGetAttribute(*g.RadButton, Attribute)
+  Select Attribute
+    Case #PB_Button_Image        : ProcedureReturn *g\ImageID
+    Case #PB_Button_PressedImage : ProcedureReturn *g\PressedID
+  EndSelect
+  ProcedureReturn 0
+EndProcedure
+
+Procedure.i NewButton(Type, Text$, Flags)
   Protected *g.RadButton = AllocateStructure(RadButton)
   If *g = 0 : ProcedureReturn 0 : EndIf
-  *g\Type      = #RadType_Button
-  *g\Text$     = Text$
-  *g\Flags     = Flags
-  *g\Focusable = #True
-  *g\Draw      = @ButtonDraw()
-  *g\OnEvent   = @ButtonEvent()
-  *g\Filter    = @ButtonFilter()
+  *g\Type            = Type
+  *g\Text$           = Text$
+  *g\Flags           = Flags
+  *g\Focusable       = #True
+  *g\ReturnActivates = #True
+  *g\OnEvent         = @ClickableEvent()
+  *g\Activate        = @ButtonActivate()
+  *g\Filter          = @ClickFilter()
+  ProcedureReturn *g
+EndProcedure
+
+Procedure.i RadButtonGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
+  Protected *g.RadButton = NewButton(#RadType_Button, Text$, Flags)
+  If *g = 0 : ProcedureReturn 0 : EndIf
+  *g\Draw = @ButtonDraw()
+  ProcedureReturn CreateRad(*g, Gadget, x, y, Width, Height)
+EndProcedure
+
+Procedure.i RadButtonImageGadget(Gadget, x, y, Width, Height, ImageID, Flags = 0)
+  Protected *g.RadButton = NewButton(#RadType_ButtonImage, "", Flags)
+  If *g = 0 : ProcedureReturn 0 : EndIf
+  *g\Draw         = @ButtonImageDraw()
+  *g\SetAttribute = @ButtonImageSetAttribute()
+  *g\GetAttribute = @ButtonImageGetAttribute()
+  ButtonSetImage(*g, ImageID, #False)
   ProcedureReturn CreateRad(*g, Gadget, x, y, Width, Height)
 EndProcedure
