@@ -33,7 +33,7 @@ Procedure OptionDraw(*g.RadOption, Width.d, Height.d)
     If On : Border = *t\Color[#RadColor_Text] : Else : Border = *t\Color[#RadColor_FocusRing] : EndIf
   EndIf
   DrawCircle(bx + s / 2, cy, s / 2, Fill, Border, BorderWidth)
-  If On
+  If On And ShapePass()
     AddPathCircle(bx + s / 2, cy, s * 0.2)
     VectorSourceColor(Mark)
     FillPath()

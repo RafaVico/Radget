@@ -1,8 +1,25 @@
 ﻿;==============================================================================
 ; Radget - Primitivas de dibujo (privado)
 ;------------------------------------------------------------------------------
-; Todas se llaman dentro de StartVectorDrawing() con las coordenadas ya
-; escaladas por DrawOne(), así que trabajan en unidades lógicas.
+; Cada canvas se dibuja en TRES pasadas (ver DrawOne en Core.pbi), llamando a
+; *g\Draw() en cada una con las mismas condiciones:
+;
+;   #Pass_Measure  2D       : se miden los textos (TextW, LineHeight...) y los
+;                             valores se guardan en una "cinta" de medidas.
+;   #Pass_Shapes   vectorial: se dibujan las formas (antialiasing, esquinas
+;                             redondeadas...). Las medidas se leen de la cinta.
+;   #Pass_Text     2D       : se dibujan los textos con DrawText, que usa el
+;                             motor de texto del sistema y queda nítido.
+;
+; Reglas para el código de dibujo de los gadgets:
+;   - Medir texto solo con TextW() / LineHeight() / FitText() / WrapText().
+;   - Dibujar texto solo con DrawTextAt() / DrawTextBox() / DrawTextLines().
+;   - Las órdenes vectoriales directas (VectorSourceColor, AddPath..., FillPath,
+;     StrokePath...) van dentro de "If ShapePass()". Las primitivas de este
+;     archivo ya lo comprueban.
+;   - El orden de las llamadas de medida no debe depender de nada que cambie
+;     entre pasadas.
+; Todas las coordenadas son lógicas; la conversión a píxeles se hace aquí.
 ;==============================================================================
 
 Enumeration RadAlign
@@ -11,9 +28,118 @@ Enumeration RadAlign
   #RadAlign_Right
 EndEnumeration
 
+Enumeration RadDir
+  #RadDir_Up
+  #RadDir_Down
+  #RadDir_Left
+  #RadDir_Right
+EndEnumeration
+
+Global NewMap FontLineH.d()              ; altura de línea (lógica) por FontID
+Global MeasureImage.i = 0
+
+Procedure.i ShapePass()
+  ProcedureReturn Bool(DrawPass = #Pass_Shapes)
+EndProcedure
+
+; Ajusta una coordenada lógica al píxel físico más cercano
+Procedure.d Snap(v.d)
+  If DrawScale <= 0 : ProcedureReturn Round(v, #PB_Round_Nearest) : EndIf
+  ProcedureReturn Round(v * DrawScale, #PB_Round_Nearest) / DrawScale
+EndProcedure
+
+Procedure.i ToPixel(v.d)
+  ProcedureReturn Round(v * DrawScale, #PB_Round_Nearest)
+EndProcedure
+
+;--- Fuentes y medidas ---------------------------------------------------------
+
+; Fuente efectiva de un gadget (la suya, la del tema o la del sistema)
+Procedure.i GadgetFontID(*g.RadGadget, *t.RadTheme)
+  If *g\Owner : *g = *g\Owner : EndIf
+  If *g\FontID : ProcedureReturn *g\FontID : EndIf
+  ProcedureReturn ThemeFontID(*t)
+EndProcedure
+
+; Altura de línea (lógica) de una fuente. Se puede llamar en cualquier momento:
+; fuera de las pasadas mide con una imagen auxiliar; en la de medida, directamente.
+Procedure.d FontLineHeight(FontID)
+  Protected Key$ = Str(FontID), h.d, Scale.d = DpiScale()
+  If FindMapElement(FontLineH(), Key$)
+    ProcedureReturn FontLineH()
+  EndIf
+  Select DrawPass
+    Case #Pass_None
+      If MeasureImage = 0 : MeasureImage = CreateImage(#PB_Any, 8, 8) : EndIf
+      If MeasureImage And StartDrawing(ImageOutput(MeasureImage))
+        DrawingFont(FontID)
+        h = TextHeight("Ag") / Scale
+        StopDrawing()
+      EndIf
+    Case #Pass_Measure, #Pass_Text
+      DrawingFont(FontID)
+      h = TextHeight("Ag") / DrawScale
+      DrawingFont(CurrentFontID)
+    Default
+      ProcedureReturn 16       ; no debería ocurrir: se mide antes en la pasada 2D
+  EndSelect
+  If h <= 0 : h = 16 : EndIf
+  FontLineH(Key$) = h
+  ProcedureReturn h
+EndProcedure
+
+Procedure.d GadgetLineHeight(*g.RadGadget, *t.RadTheme)
+  ProcedureReturn FontLineHeight(GadgetFontID(*g, *t))
+EndProcedure
+
+; Selecciona la fuente del gadget para medir y dibujar texto
+Procedure ApplyFont(*g.RadGadget, *t.RadTheme)
+  CurrentFontID = GadgetFontID(*g, *t)
+  If DrawPass = #Pass_Measure Or DrawPass = #Pass_Text
+    DrawingFont(CurrentFontID)
+  EndIf
+EndProcedure
+
+; Guarda o lee una medida de la cinta
+Procedure.d TapeValue(v.d)
+  If DrawPass = #Pass_Measure
+    LastElement(Tape())
+    AddElement(Tape())
+    Tape() = v
+    ProcedureReturn v
+  EndIf
+  If NextElement(Tape())
+    ProcedureReturn Tape()
+  EndIf
+  ProcedureReturn 0
+EndProcedure
+
+; Ancho lógico de un texto con la fuente actual
+Procedure.d TextW(Text$)
+  If DrawPass = #Pass_Measure
+    ProcedureReturn TapeValue(TextWidth(Text$) / DrawScale)
+  EndIf
+  ProcedureReturn TapeValue(0)
+EndProcedure
+
+; Ancho lógico medido en el momento (solo válido en la pasada de medida;
+; no pasa por la cinta: para cachés que guarda el propio gadget)
+Procedure.d MeasureNow(Text$)
+  If DrawPass = #Pass_Measure
+    ProcedureReturn TextWidth(Text$) / DrawScale
+  EndIf
+  ProcedureReturn 0
+EndProcedure
+
+Procedure.d LineHeight()
+  ProcedureReturn FontLineHeight(CurrentFontID)
+EndProcedure
+
+;--- Formas (solo en la pasada vectorial) ------------------------------------------
+
 ; Añade al path un rectángulo con esquinas redondeadas (r = 0 -> rectas)
 Procedure PathRoundBox(x.d, y.d, w.d, h.d, r.d)
-  If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
+  If DrawPass <> #Pass_Shapes Or w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   r = ClampD(r, 0, MinD(w, h) / 2)
   If r < 0.01
     AddPathBox(x, y, w, h)
@@ -29,6 +155,7 @@ EndProcedure
 
 ; Rellena todo el gadget (lo que queda fuera de las esquinas redondeadas)
 Procedure DrawBackground(Color, w.d, h.d)
+  If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf
   VectorSourceColor(Color)
   AddPathBox(0, 0, w, h)
   FillPath()
@@ -37,6 +164,7 @@ EndProcedure
 ; Caja con relleno y borde. El borde queda completamente dentro de (x, y, w, h).
 Procedure DrawRoundBox(x.d, y.d, w.d, h.d, r.d, FillColor, BorderColor, BorderWidth.d)
   Protected Half.d
+  If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf
   If BorderWidth > 0
     Half = BorderWidth / 2
     PathRoundBox(x + Half, y + Half, w - BorderWidth, h - BorderWidth, MaxD(r - Half, 0))
@@ -53,6 +181,7 @@ EndProcedure
 
 ; Círculo con relleno y borde interior
 Procedure DrawCircle(cx.d, cy.d, r.d, FillColor, BorderColor, BorderWidth.d)
+  If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf
   If BorderWidth > 0
     AddPathCircle(cx, cy, MaxD(r - BorderWidth / 2, 0))
     VectorSourceColor(FillColor)
@@ -68,6 +197,7 @@ EndProcedure
 
 ; Marca de verificación dentro del cuadrado (x, y, s, s)
 Procedure DrawCheckMark(x.d, y.d, s.d, Color)
+  If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf
   MovePathCursor(x + s * 0.24, y + s * 0.52)
   AddPathLine(x + s * 0.42, y + s * 0.70)
   AddPathLine(x + s * 0.76, y + s * 0.32)
@@ -75,15 +205,9 @@ Procedure DrawCheckMark(x.d, y.d, s.d, Color)
   StrokePath(MaxD(s * 0.13, 1.5), #PB_Path_RoundEnd | #PB_Path_RoundCorner)
 EndProcedure
 
-Enumeration RadDir
-  #RadDir_Up
-  #RadDir_Down
-  #RadDir_Left
-  #RadDir_Right
-EndEnumeration
-
 ; Flecha tipo "chevron" centrada en (cx, cy); s = media anchura
 Procedure DrawChevron(cx.d, cy.d, s.d, Dir, Color)
+  If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf
   Select Dir
     Case #RadDir_Up
       MovePathCursor(cx - s, cy + s / 2) : AddPathLine(cx, cy - s / 2) : AddPathLine(cx + s, cy + s / 2)
@@ -98,42 +222,39 @@ Procedure DrawChevron(cx.d, cy.d, s.d, Dir, Color)
   StrokePath(1.6, #PB_Path_RoundEnd | #PB_Path_RoundCorner)
 EndProcedure
 
-; Selecciona la fuente del gadget (o la del tema). En una parte usa la del dueño.
-Procedure ApplyFont(*g.RadGadget, *t.RadTheme)
-  Protected FontID, Size.d
-  If *g\Owner : *g = *g\Owner : EndIf
-  FontID = *g\FontID
-  Size   = *g\FontSize
-  If FontID = 0 : FontID = ThemeFontID(*t) : EndIf
-  If Size <= 0 : Size = *t\Value[#RadValue_FontSize] : EndIf
-  VectorFont(FontID, Size)
+; Imagen ajustada (sin deformar) y centrada en la caja. Si no se conoce su
+; tamaño (ImgW = 0) se dibuja cuadrada al tamaño de la caja.
+Procedure DrawImageFit(ImageID, ImgW.d, ImgH.d, x.d, y.d, w.d, h.d, Alpha = 255)
+  Protected k.d, iw.d, ih.d
+  If DrawPass <> #Pass_Shapes Or ImageID = 0 Or w <= 0 Or h <= 0 : ProcedureReturn : EndIf
+  If ImgW > 0 And ImgH > 0
+    k  = MinD(1.0, MinD(w / ImgW, h / ImgH))
+    iw = ImgW * k
+    ih = ImgH * k
+  Else
+    iw = MinD(w, h)
+    ih = iw
+  EndIf
+  MovePathCursor(x + (w - iw) / 2, y + (h - ih) / 2)
+  DrawVectorImage(ImageID, Alpha, iw, ih)
 EndProcedure
 
-; Tamaño de fuente efectivo de un gadget (sin necesidad de estar dibujando)
-Procedure.d FontSizeOf(*g.RadGadget, *t.RadTheme)
-  If *g\Owner : *g = *g\Owner : EndIf
-  If *g\FontSize > 0 : ProcedureReturn *g\FontSize : EndIf
-  ProcedureReturn *t\Value[#RadValue_FontSize]
-EndProcedure
+;--- Texto (se mide en la pasada 1, se dibuja en la 3) --------------------------------
 
-Procedure.d LineHeight()
-  ProcedureReturn VectorTextHeight("Ag")
-EndProcedure
-
-; Ajusta una coordenada lógica al píxel físico más cercano (texto nítido)
-Procedure.d Snap(v.d)
-  If DrawScale <= 0 : ProcedureReturn Round(v, #PB_Round_Nearest) : EndIf
-  ProcedureReturn Round(v * DrawScale, #PB_Round_Nearest) / DrawScale
+; Dibuja un texto con la esquina superior izquierda en (x, y)
+Procedure DrawTextAt(Text$, x.d, y.d, Color)
+  If DrawPass <> #Pass_Text Or Text$ = "" : ProcedureReturn : EndIf
+  DrawText(ToPixel(x - DrawOffX), ToPixel(y - DrawOffY), Text$, Color & $FFFFFF)
 EndProcedure
 
 ; Recorta el texto con "…" para que quepa en MaxWidth
 Procedure.s FitText(Text$, MaxWidth.d)
   Protected Ellipsis$ = Chr(8230), Length = Len(Text$)
   If MaxWidth <= 0 : ProcedureReturn "" : EndIf
-  If VectorTextWidth(Text$) <= MaxWidth : ProcedureReturn Text$ : EndIf
+  If TextW(Text$) <= MaxWidth : ProcedureReturn Text$ : EndIf
   While Length > 0
     Length - 1
-    If VectorTextWidth(Left(Text$, Length) + Ellipsis$) <= MaxWidth
+    If TextW(Left(Text$, Length) + Ellipsis$) <= MaxWidth
       ProcedureReturn Left(Text$, Length) + Ellipsis$
     EndIf
   Wend
@@ -150,17 +271,15 @@ Procedure.d AlignX(x.d, w.d, tw.d, Align)
 EndProcedure
 
 ; Texto de una línea alineado horizontalmente y centrado verticalmente en la caja.
-; Devuelve el ancho dibujado.
+; Devuelve el ancho del texto (en todas las pasadas).
 Procedure.d DrawTextBox(Text$, x.d, y.d, w.d, h.d, Align, Color)
   Protected t$, tw.d, th.d
   If Text$ = "" : ProcedureReturn 0 : EndIf
   t$ = FitText(Text$, w)
   If t$ = "" : ProcedureReturn 0 : EndIf
-  tw = VectorTextWidth(t$)
-  th = VectorTextHeight(t$)
-  VectorSourceColor(Color)
-  MovePathCursor(Snap(AlignX(x, w, tw, Align)), Snap(y + (h - th) / 2))
-  DrawVectorText(t$)
+  tw = TextW(t$)
+  th = LineHeight()
+  DrawTextAt(t$, AlignX(x, w, tw, Align), y + (h - th) / 2, Color)
   ProcedureReturn tw
 EndProcedure
 
@@ -184,7 +303,7 @@ Procedure WrapText(Text$, MaxWidth.d, List Lines.s())
       Else
         Test$ = Line$ + " " + Word$
       EndIf
-      If VectorTextWidth(Test$) <= MaxWidth
+      If TextW(Test$) <= MaxWidth
         Line$ = Test$
       ElseIf Line$ <> ""
         AddElement(Lines()) : Lines() = Line$
@@ -193,9 +312,9 @@ Procedure WrapText(Text$, MaxWidth.d, List Lines.s())
         Line$ = Word$
       EndIf
       ; palabra más larga que la línea: cortar por caracteres
-      While Len(Line$) > 1 And VectorTextWidth(Line$) > MaxWidth
+      While Len(Line$) > 1 And TextW(Line$) > MaxWidth
         k = Len(Line$) - 1
-        While k > 1 And VectorTextWidth(Left(Line$, k)) > MaxWidth
+        While k > 1 And TextW(Left(Line$, k)) > MaxWidth
           k - 1
         Wend
         AddElement(Lines()) : Lines() = Left(Line$, k)
@@ -209,35 +328,16 @@ EndProcedure
 ; Dibuja varias líneas. VCenter = #True las centra verticalmente en (y, h);
 ; si no, empiezan arriba.
 Procedure DrawTextLines(List Lines.s(), x.d, y.d, w.d, h.d, Align, Color, VCenter = #False)
-  Protected lh.d = Snap(LineHeight()), ty.d = y, tw.d
+  Protected lh.d = LineHeight(), ty.d = y, tw.d
   If VCenter
     ty = y + (h - lh * ListSize(Lines())) / 2
   EndIf
-  VectorSourceColor(Color)
   ForEach Lines()
     If ty >= y + h : Break : EndIf
     If Lines() <> ""
-      tw = VectorTextWidth(Lines())
-      MovePathCursor(Snap(AlignX(x, w, tw, Align)), Snap(ty))
-      DrawVectorText(Lines())
+      tw = TextW(Lines())
+      DrawTextAt(Lines(), AlignX(x, w, tw, Align), ty, Color)
     EndIf
     ty + lh
   Next
-EndProcedure
-
-; Imagen ajustada (sin deformar) y centrada en la caja. Si no se conoce su
-; tamaño (ImgW = 0) se dibuja cuadrada al tamaño de la caja.
-Procedure DrawImageFit(ImageID, ImgW.d, ImgH.d, x.d, y.d, w.d, h.d, Alpha = 255)
-  Protected k.d, iw.d, ih.d
-  If ImageID = 0 Or w <= 0 Or h <= 0 : ProcedureReturn : EndIf
-  If ImgW > 0 And ImgH > 0
-    k  = MinD(1.0, MinD(w / ImgW, h / ImgH))
-    iw = ImgW * k
-    ih = ImgH * k
-  Else
-    iw = MinD(w, h)
-    ih = iw
-  EndIf
-  MovePathCursor(x + (w - iw) / 2, y + (h - ih) / 2)
-  DrawVectorImage(ImageID, Alpha, iw, ih)
 EndProcedure

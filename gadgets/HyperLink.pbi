@@ -30,10 +30,11 @@ Procedure HyperLinkDraw(*g.RadHyperLink, Width.d, Height.d)
   ApplyFont(*g, *t)
   tw = DrawTextBox(*g\Text$, Pad, 0, Width - 2 * Pad, Height, #RadAlign_Left, Color)
 
-  th = VectorTextHeight(*g\Text$)
+  th = LineHeight()
   ty = (Height - th) / 2
+  If ShapePass() = #False : ProcedureReturn : EndIf
   If *g\Hover And (*g\Flags & #PB_HyperLink_Underline) And *g\Disabled = #False
-    base = ty + VectorTextHeight(*g\Text$, #PB_VectorText_Baseline) + 1.5
+    base = Snap(ty + th * 0.86) + 0.5
     MovePathCursor(Pad, base)
     AddPathLine(Pad + tw, base)
     VectorSourceColor(Color)

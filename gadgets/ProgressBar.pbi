@@ -20,6 +20,8 @@ Procedure ProgressBarDraw(*g.RadProgressBar, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected bw.d = *t\Value[#RadValue_BorderWidth], r.d = *t\Value[#RadValue_Radius]
   Protected Track, Bar, Border, f.d, v.d, Inset.d, iw.d, ih.d, Range
+  
+  If ShapePass() = #False : ProcedureReturn : EndIf   ; sin texto
 
   DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
 

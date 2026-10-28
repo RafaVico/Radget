@@ -33,6 +33,7 @@ Enumeration RadType
   #RadType_ScrollBar
   #RadType_TrackBar
   #RadType_Spin
+  #RadType_String
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
@@ -50,7 +51,6 @@ Structure RadGadget
   State.i
   Theme$              ; "" = tema global
   FontID.i            ; 0 = fuente del tema
-  FontSize.d          ; 0 = tamaño del tema
   FrontColor.i        ; -1 = color del tema
   BackColor.i         ; -1 = color del tema
   ; estado visual
@@ -61,6 +61,8 @@ Structure RadGadget
   Focused.i
   Disabled.i
   Hidden.i
+  CaretOn.i           ; cursor de texto visible (parpadeo)
+  *Edit               ; *RadEdit si el gadget tiene edición de texto
   ; DPI y tamaño del último dibujado
   Scale.d
   Width.d
@@ -91,6 +93,19 @@ Global EventFilter.i = #True
 Global NewMap Parts.i()         ; Str(número de gadget) -> *RadGadget de las partes
 Global DrawScale.d = 1.0        ; escala del canvas que se está dibujando
 
+; Pasadas de dibujo (ver core/Draw.pbi)
+Enumeration RadPass
+  #Pass_None
+  #Pass_Measure
+  #Pass_Shapes
+  #Pass_Text
+EndEnumeration
+
+Global DrawPass.i = #Pass_None
+Global DrawOffX.d, DrawOffY.d   ; desplazamiento del texto (partes de gadgets compuestos)
+Global CurrentFontID.i
+Global NewList Tape.d()         ; cinta de medidas de texto
+
 ; Último gadget Radget creado (para formar los grupos de OptionGadget)
 Global LastCreatedType.i, LastCreatedList.i, LastCreatedGroup.i, GroupCounter.i
 
@@ -113,23 +128,50 @@ EndProcedure
 
 ;--- Dibujo --------------------------------------------------------------------
 
-; Dibuja un solo canvas
+; Dibuja un solo canvas en tres pasadas: medida (2D), formas (vectorial) y
+; texto (2D). Ver core/Draw.pbi.
 Procedure DrawOne(*g.RadGadget)
   Protected w.d, h.d
   If *g = 0 Or *g\Draw = 0 Or IsGadget(*g\Gadget) = 0 : ProcedureReturn : EndIf
   w = GadgetWidth(*g\Gadget)
   h = GadgetHeight(*g\Gadget)
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
-  If StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
-    *g\Scale = VectorOutputWidth() / w
+  *g\Width  = w
+  *g\Height = h
+  
+  ; 1. medida
+  If StartDrawing(CanvasOutput(*g\Gadget))
+    *g\Scale = OutputWidth() / w
     If *g\Scale <= 0 : *g\Scale = 1.0 : EndIf
-    *g\Width  = w
-    *g\Height = h
     DrawScale = *g\Scale
-    ScaleCoordinates(*g\Scale, *g\Scale)
+    DrawPass  = #Pass_Measure
+    DrawOffX = 0 : DrawOffY = 0
+    ClearList(Tape())
+    *g\Draw(*g, w, h)
+    StopDrawing()
+  EndIf
+  
+  ; 2. formas
+  If StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
+    DrawPass = #Pass_Shapes
+    DrawOffX = 0 : DrawOffY = 0
+    ResetList(Tape())
+    ScaleCoordinates(DrawScale, DrawScale)
     *g\Draw(*g, w, h)
     StopVectorDrawing()
   EndIf
+  
+  ; 3. texto
+  If StartDrawing(CanvasOutput(*g\Gadget))
+    DrawPass = #Pass_Text
+    DrawOffX = 0 : DrawOffY = 0
+    ResetList(Tape())
+    DrawingMode(#PB_2DDrawing_Transparent)
+    *g\Draw(*g, w, h)
+    StopDrawing()
+  EndIf
+  
+  DrawPass = #Pass_None
 EndProcedure
 
 ; Recoloca (si hace falta) y dibuja el gadget y todas sus partes
@@ -212,18 +254,67 @@ Procedure StartRepeat(*g.RadGadget)
   EndIf
 EndProcedure
 
-Procedure RepeatTimerHandler()
-  Protected *g.RadGadget = *RepeatGadget
-  If EventTimer() <> #RadTimer_Repeat Or *g = 0 : ProcedureReturn : EndIf
-  If RepeatFast = #False
-    RemoveWindowTimer(RepeatWindow, #RadTimer_Repeat)
-    AddWindowTimer(RepeatWindow, #RadTimer_Repeat, 50)
-    RepeatFast = #True
+;--- Parpadeo del cursor de texto ------------------------------------------------
+; Solo un gadget tiene el foco, así que hay un único temporizador de cursor.
+
+#RadTimer_Caret = $5AD00002
+#RadCaretBlink  = 530
+
+Global *CaretGadget.RadGadget, CaretWindow.i
+
+Procedure StopCaret()
+  If *CaretGadget
+    If IsWindow(CaretWindow)
+      RemoveWindowTimer(CaretWindow, #RadTimer_Caret)
+    EndIf
+    *CaretGadget\CaretOn = #False
+    *CaretGadget = 0
   EndIf
-  If *g\OnTimer : *g\OnTimer(*g) : EndIf
 EndProcedure
 
-BindEvent(#PB_Event_Timer, @RepeatTimerHandler())
+Procedure StartCaret(*g.RadGadget)
+  StopCaret()
+  *g\CaretOn = #True
+  If *g\Window <> -1 And IsWindow(*g\Window)
+    *CaretGadget = *g
+    CaretWindow  = *g\Window
+    AddWindowTimer(CaretWindow, #RadTimer_Caret, #RadCaretBlink)
+  EndIf
+EndProcedure
+
+; Tras escribir o mover el cursor: visible y empezar de nuevo el parpadeo
+Procedure ResetCaretBlink(*g.RadGadget)
+  If *CaretGadget = *g
+    *g\CaretOn = #True
+    If IsWindow(CaretWindow)
+      RemoveWindowTimer(CaretWindow, #RadTimer_Caret)
+      AddWindowTimer(CaretWindow, #RadTimer_Caret, #RadCaretBlink)
+    EndIf
+  EndIf
+EndProcedure
+
+Procedure RadTimerHandler()
+  Protected *g.RadGadget
+  Select EventTimer()
+    Case #RadTimer_Repeat
+      *g = *RepeatGadget
+      If *g = 0 : ProcedureReturn : EndIf
+      If RepeatFast = #False
+        RemoveWindowTimer(RepeatWindow, #RadTimer_Repeat)
+        AddWindowTimer(RepeatWindow, #RadTimer_Repeat, 50)
+        RepeatFast = #True
+      EndIf
+      If *g\OnTimer : *g\OnTimer(*g) : EndIf
+    Case #RadTimer_Caret
+      *g = *CaretGadget
+      If *g
+        *g\CaretOn = Bool(*g\CaretOn = 0)
+        Redraw(*g)
+      EndIf
+  EndSelect
+EndProcedure
+
+BindEvent(#PB_Event_Timer, @RadTimerHandler())
 
 ;--- Filtros de eventos comunes --------------------------------------------------
 
@@ -240,6 +331,15 @@ EndProcedure
 Procedure.i ChangeFilter(*g.RadGadget, Type)
   Select Type
     Case #PB_EventType_Change, #PB_EventType_Up, #PB_EventType_Down
+      ProcedureReturn Type
+  EndSelect
+  ProcedureReturn #RadEventType_Ignored
+EndProcedure
+
+; Gadgets de texto (String): Change (enviado por Radget), Focus y LostFocus
+Procedure.i EditEventFilter(*g.RadGadget, Type)
+  Select Type
+    Case #PB_EventType_Change, #PB_EventType_Focus, #PB_EventType_LostFocus
       ProcedureReturn Type
   EndSelect
   ProcedureReturn #RadEventType_Ignored
@@ -382,6 +482,7 @@ Procedure CanvasEventHandler()
       *g\Focused = #False
       *g\KeyPressed = #False
       If *RepeatGadget = *g : StopRepeat() : EndIf
+      If *CaretGadget = *g : StopCaret() : EndIf
       Redraw(*g)
     Case #PB_EventType_KeyDown
       If TabNavigation And GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key) = #PB_Shortcut_Tab
@@ -402,6 +503,7 @@ Procedure ReleaseRad(*g.RadGadget)
   Protected *p.RadGadget, *n.RadGadget
   If *g = 0 : ProcedureReturn : EndIf
   If *RepeatGadget = *g : StopRepeat() : EndIf
+  If *CaretGadget = *g : StopCaret() : EndIf
   If *g\OnFree : *g\OnFree(*g) : EndIf
   *p = *g\NextPart
   While *p
@@ -594,6 +696,7 @@ Procedure RadDisableGadget(Gadget, State)
   If *g
     *g\Disabled   = Bool(State)
     If *g\Disabled And *RepeatGadget = *g : StopRepeat() : EndIf
+    If *g\Disabled And *CaretGadget = *g : StopCaret() : EndIf
     *g\Hover      = #False
     *g\Pressed    = #False
     *g\KeyPressed = #False
@@ -631,13 +734,12 @@ Procedure RadResizeGadget(Gadget, x, y, Width, Height)
   Redraw(*g)
 EndProcedure
 
-; Size = 0 -> tamaño del tema. FontID = #PB_Default -> fuente del tema.
-Procedure RadSetGadgetFont(Gadget, FontID, Size.d = 0)
+; Como SetGadgetFont(): FontID = #PB_Default vuelve a la fuente del tema
+Procedure RadSetGadgetFont(Gadget, FontID)
   Protected *g.RadGadget = GetRad(Gadget)
   If *g
     If FontID = #PB_Default : FontID = 0 : EndIf
-    *g\FontID   = FontID
-    *g\FontSize = Size
+    *g\FontID = FontID
     Redraw(*g)
   Else
     SetGadgetFont(Gadget, FontID)

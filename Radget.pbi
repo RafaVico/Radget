@@ -1,7 +1,7 @@
 ﻿;==============================================================================
 ; Radget - Gadgets personalizables para PureBasic basados en CanvasGadget
 ;------------------------------------------------------------------------------
-; Versión : 0.3.0 (fase 2 - gadgets de rango)
+; Versión : 0.4.0 (fase 3 - texto)
 ; Requiere: PureBasic 6.50 o superior
 ; Licencia: MIT (ver LICENSE)
 ;
@@ -20,7 +20,7 @@ CompilerEndIf
 DeclareModule Radget
   EnableExplicit
 
-  #Radget_Version$ = "0.3.0"
+  #Radget_Version$ = "0.4.0"
 
   ;--- Colores de un tema ------------------------------------------------------
   Enumeration RadColor
@@ -51,7 +51,8 @@ DeclareModule Radget
     #RadValue_FocusWidth        ; grosor del borde cuando el gadget tiene el foco
     #RadValue_PaddingX          ; margen interior horizontal
     #RadValue_PaddingY          ; margen interior vertical
-    #RadValue_FontSize          ; tamaño de fuente en píxeles lógicos
+    #RadValue_FontSize          ; tamaño en puntos de la fuente del tema (si se ha
+                                ; puesto nombre con RadThemeSetFont; 0 = 10 puntos)
     #RadValue_Count
   EndEnumeration
 
@@ -92,7 +93,7 @@ DeclareModule Radget
   Declare   RadDisableGadget(Gadget, State)
   Declare   RadHideGadget(Gadget, State)
   Declare   RadResizeGadget(Gadget, x, y, Width, Height)
-  Declare   RadSetGadgetFont(Gadget, FontID, Size.d = 0)
+  Declare   RadSetGadgetFont(Gadget, FontID)
   Declare.i RadGetGadgetFont(Gadget)
   Declare   RadSetGadgetColor(Gadget, ColorType, Color)
   Declare.i RadGetGadgetColor(Gadget, ColorType)
@@ -103,6 +104,14 @@ DeclareModule Radget
   
   ; Flags de RadToggleGadget
   #RadToggle_TextLeft = $1    ; texto a la izquierda, interruptor a la derecha
+  
+  ; Flags adicionales de RadStringGadget (se combinan con los #PB_String_*)
+  #RadString_ClearButton    = $10000000   ; botón × para borrar
+  #RadString_PasswordToggle = $20000000   ; botón para ver/ocultar la contraseña
+  
+  ; Texto
+  Declare RadSetGadgetPlaceholder(Gadget, Text$)
+  Declare RadSetEditMenuText(Undo$, Cut$, Copy$, Paste$, Delete$, SelectAll$)
   
   Declare.i RadButtonGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   Declare.i RadButtonImageGadget(Gadget, x, y, Width, Height, ImageID, Flags = 0)
@@ -116,6 +125,7 @@ DeclareModule Radget
   Declare.i RadScrollBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, PageLength, Flags = 0)
   Declare.i RadTrackBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
   Declare.i RadSpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
+  Declare.i RadStringGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
 
 EndDeclareModule
 
@@ -127,6 +137,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "core/Theme.pbi"
   XIncludeFile #PB_Compiler_FilePath + "core/Core.pbi"
   XIncludeFile #PB_Compiler_FilePath + "core/Draw.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "core/TextEdit.pbi"
 
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Button.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/CheckBox.pbi"
@@ -139,6 +150,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ScrollBar.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/TrackBar.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Spin.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/String.pbi"
 
 EndModule
 

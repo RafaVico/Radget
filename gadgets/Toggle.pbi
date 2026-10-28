@@ -20,7 +20,7 @@ Procedure ToggleDraw(*g.RadToggle, Width.d, Height.d)
   Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth]
   Protected TextLeft = Bool(*g\Flags & #RadToggle_TextLeft)
 
-  th = MinD(Height - 2, Round(FontSizeOf(*g, *t) * 1.45, #PB_Round_Up))
+  th = MinD(Height - 2, Round(GadgetLineHeight(*g, *t) * 1.05, #PB_Round_Nearest))
   tw = Round(th * 1.85, #PB_Round_Nearest)
   ty = (Height - th) / 2
   If TextLeft : tx = Width - tw - 1 : Else : tx = 1 : EndIf
@@ -45,9 +45,11 @@ Procedure ToggleDraw(*g.RadToggle, Width.d, Height.d)
   Else
     kx = tx + th / 2
   EndIf
-  AddPathCircle(kx, ty + th / 2, kr)
-  VectorSourceColor(Knob)
-  FillPath()
+  If ShapePass()
+    AddPathCircle(kx, ty + th / 2, kr)
+    VectorSourceColor(Knob)
+    FillPath()
+  EndIf
 
   ApplyFont(*g, *t)
   If TextLeft

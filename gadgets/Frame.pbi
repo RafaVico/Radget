@@ -30,7 +30,7 @@ EndStructure
 Procedure FrameMetrics(*f.RadFrame, *t.RadTheme, *TitleH.Double, *LineY.Double, *Top.Integer, *Bottom.Integer, *Side.Integer)
   Protected bw.d = MaxD(*t\Value[#RadValue_BorderWidth], 1), r.d = *t\Value[#RadValue_Radius]
   If *f\Text$ <> ""
-    *TitleH\d = Round(FontSizeOf(*f, *t) * 1.4, #PB_Round_Up)
+    *TitleH\d = Round(GadgetLineHeight(*f, *t) + 2, #PB_Round_Up)
   Else
     *TitleH\d = 0
   EndIf
@@ -57,17 +57,21 @@ Procedure FrameDrawShape(*f.RadFrame)
   EndIf
 
   DrawBackground(Back, W, H)
-  PathRoundBox(bw / 2, LineY + bw / 2, W - bw, H - LineY - bw, MaxD(r - bw / 2, 0))
-  VectorSourceColor(Border)
-  StrokePath(bw)
+  If ShapePass()
+    PathRoundBox(bw / 2, LineY + bw / 2, W - bw, H - LineY - bw, MaxD(r - bw / 2, 0))
+    VectorSourceColor(Border)
+    StrokePath(bw)
+  EndIf
 
   If *f\Text$ <> ""
     ApplyFont(*f, *t)
     tx = MaxD(r, 4) + 6
-    tw = VectorTextWidth(FitText(*f\Text$, W - 2 * tx))
-    VectorSourceColor(Back)
-    AddPathBox(tx - 4, 0, tw + 8, TitleH)
-    FillPath()
+    tw = TextW(FitText(*f\Text$, W - 2 * tx))
+    If ShapePass()
+      VectorSourceColor(Back)
+      AddPathBox(tx - 4, 0, tw + 8, TitleH)
+      FillPath()
+    EndIf
     DrawTextBox(*f\Text$, tx, 0, W - 2 * tx, TitleH, #RadAlign_Left, GadgetTextColor(*f, *t))
   EndIf
 EndProcedure
@@ -77,7 +81,11 @@ Procedure FrameDraw(*f.RadFrame, Width.d, Height.d)
 EndProcedure
 
 Procedure FramePartDraw(*p.RadFramePart, Width.d, Height.d)
-  TranslateCoordinates(0 - *p\OffX, 0 - *p\OffY)
+  If ShapePass()
+    TranslateCoordinates(0 - *p\OffX, 0 - *p\OffY)
+  EndIf
+  DrawOffX = *p\OffX
+  DrawOffY = *p\OffY
   FrameDrawShape(*p\Owner)
 EndProcedure
 

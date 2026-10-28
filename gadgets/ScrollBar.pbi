@@ -104,6 +104,8 @@ Procedure ScrollBarDraw(*g.RadScrollBar, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected s.ScrollGeom, Thumb, Arrow, Back, i, Part, Dir, Pad.d = 3
   Protected c.d, a0.d
+  
+  If ShapePass() = #False : ProcedureReturn : EndIf   ; sin texto
 
   ScrollGeometry(*g, @s)
   Back = *t\Color[#RadColor_Track]

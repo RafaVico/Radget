@@ -59,6 +59,10 @@ Macro SpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
   Radget::RadSpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags)
 EndMacro
 
+Macro StringGadget(Gadget, x, y, Width, Height, Text, Flags = 0)
+  Radget::RadStringGadget(Gadget, x, y, Width, Height, Text, Flags)
+EndMacro
+
 ;--- Eventos -------------------------------------------------------------------
 
 Macro EventType()

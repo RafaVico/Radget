@@ -18,7 +18,7 @@ EndStructure
 
 ; Tamaño del indicador (casilla, círculo de Option...) según la fuente
 Procedure.d IndicatorSize(*g.RadGadget, *t.RadTheme, Height.d)
-  ProcedureReturn MinD(Height - 2, Round(FontSizeOf(*g, *t) * 1.25, #PB_Round_Up))
+  ProcedureReturn MinD(Height - 2, Round(GadgetLineHeight(*g, *t) * 0.9, #PB_Round_Nearest))
 EndProcedure
 
 ; Colores comunes del indicador de CheckBox / Option / Toggle
@@ -87,7 +87,7 @@ Procedure CheckBoxDraw(*g.RadCheckBox, Width.d, Height.d)
 
   If *g\State = #PB_Checkbox_Checked
     DrawCheckMark(bx, by, s, Mark)
-  ElseIf *g\State = #PB_Checkbox_Inbetween
+  ElseIf *g\State = #PB_Checkbox_Inbetween And ShapePass()
     MovePathCursor(bx + s * 0.27, by + s / 2)
     AddPathLine(bx + s * 0.73, by + s / 2)
     VectorSourceColor(Mark)

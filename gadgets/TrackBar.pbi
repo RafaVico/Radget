@@ -83,6 +83,8 @@ Procedure TrackBarDraw(*g.RadTrackBar, Width.d, Height.d)
   Protected s.TrackGeom, Pos.d, Rail.d = 4, Fill, Rest, Knob, KnobBorder, Dot
   Protected kx.d, ky.d, Range, StepTick, i, tp.d, tx.d, ty.d, tx2.d, ty2.d, Start.d
   Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth], DotR.d
+  
+  If ShapePass() = #False : ProcedureReturn : EndIf   ; sin texto
 
   TrackGeometry(*g, @s)
   DrawBackground(GadgetBackColor(*g, *t), Width, Height)

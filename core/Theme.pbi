@@ -17,6 +17,7 @@ Global NewMap Themes.RadTheme()
 Global GlobalThemeName$ = "Light"
 
 Declare RefreshAll()          ; definido en Core.pbi
+Declare ThemeLoadFont(*t.RadTheme)
 
 Procedure.i ThemePtr(Name$)
   If Name$ <> "" And FindMapElement(Themes(), Name$)
@@ -50,7 +51,7 @@ Procedure SetThemeDefaults(*t.RadTheme)
   *t\Value[#RadValue_FocusWidth]  = 2
   *t\Value[#RadValue_PaddingX]    = 10
   *t\Value[#RadValue_PaddingY]    = 4
-  *t\Value[#RadValue_FontSize]    = 13
+  *t\Value[#RadValue_FontSize]    = 0     ; 0 = fuente del sistema tal cual
 EndProcedure
 
 Procedure InitThemes()
@@ -148,6 +149,7 @@ Procedure RadThemeSetValue(Name$, ValueType, Value.d)
   Protected *t.RadTheme = ThemePtr(Name$)
   If *t And ValueType >= 0 And ValueType < #RadValue_Count
     *t\Value[ValueType] = Value
+    If ValueType = #RadValue_FontSize : ThemeLoadFont(*t) : EndIf
     RefreshAll()
   EndIf
 EndProcedure
@@ -160,16 +162,24 @@ Procedure.d RadThemeGetValue(Name$, ValueType)
   ProcedureReturn 0
 EndProcedure
 
-; FontName$ = "" vuelve a la fuente por defecto del sistema
-Procedure RadThemeSetFont(Name$, FontName$)
-  Protected *t.RadTheme = ThemePtr(Name$), Font
-  If *t = 0 : ProcedureReturn : EndIf
-  *t\FontName$ = FontName$
+; Carga la fuente del tema (nombre + tamaño en puntos)
+Procedure ThemeLoadFont(*t.RadTheme)
+  Protected Font, Size = *t\Value[#RadValue_FontSize]
   *t\FontID = 0
-  If FontName$ <> ""
-    Font = LoadFont(#PB_Any, FontName$, 10)   ; el tamaño real lo fija VectorFont()
+  If *t\FontName$ <> ""
+    If Size <= 0 : Size = 10 : EndIf
+    Font = LoadFont(#PB_Any, *t\FontName$, Size)
     If Font : *t\FontID = FontID(Font) : EndIf
   EndIf
+EndProcedure
+
+; FontName$ = "" vuelve a la fuente por defecto del sistema.
+; El tamaño (en puntos) es #RadValue_FontSize del tema.
+Procedure RadThemeSetFont(Name$, FontName$)
+  Protected *t.RadTheme = ThemePtr(Name$)
+  If *t = 0 : ProcedureReturn : EndIf
+  *t\FontName$ = FontName$
+  ThemeLoadFont(*t)
   RefreshAll()
 EndProcedure
 
