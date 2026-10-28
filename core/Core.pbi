@@ -16,6 +16,7 @@ Prototype   ProtoActivate(*g)                       ; opcional: acción al hacer
 Prototype   ProtoFree(*g)                           ; opcional: liberar recursos propios
 Prototype   ProtoTimer(*g)                          ; opcional: repetición al mantener pulsado
 Prototype.s ProtoGetText(*g)                        ; opcional: por defecto devuelve Text$
+Prototype.d ProtoAnimValue(*g)                      ; opcional: valor animado (0..1) a alcanzar
 ; elementos (listas)
 Prototype.i ProtoAddItem(*g, Position, Text$, ImageID, Flags)
 Prototype   ProtoRemoveItem(*g, Item)
@@ -165,7 +166,18 @@ Structure RadGadget
   SkipLeftTime.i
   SkipRightTime.i
   Suppressed.i        ; el evento actual no debe llegar al programa
+  ; animaciones (ver "Animaciones"): valores 0..1 que siguen a su objetivo
+  Animated.i          ; el gadget usa animaciones
+  Anim.d[4]           ; valor actual: #Anim_Hover, #Anim_Down, #Anim_On, #Anim_Value
+  AnimTo.d[4]         ; objetivo
+  AnimReady.i         ; ya se ha dibujado una vez (antes no se anima)
+  AnimLast.i          ; ElapsedMilliseconds() del último paso
+  AnimContinuous.i    ; animación continua (p. ej. ProgressBar indeterminada)
+  AnimPhase.d         ; segundos transcurridos en la animación continua
+  AnimValue.ProtoAnimValue
 EndStructure
+
+Declare AnimPrepare(*g.RadGadget)   ; animaciones (más abajo)
 
 Global NewMap Gadgets.i()       ; Str(número de gadget) -> *RadGadget
 ; Pila de listas de gadgets abiertas por contenedores Radget. UseGadgetList(0)
@@ -276,6 +288,7 @@ Procedure DrawOne(*g.RadGadget)
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   *g\Width  = w
   *g\Height = h
+  If *g\Animated : AnimPrepare(*g) : EndIf
   *t = ThemeOf(*g)
   DrawBorderStyle = *t\Value[#RadValue_BorderStyle]
   
@@ -497,6 +510,199 @@ Procedure CallLater(*g.RadGadget, Proc, Ms)
   AddWindowTimer(DelayedWindow, #RadTimer_Delay, Ms)
 EndProcedure
 
+;--- Animaciones -------------------------------------------------------------------
+; Cada gadget animado tiene unos valores 0..1 (Anim[]) que siguen a su objetivo
+; (AnimTo[]): ratón encima, pulsado, activado (State) y un valor propio (p. ej. la
+; fracción de una ProgressBar). Al dibujar se calculan los objetivos; si alguno
+; cambia, el gadget pasa a la lista de animación y un temporizador de su ventana
+; (cada ~15 ms) avanza los valores y lo redibuja hasta que llegan.
+
+#RadTimer_Anim = $5AD00004
+#RadAnimTick   = 15
+
+Enumeration RadAnimSlot
+  #Anim_Hover
+  #Anim_Down
+  #Anim_On
+  #Anim_Value
+EndEnumeration
+
+Global AnimEnabled.i = #True
+Global AnimTime.i    = 140          ; ms de una transición completa
+Global NewMap Animating.i()         ; Str(gadget) -> *RadGadget
+Global NewMap AnimWindows.i()       ; Str(ventana) -> temporizador activo
+
+; Valor para dibujar: suavizado (salvo #Anim_Value, que ya llega suavizado)
+Procedure.d AnimGet(*g.RadGadget, Slot)
+  Protected t.d = *g\Anim[Slot]
+  If *g\Animated = #False                        ; sin animación: el estado actual
+    Select Slot
+      Case #Anim_Hover : ProcedureReturn Bool(*g\Hover And *g\Disabled = #False)
+      Case #Anim_Down  : ProcedureReturn Bool(((*g\Pressed And *g\Hover) Or *g\KeyPressed) And *g\Disabled = #False)
+      Case #Anim_On    : ProcedureReturn Bool(*g\State)
+    EndSelect
+  EndIf
+  If Slot = #Anim_Value : ProcedureReturn t : EndIf
+  ProcedureReturn t * t * (3 - 2 * t)
+EndProcedure
+
+; Color entre A (t = 0) y B (t = 1)
+Procedure.i ColorLerp(A, B, t.d)
+  If t <= 0 : ProcedureReturn A : EndIf
+  If t >= 1 : ProcedureReturn B : EndIf
+  ProcedureReturn RGBA(Red(A) + (Red(B) - Red(A)) * t, Green(A) + (Green(B) - Green(A)) * t, Blue(A) + (Blue(B) - Blue(A)) * t, Alpha(A) + (Alpha(B) - Alpha(A)) * t)
+EndProcedure
+
+; Ventana de un gadget que aún no ha recibido eventos: la de otro gadget de la
+; misma lista de gadgets (misma ventana) que ya la conozca
+Procedure.i FindWindowOf(*g.RadGadget)
+  Protected *o.RadGadget
+  If *g\Window <> -1 : ProcedureReturn *g\Window : EndIf
+  If *g\RootList = 0 : ProcedureReturn -1 : EndIf
+  PushMapPosition(Gadgets())
+  ForEach Gadgets()
+    *o = Gadgets()
+    If *o\RootList = *g\RootList And *o\Window <> -1 And IsWindow(*o\Window)
+      *g\Window = *o\Window
+      Break
+    EndIf
+  Next
+  PopMapPosition(Gadgets())
+  ProcedureReturn *g\Window
+EndProcedure
+
+Procedure AnimStartTimer(Window)
+  If Window = -1 Or IsWindow(Window) = 0 : ProcedureReturn : EndIf
+  If FindMapElement(AnimWindows(), Str(Window)) = 0
+    AnimWindows(Str(Window)) = #True
+    AddWindowTimer(Window, #RadTimer_Anim, #RadAnimTick)
+  EndIf
+EndProcedure
+
+Procedure AnimStart(*g.RadGadget)
+  If FindMapElement(Animating(), Str(*g\Gadget)) = 0
+    Animating(Str(*g\Gadget)) = *g
+    *g\AnimLast = ElapsedMilliseconds()
+  EndIf
+  AnimStartTimer(FindWindowOf(*g))
+EndProcedure
+
+Procedure AnimStop(*g.RadGadget)
+  If FindMapElement(Animating(), Str(*g\Gadget)) : DeleteMapElement(Animating()) : EndIf
+EndProcedure
+
+; Calcula los objetivos; salta directamente a ellos si no se debe animar
+Procedure AnimPrepare(*g.RadGadget)
+  Protected i, Moving = #False
+  *g\AnimTo[#Anim_Hover] = Bool(*g\Hover And *g\Disabled = #False)
+  *g\AnimTo[#Anim_Down]  = Bool(((*g\Pressed And *g\Hover) Or *g\KeyPressed) And *g\Disabled = #False)
+  *g\AnimTo[#Anim_On]    = Bool(*g\State)
+  If *g\AnimValue : *g\AnimTo[#Anim_Value] = *g\AnimValue(*g) : EndIf
+  If AnimEnabled = #False Or AnimTime <= 0 Or *g\AnimReady = #False Or *g\Hidden
+    For i = 0 To 3 : *g\Anim[i] = *g\AnimTo[i] : Next
+  Else
+    For i = 0 To 3
+      If *g\Anim[i] <> *g\AnimTo[i] : Moving = #True : EndIf
+    Next
+  EndIf
+  *g\AnimReady = #True
+  If Moving Or *g\AnimContinuous
+    AnimStart(*g)
+  ElseIf *g\AnimContinuous = #False
+    AnimStop(*g)
+  EndIf
+EndProcedure
+
+; Avanza los valores de un gadget dt milisegundos
+Procedure AnimAdvance(*g.RadGadget, dt.d)
+  Protected i, Stp.d, k.d, Speed.d
+  If AnimTime > 0 : Stp = dt / AnimTime : Else : Stp = 1 : EndIf
+  For i = #Anim_Hover To #Anim_On
+    Speed = Stp
+    If i = #Anim_Down : Speed = Stp * 2 : EndIf    ; la pulsación responde antes
+    If *g\Anim[i] < *g\AnimTo[i]
+      *g\Anim[i] = MinD(*g\Anim[i] + Speed, *g\AnimTo[i])
+    ElseIf *g\Anim[i] > *g\AnimTo[i]
+      *g\Anim[i] = MaxD(*g\Anim[i] - Speed, *g\AnimTo[i])
+    EndIf
+  Next
+  ; valor propio: se acerca de forma exponencial (rápido al principio)
+  k = 1 - Pow(2.718281828, -dt / MaxD(AnimTime * 0.7, 1))
+  *g\Anim[#Anim_Value] = *g\Anim[#Anim_Value] + (*g\AnimTo[#Anim_Value] - *g\Anim[#Anim_Value]) * k
+  If Abs(*g\Anim[#Anim_Value] - *g\AnimTo[#Anim_Value]) < 0.002 : *g\Anim[#Anim_Value] = *g\AnimTo[#Anim_Value] : EndIf
+  If *g\AnimContinuous : *g\AnimPhase = *g\AnimPhase + dt / 1000 : EndIf
+EndProcedure
+
+Procedure AnimTick(Window)
+  Protected *g.RadGadget, Now = ElapsedMilliseconds(), dt.d, Left = 0
+  Protected NewList Work.i()
+  ForEach Animating()
+    *g = Animating()
+    If *g\Window = Window : AddElement(Work()) : Work() = *g : EndIf
+  Next
+  ForEach Work()
+    *g = Work()
+    dt = Now - *g\AnimLast
+    If dt > 100 : dt = 100 : EndIf             ; tras una pausa, no saltar
+    If dt < 0 : dt = 0 : EndIf
+    *g\AnimLast = Now
+    AnimAdvance(*g, dt)
+    If *g\Hidden = #False Or *g\AnimContinuous = #False
+      Redraw(*g)                                 ; recalcula objetivos (y se quita si ha llegado)
+    EndIf
+  Next
+  ForEach Animating()
+    *g = Animating()
+    If *g\Window = Window : Left + 1 : EndIf
+  Next
+  If Left = 0
+    If IsWindow(Window) : RemoveWindowTimer(Window, #RadTimer_Anim) : EndIf
+    If FindMapElement(AnimWindows(), Str(Window)) : DeleteMapElement(AnimWindows()) : EndIf
+  EndIf
+EndProcedure
+
+; Una ventana ya conocida: los gadgets de su lista que aún no la sabían la
+; aprenden, y se ponen en marcha sus animaciones pendientes
+Procedure LearnWindow(List, Window)
+  Protected *o.RadGadget
+  If List = 0 Or Window = -1 : ProcedureReturn : EndIf
+  PushMapPosition(Gadgets())
+  ForEach Gadgets()
+    *o = Gadgets()
+    If *o\Window = -1 And *o\RootList = List : *o\Window = Window : EndIf
+  Next
+  PopMapPosition(Gadgets())
+  ForEach Animating()
+    *o = Animating()
+    If *o\Window = Window : AnimStartTimer(Window) : Break : EndIf
+  Next
+EndProcedure
+
+; Al activarse una ventana se averigua su lista de gadgets
+Procedure RadWindowActivated()
+  Protected w = EventWindow(), Old, List
+  If IsWindow(w) = 0 Or MapSize(Animating()) = 0 : ProcedureReturn : EndIf
+  Old  = UseGadgetList(WindowID(w))
+  List = UseGadgetList(0)
+  If Old : UseGadgetList(Old) : EndIf
+  If List : KnownLists(Str(List)) = w : EndIf
+  LearnWindow(List, w)
+EndProcedure
+
+BindEvent(#PB_Event_ActivateWindow, @RadWindowActivated())
+
+Procedure RadSetAnimations(State)
+  AnimEnabled = Bool(State)
+EndProcedure
+
+Procedure.i RadGetAnimations()
+  ProcedureReturn AnimEnabled
+EndProcedure
+
+Procedure RadSetAnimationTime(Ms)
+  AnimTime = Ms
+EndProcedure
+
 Procedure RadTimerHandler()
   Protected *g.RadGadget
   Select EventTimer()
@@ -521,6 +727,8 @@ Procedure RadTimerHandler()
       *g = GetRad(DelayedGadget)
       DelayedGadget = -1
       If *g And DelayedProc : DelayedProc(*g) : EndIf
+    Case #RadTimer_Anim
+      AnimTick(EventWindow())
   EndSelect
 EndProcedure
 
@@ -700,7 +908,10 @@ Procedure CanvasEventHandler()
   If *g = 0 : ProcedureReturn : EndIf
   If IsRadPosted() : ProcedureReturn : EndIf     ; enviado por el propio Radget
 
-  *g\Window = EventWindow()
+  If *g\Window <> EventWindow()
+    *g\Window = EventWindow()
+    LearnWindow(*g\RootList, *g\Window)       ; sus hermanos están en la misma ventana
+  EndIf
   *g\Suppressed = #False
   If *g\DoubleAware
     Select Type
@@ -758,6 +969,7 @@ Procedure ReleaseRad(*g.RadGadget)
   If *g = 0 : ProcedureReturn : EndIf
   If *RepeatGadget = *g : StopRepeat() : EndIf
   If *CaretGadget = *g : StopCaret() : EndIf
+  AnimStop(*g)
   If FindMapElement(PendingRedraw(), Str(*g\Gadget)) : DeleteMapElement(PendingRedraw()) : EndIf
   If *g\OnFree : *g\OnFree(*g) : EndIf
   If *g\Icon\TintImg And IsImage(*g\Icon\TintImg) : FreeImage(*g\Icon\TintImg) : EndIf
@@ -863,6 +1075,9 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
   If CanvasFlags & #PB_Canvas_Container
     *g\IsContainer = #True
     PushOpenList(*g)                         ; el canvas contenedor ya ha abierto su lista
+  EndIf
+  If FindMapElement(KnownLists(), Str(*g\RootList))   ; ventana ya conocida
+    If IsWindow(KnownLists()) : *g\Window = KnownLists() : EndIf
   EndIf
   *g\Order      = OrderCounter
   *g\FrontColor = -1

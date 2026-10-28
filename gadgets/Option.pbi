@@ -22,7 +22,7 @@ Procedure OptionDraw(*g.RadOption, Width.d, Height.d)
   Protected s.d = IndicatorSize(*g, *t, Height), bx.d = 1, cy.d
   Protected Gap.d = 6, Fill, Border, Mark
   Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth]
-  Protected On = Bool(*g\State)
+  Protected On = Bool(*g\State), f.d
 
   cy = Height / 2
   DrawBackground(GadgetBackColor(*g, *t), Width, Height)
@@ -30,11 +30,13 @@ Procedure OptionDraw(*g.RadOption, Width.d, Height.d)
   IndicatorColors(*g, *t, On, @Fill, @Border, @Mark)
   If *g\Focused And *g\Disabled = #False
     BorderWidth = *t\Value[#RadValue_FocusWidth]
-    If On : Border = *t\Color[#RadColor_Text] : Else : Border = *t\Color[#RadColor_FocusRing] : EndIf
+    Border = ColorLerp(*t\Color[#RadColor_FocusRing], *t\Color[#RadColor_Text], AnimGet(*g, #Anim_On))
   EndIf
   DrawCircle(bx + s / 2, cy, s / 2, Fill, Border, BorderWidth)
-  If On And ShapePass()
-    AddPathCircle(bx + s / 2, cy, s * 0.2)
+  ; punto: crece al marcar y encoge al desmarcar
+  If *g\Disabled : f = Bool(On) : Else : f = AnimGet(*g, #Anim_On) : EndIf
+  If f > 0.01 And ShapePass()
+    AddPathCircle(bx + s / 2, cy, s * 0.2 * f)
     VectorSourceColor(Mark)
     FillPath()
   EndIf
@@ -117,6 +119,7 @@ Procedure.i RadOptionGadget(Gadget, x, y, Width, Height, Text$)
   *g\Activate  = @OptionSelect()
   *g\SetState  = @OptionSetState()
   *g\Filter    = @ClickFilter()
+  *g\Animated  = #True
   Result = CreateRad(*g, Gadget, x, y, Width, Height)
   If Result
     If PrevType = #RadType_Option And PrevList = *g\GadgetList And *PrevParent = *g\Parent And PrevGroup

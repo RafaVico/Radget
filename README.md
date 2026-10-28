@@ -145,6 +145,17 @@ RadSetGadgetAttribute(#Vel, #RadTrackBar_Thin, #True)            ; carril fino
 RadSetGadgetAttribute(#Vel, #RadTrackBar_ShowValue, #True)       ; valor a la derecha
 ```
 
+### Animaciones
+
+Botones, casillas, opciones, interruptores y barras de progreso cambian con transiciones suaves (ratón encima, pulsado, marcado, valor). El interruptor desliza su botón, la marca de la casilla aparece y se desvanece y el punto de la opción crece. `SetGadgetState(#Barra, #PB_ProgressBar_Unknown)` pone la barra en estado indeterminado, como el estándar.
+
+```purebasic
+RadSetAnimations(#False)        ; todo al instante (el estado indeterminado sigue moviéndose)
+RadSetAnimationTime(200)        ; duración de una transición en ms (140 por defecto)
+```
+
+Usan un temporizador de la ventana del gadget (número reservado `$5AD00004`) que solo está activo mientras algo se anima.
+
 ### Fondos heredados
 
 Los gadgets sin fondo propio (textos, casillas, opciones, las esquinas de los botones...) toman el fondo del contenedor Radget que los contiene, o el de la ventana si no están dentro de ninguno. Un Container sin borde ni estilo es transparente. Un gadget con tema propio (`RadSetGadgetTheme`) conserva el fondo de su tema, como antes.

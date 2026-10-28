@@ -356,10 +356,36 @@ Procedure.i RadThemeCopy(NewName$, FromName$)
   ProcedureReturn #True
 EndProcedure
 
+; Ventanas pasadas a RadApplyThemeToWindow: Str(ventana) -> tema ("" = global).
+; Al cambiar el tema global o sus colores se vuelve a poner su color de fondo.
+Global NewMap ThemedWindows.s()
+; Lista de gadgets de esas ventanas: Str(lista) -> ventana (así los gadgets
+; conocen su ventana desde que se crean; ver CreateRad y las animaciones)
+Global NewMap KnownLists.i()
+
+Procedure ApplyWindowColor(Window, Name$)
+  Protected *t.RadTheme = ThemePtr(Name$)
+  If *t = 0 : *t = GlobalTheme() : EndIf
+  If *t And IsWindow(Window)
+    SetWindowColor(Window, *t\Color[#RadColor_WindowBack] & $FFFFFF)
+  EndIf
+EndProcedure
+
+Procedure ReapplyWindowColors()
+  ForEach ThemedWindows()
+    If IsWindow(Val(MapKey(ThemedWindows())))
+      ApplyWindowColor(Val(MapKey(ThemedWindows())), ThemedWindows())
+    Else
+      DeleteMapElement(ThemedWindows())
+    EndIf
+  Next
+EndProcedure
+
 Procedure RadThemeSetColor(Name$, ColorType, Color)
   Protected *t.RadTheme = ThemePtr(Name$)
   If *t And ColorType >= 0 And ColorType < #RadColor_Count
     *t\Color[ColorType] = ToRGBA(Color)
+    ReapplyWindowColors()
     RefreshAll()
   EndIf
 EndProcedure
@@ -413,6 +439,7 @@ EndProcedure
 Procedure RadSetGlobalTheme(Name$)
   If ThemePtr(Name$)
     GlobalThemeName$ = Name$
+    ReapplyWindowColors()
     RefreshAll()
   EndIf
 EndProcedure
@@ -425,9 +452,13 @@ EndProcedure
 ; (Name$ = "" -> tema global). Necesario para que las esquinas redondeadas
 ; se fundan con la ventana.
 Procedure RadApplyThemeToWindow(Window, Name$ = "")
-  Protected *t.RadTheme = ThemePtr(Name$)
-  If *t = 0 : *t = GlobalTheme() : EndIf
-  If *t And IsWindow(Window)
-    SetWindowColor(Window, *t\Color[#RadColor_WindowBack] & $FFFFFF)
-  EndIf
+  Protected Old, List
+  If IsWindow(Window) = 0 : ProcedureReturn : EndIf
+  If Name$ <> "" And ThemePtr(Name$) = 0 : Name$ = "" : EndIf
+  ThemedWindows(Str(Window)) = Name$
+  ApplyWindowColor(Window, Name$)
+  Old  = UseGadgetList(WindowID(Window))
+  List = UseGadgetList(0)
+  If Old : UseGadgetList(Old) : EndIf
+  If List : KnownLists(Str(List)) = Window : EndIf
 EndProcedure

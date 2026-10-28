@@ -60,57 +60,40 @@ Procedure.i ButtonIsAccent(*g.RadButton)
   ProcedureReturn #False
 EndProcedure
 
-; Dibuja el fondo del botón y devuelve el color que debe tener el contenido
+; Dibuja el fondo del botón y devuelve el color que debe tener el contenido.
+; Los colores de reposo, ratón encima, pulsado y activado se mezclan con los
+; valores animados del gadget (transiciones suaves).
 Procedure.i ButtonDrawFace(*g.RadButton, *t.RadTheme, Width.d, Height.d)
-  Protected Accent = ButtonIsAccent(*g), Down = ButtonIsDown(*g)
-  Protected Fill, Border, Content
+  Protected Fill, Border, Content, NFill, AFill, hv.d, dn.d, On.d
   Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth]
 
   DrawBackground(ParentBack(*g), Width, Height)
+
+  If *g\Flags & #PB_Button_Default
+    On = 1
+  ElseIf *g\Flags & #PB_Button_Toggle
+    On = AnimGet(*g, #Anim_On)
+  EndIf
 
   If *g\Disabled
     Fill    = *t\Color[#RadColor_ControlDisabled]
     Border  = *t\Color[#RadColor_BorderDisabled]
     Content = *t\Color[#RadColor_TextDisabled]
-  ElseIf Accent
-    If Down
-      Fill = *t\Color[#RadColor_AccentPressed]
-    ElseIf *g\Hover
-      Fill = *t\Color[#RadColor_AccentHover]
-    Else
-      Fill = *t\Color[#RadColor_Accent]
-    EndIf
-    Border  = Fill
-    Content = *t\Color[#RadColor_AccentText]
   Else
-    If Down
-      Fill = *t\Color[#RadColor_ControlPressed]
-    ElseIf *g\Hover
-      Fill = *t\Color[#RadColor_ControlHover]
-    Else
-      Fill = *t\Color[#RadColor_Control]
-    EndIf
-    If *g\Hover
-      Border = *t\Color[#RadColor_BorderHover]
-    Else
-      Border = *t\Color[#RadColor_Border]
-    EndIf
-    Content = *t\Color[#RadColor_Text]
-  EndIf
-
-  ; colores fijados con SetGadgetColor()
-  If *g\Disabled = #False
+    hv = AnimGet(*g, #Anim_Hover)
+    dn = AnimGet(*g, #Anim_Down)
+    NFill   = ColorLerp(ColorLerp(*t\Color[#RadColor_Control], *t\Color[#RadColor_ControlHover], hv), *t\Color[#RadColor_ControlPressed], dn)
+    AFill   = ColorLerp(ColorLerp(*t\Color[#RadColor_Accent], *t\Color[#RadColor_AccentHover], hv), *t\Color[#RadColor_AccentPressed], dn)
+    Fill    = ColorLerp(NFill, AFill, On)
+    Border  = ColorLerp(ColorLerp(*t\Color[#RadColor_Border], *t\Color[#RadColor_BorderHover], hv), AFill, On)
+    Content = ColorLerp(*t\Color[#RadColor_Text], *t\Color[#RadColor_AccentText], On)
+    ; colores fijados con SetGadgetColor()
     If *g\BackColor  <> -1 : Fill    = *g\BackColor  : EndIf
     If *g\FrontColor <> -1 : Content = *g\FrontColor : EndIf
-  EndIf
-
-  ; foco: borde más grueso con el color de foco
-  If *g\Focused And *g\Disabled = #False
-    BorderWidth = *t\Value[#RadValue_FocusWidth]
-    If Accent
-      Border = *t\Color[#RadColor_Text]
-    Else
-      Border = *t\Color[#RadColor_FocusRing]
+    ; foco: borde más grueso con el color de foco
+    If *g\Focused
+      BorderWidth = *t\Value[#RadValue_FocusWidth]
+      Border = ColorLerp(*t\Color[#RadColor_FocusRing], *t\Color[#RadColor_Text], On)
     EndIf
   EndIf
 
@@ -209,6 +192,7 @@ Procedure.i NewButton(Type, Text$, Flags)
   *g\OnEvent         = @ClickableEvent()
   *g\Activate        = @ButtonActivate()
   *g\Filter          = @ClickFilter()
+  *g\Animated        = #True
   ProcedureReturn *g
 EndProcedure
 

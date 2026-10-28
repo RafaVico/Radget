@@ -16,7 +16,7 @@ EndStructure
 Procedure ToggleDraw(*g.RadToggle, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected th.d, tw.d, tx.d, ty.d, kr.d, kx.d, Gap.d = 8
-  Protected Fill, Border, Knob, On = Bool(*g\State)
+  Protected Fill, Border, Knob, On = Bool(*g\State), o.d
   Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth]
   Protected TextLeft = Bool(*g\Flags & #RadToggle_TextLeft)
 
@@ -27,24 +27,21 @@ Procedure ToggleDraw(*g.RadToggle, Width.d, Height.d)
 
   DrawBackground(GadgetBackColor(*g, *t), Width, Height)
 
-  IndicatorColors(*g, *t, On, @Fill, @Border, @Knob)
-  If On = #False
-    ; apagado: pista con borde marcado y botón del color del texto
-    Border = *t\Color[#RadColor_BorderHover]
-    If *g\Disabled : Border = *t\Color[#RadColor_BorderDisabled] : EndIf
+  IndicatorColors(*g, *t, On, @Fill, @Border, @Knob, #True)
+  If *g\Disabled
+    o = On
+  Else
+    o = AnimGet(*g, #Anim_On)
   EndIf
   If *g\Focused And *g\Disabled = #False
     BorderWidth = *t\Value[#RadValue_FocusWidth]
-    If On : Border = *t\Color[#RadColor_Text] : Else : Border = *t\Color[#RadColor_FocusRing] : EndIf
+    Border = ColorLerp(*t\Color[#RadColor_FocusRing], *t\Color[#RadColor_Text], o)
   EndIf
   DrawRoundBox(tx, ty, tw, th, th / 2, Fill, Border, BorderWidth)
 
+  ; el botón se desliza de un extremo al otro
   kr = th / 2 - MaxD(3, BorderWidth + 2)
-  If On
-    kx = tx + tw - th / 2
-  Else
-    kx = tx + th / 2
-  EndIf
+  kx = tx + th / 2 + (tw - th) * o
   If ShapePass()
     AddPathCircle(kx, ty + th / 2, kr)
     VectorSourceColor(Knob)
@@ -79,5 +76,6 @@ Procedure.i RadToggleGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   *g\Activate  = @ToggleActivate()
   *g\SetState  = @ToggleSetState()
   *g\Filter    = @ClickFilter()
+  *g\Animated  = #True
   ProcedureReturn CreateRad(*g, Gadget, x, y, Width, Height)
 EndProcedure
