@@ -226,6 +226,27 @@ Procedure DrawChevron(cx.d, cy.d, s.d, Dir, Color)
   StrokePath(1.6, #PB_Path_RoundEnd | #PB_Path_RoundCorner)
 EndProcedure
 
+; Recorte con la forma interior redondeada de la caja de un gadget (dentro del
+; borde), para que el contenido no se salga por las esquinas con radios grandes.
+; Llamar en la pasada de formas, después de SaveVectorState(). Se combina con
+; los recortes rectangulares que vengan después.
+Procedure ClipInnerRound(Width.d, Height.d, bw.d, r.d)
+  If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf
+  r = MinD(r, MinD(Width, Height) / 2)
+  If r <= bw + 0.5 : ProcedureReturn : EndIf
+  PathRoundBox(bw, bw, Width - 2 * bw, Height - 2 * bw, r - bw)
+  ClipPath()
+EndProcedure
+
+; Margen que deben dejar las barras de desplazamiento (canvas aparte, que no se
+; pueden recortar) en los extremos para no salirse de las esquinas redondeadas
+Procedure.i BarInset(*g.RadGadget, *t.RadTheme, bw, gw, gh)
+  Protected r.d
+  If *g\Flags & #RadGadget_BorderLess : ProcedureReturn 0 : EndIf
+  r = MinD(*t\Value[#RadValue_Radius], MinD(gw, gh) / 2)
+  ProcedureReturn MaxI(Round(r - bw, #PB_Round_Up), 0)
+EndProcedure
+
 ; Chevron que se voltea de abajo (f = 0) a arriba (f = 1) pasando por plano
 Procedure DrawChevronFlip(cx.d, cy.d, s.d, f.d, Color)
   If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf

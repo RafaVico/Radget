@@ -72,13 +72,14 @@ Procedure.d ListRowHeight(*g.RadListView, *t.RadTheme)
   ProcedureReturn Round(GadgetLineHeight(*g, *t) + 6, #PB_Round_Nearest)
 EndProcedure
 
-Procedure.d ListBorder(*t.RadTheme)
+Procedure.d ListBorder(*g.RadGadget, *t.RadTheme)
+  If *g\Flags & #RadGadget_BorderLess : ProcedureReturn 0 : EndIf
   ProcedureReturn MaxD(*t\Value[#RadValue_BorderWidth], 1)
 EndProcedure
 
 ; Filas completas que caben
 Procedure.i ListVisibleRows(*g.RadListView)
-  Protected *t.RadTheme = ThemeOf(*g), h.d = GadgetHeight(*g\Gadget) - 2 * ListBorder(*t) - 2
+  Protected *t.RadTheme = ThemeOf(*g), h.d = GadgetHeight(*g\Gadget) - 2 * ListBorder(*g, *t) - 2
   ProcedureReturn MaxI(Round(h / ListRowHeight(*g, *t), #PB_Round_Down), 1)
 EndProcedure
 
@@ -130,12 +131,12 @@ EndProcedure
 
 ; Elemento bajo el ratón (-1 si ninguno). Clamp = #True ajusta a los extremos.
 Procedure.i ListItemAtMouse(*g.RadListView, Clamp = #False)
-  Protected *t.RadTheme = ThemeOf(*g), y.d = CanvasMouseY(*g) - ListBorder(*t) - 1
+  Protected *t.RadTheme = ThemeOf(*g), y.d = CanvasMouseY(*g) - ListBorder(*g, *t) - 1
   Protected Item = *g\Top + Round(y / ListRowHeight(*g, *t), #PB_Round_Down), n = ListCount(*g)
   If Clamp
     ProcedureReturn ClampI(Item, 0, n - 1)
   EndIf
-  If y < 0 Or Item >= n Or MouseInside(*g) = #False Or (*g\ScrollVisible And CanvasMouseX(*g) >= *g\Width - *g\ScrollW - ListBorder(*t))
+  If y < 0 Or Item >= n Or MouseInside(*g) = #False Or (*g\ScrollVisible And CanvasMouseX(*g) >= *g\Width - *g\ScrollW - ListBorder(*g, *t))
     ProcedureReturn -1
   EndIf
   ProcedureReturn Item
@@ -151,8 +152,8 @@ EndProcedure
 
 ; Coloca y ajusta la barra antes de cada dibujado
 Procedure ListLayout(*g.RadListView)
-  Protected *t.RadTheme = ThemeOf(*g), bw = Round(ListBorder(*t), #PB_Round_Up)
-  Protected Rows, n = ListCount(*g), Need
+  Protected *t.RadTheme = ThemeOf(*g), bw = Round(ListBorder(*g, *t), #PB_Round_Up)
+  Protected Rows, n = ListCount(*g), Need, Inset
   Protected gx = GadgetX(*g\Gadget), gy = GadgetY(*g\Gadget), gw = GadgetWidth(*g\Gadget), gh = GadgetHeight(*g\Gadget)
   If *g\Scroll = 0 : ProcedureReturn : EndIf
   Rows = ListVisibleRows(*g)
@@ -163,7 +164,8 @@ Procedure ListLayout(*g.RadListView)
   *g\Scroll\Maximum    = MaxI(n - 1, 0)
   *g\Scroll\PageLength = Rows
   *g\Scroll\State      = *g\Top
-  PlaceGadget(*g\Scroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw, *g\ScrollW, gh - 2 * bw)
+  Inset = BarInset(*g, *t, bw, gw, gh)
+  PlaceGadget(*g\Scroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw + Inset, *g\ScrollW, gh - 2 * bw - 2 * Inset)
   If *g\Scroll\Hidden <> Bool(Need = #False Or *g\Hidden)
     *g\Scroll\Hidden = Bool(Need = #False Or *g\Hidden)
     HideGadget(*g\Scroll\Gadget, *g\Scroll\Hidden)
@@ -174,7 +176,7 @@ EndProcedure
 
 Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
-  Protected bw.d = ListBorder(*t), r.d = *t\Value[#RadValue_Radius], Border, Field, BorderWidth.d
+  Protected bw.d = ListBorder(*g, *t), r.d = *t\Value[#RadValue_Radius], Border, Field, BorderWidth.d
   Protected RowH.d = ListRowHeight(*g, *t), x0.d, y0.d, x1.d, y1.d, y.d, Item, Fill, Color
   Protected PadX.d = *t\Value[#RadValue_PaddingX] * 0.6, tx.d, IconS.d, Selected, IconAlpha = 255, ha.d
   If *g\Disabled : AnimFade(*g, @*g\Fade, -1) : Else : AnimFade(*g, @*g\Fade, *g\HoverItem) : EndIf
@@ -196,7 +198,11 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
       Border = *t\Color[#RadColor_Border]
     EndIf
   EndIf
-  DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
+  If *g\Flags & #RadGadget_BorderLess
+    DrawRoundBox(0, 0, Width, Height, 0, Field, Field, 0)      ; sin borde
+  Else
+    DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
+  EndIf
 
   x0 = bw + 1 : y0 = bw + 1
   x1 = Width - bw - 1
@@ -206,6 +212,7 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
 
   If ShapePass()
     SaveVectorState()
+    If (*g\Flags & #RadGadget_BorderLess) = 0 : ClipInnerRound(Width, Height, bw, r) : EndIf
     AddPathBox(x0, y0, x1 - x0, y1 - y0)
     ClipPath()
   ElseIf DrawPass = #Pass_Text

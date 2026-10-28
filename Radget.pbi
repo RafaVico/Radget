@@ -183,6 +183,10 @@ DeclareModule Radget
   ; Flags adicionales de RadStringGadget (se combinan con los #PB_String_*)
   #RadString_ClearButton    = $10000000   ; botón × para borrar
   #RadString_PasswordToggle = $20000000   ; botón para ver/ocultar la contraseña
+  ; Flag de creación propio para ListView, ListIcon, Tree, Editor y Container
+  ; (como #PB_String_BorderLess): sin borde ni anillo de foco. En un Container
+  ; con estilo ("Card"...) conserva el fondo y las esquinas, sin la línea.
+  #RadGadget_BorderLess     = $40000000
   
   ; Texto
   Declare RadSetGadgetPlaceholder(Gadget, Text$)

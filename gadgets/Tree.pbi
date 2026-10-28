@@ -157,12 +157,13 @@ Procedure.d TreeRowHeight(*g.RadTree, *t.RadTheme)
   ProcedureReturn Round(GadgetLineHeight(*g, *t) + 8, #PB_Round_Nearest)
 EndProcedure
 
-Procedure.d TreeBorder(*t.RadTheme)
+Procedure.d TreeBorder(*g.RadGadget, *t.RadTheme)
+  If *g\Flags & #RadGadget_BorderLess : ProcedureReturn 0 : EndIf
   ProcedureReturn MaxD(*t\Value[#RadValue_BorderWidth], 1)
 EndProcedure
 
 Procedure.i TreeVisibleRows(*g.RadTree)
-  Protected *t.RadTheme = ThemeOf(*g), h.d = GadgetHeight(*g\Gadget) - 2 * TreeBorder(*t) - 2
+  Protected *t.RadTheme = ThemeOf(*g), h.d = GadgetHeight(*g\Gadget) - 2 * TreeBorder(*g, *t) - 2
   ProcedureReturn MaxI(Round(h / TreeRowHeight(*g, *t), #PB_Round_Down), 1)
 EndProcedure
 
@@ -202,7 +203,7 @@ EndProcedure
 ;--- Geometría de una fila ------------------------------------------------------------
 
 Procedure.d TreeContentX(*g.RadTree, *t.RadTheme, *it.RadTreeItem)
-  ProcedureReturn TreeBorder(*t) + 4 + *it\Level * #TreeIndent
+  ProcedureReturn TreeBorder(*g, *t) + 4 + *it\Level * #TreeIndent
 EndProcedure
 
 Procedure.d TreeCheckSize(*g.RadTree, *t.RadTheme)
@@ -211,7 +212,7 @@ EndProcedure
 
 ; Parte de la fila bajo el ratón y fila (-1 = ninguna)
 Procedure.i TreeHit(*g.RadTree, *Row.Integer)
-  Protected *t.RadTheme = ThemeOf(*g), RowH.d = TreeRowHeight(*g, *t), bw.d = TreeBorder(*t)
+  Protected *t.RadTheme = ThemeOf(*g), RowH.d = TreeRowHeight(*g, *t), bw.d = TreeBorder(*g, *t)
   Protected mx.d = CanvasMouseX(*g), my.d = CanvasMouseY(*g) - bw - 1, Row, *it.RadTreeItem, x.d
   *Row\i = -1
   TreeEnsure(*g)
@@ -241,7 +242,7 @@ Procedure TreeScrollNotify(*g.RadTree, State)
 EndProcedure
 
 Procedure TreeLayout(*g.RadTree)
-  Protected *t.RadTheme = ThemeOf(*g), bw = Round(TreeBorder(*t), #PB_Round_Up), Rows, Need
+  Protected *t.RadTheme = ThemeOf(*g), bw = Round(TreeBorder(*g, *t), #PB_Round_Up), Rows, Need, Inset
   Protected gx = GadgetX(*g\Gadget), gy = GadgetY(*g\Gadget), gw = GadgetWidth(*g\Gadget), gh = GadgetHeight(*g\Gadget)
   TreeEnsure(*g)
   If *g\Scroll = 0 : ProcedureReturn : EndIf
@@ -253,7 +254,8 @@ Procedure TreeLayout(*g.RadTree)
   *g\Scroll\Maximum    = MaxI(*g\VisCount - 1, 0)
   *g\Scroll\PageLength = Rows
   *g\Scroll\State      = *g\Top
-  PlaceGadget(*g\Scroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw, *g\ScrollW, gh - 2 * bw)
+  Inset = BarInset(*g, *t, bw, gw, gh)
+  PlaceGadget(*g\Scroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw + Inset, *g\ScrollW, gh - 2 * bw - 2 * Inset)
   If *g\Scroll\Hidden <> Bool(Need = #False Or *g\Hidden)
     *g\Scroll\Hidden = Bool(Need = #False Or *g\Hidden)
     HideGadget(*g\Scroll\Gadget, *g\Scroll\Hidden)
@@ -264,7 +266,7 @@ EndProcedure
 
 Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
-  Protected bw.d = TreeBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border, BorderWidth.d
+  Protected bw.d = TreeBorder(*g, *t), r.d = *t\Value[#RadValue_Radius], Field, Border, BorderWidth.d
   Protected RowH.d = TreeRowHeight(*g, *t), x0.d, y0.d, x1.d, y1.d, y.d, Row, *it.RadTreeItem
   Protected x.d, k, Fill, Color, TextColor, Selected, Active, cs.d, IconS.d, tx.d, Avail.d
   Protected bwid.d, bx.d, BadgeColor, Guide, Accent, ha.d
@@ -288,7 +290,11 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
     EndIf
     TextColor = GadgetTextColor(*g, *t)
   EndIf
-  DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
+  If *g\Flags & #RadGadget_BorderLess
+    DrawRoundBox(0, 0, Width, Height, 0, Field, Field, 0)      ; sin borde
+  Else
+    DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
+  EndIf
 
   x0 = bw + 1 : y0 = bw + 1
   x1 = Width - bw - 1
@@ -298,6 +304,7 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
 
   If ShapePass()
     SaveVectorState()
+    If (*g\Flags & #RadGadget_BorderLess) = 0 : ClipInnerRound(Width, Height, bw, r) : EndIf
     AddPathBox(x0, y0, x1 - x0, y1 - y0)
     ClipPath()
   ElseIf DrawPass = #Pass_Text

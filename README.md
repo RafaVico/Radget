@@ -169,6 +169,14 @@ RadSetGadgetAnchor(#Aviso, #RadAnchor_HCenter | #RadAnchor_VCenter)             
 
 En cada eje: un borde = se mueve con él; los dos = se estira; `HCenter` / `VCenter` = conserva su centro relativo; ninguno = fijo. Las distancias se toman al llamar a `RadSetGadgetAnchor` y de nuevo con cada `RadResizeGadget`. Funciona en cascada dentro de Container, pestañas de Panel, ScrollArea (respecto al área interior) y en los lados de un Splitter. Los gadgets nativos de PureBasic no se anclan; el tamaño mínimo se controla con `WindowBounds()`.
 
+### Sin borde
+
+Como `#PB_String_BorderLess` y `#PB_Calendar_Borderless`, el flag propio `#RadGadget_BorderLess` crea ListView, ListIcon, Tree y Editor sin borde ni anillo de foco (el foco se ve en el color de la selección); útil dentro de tarjetas o pestañas. En un Container con estilo (`"Card"`...) o con `#PB_Container_Flat` quita solo la línea: conserva el fondo de superficie y las esquinas redondeadas (`#PB_Container_BorderLess` vale 0 en PureBasic y no sirve para esto).
+
+```purebasic
+RadTreeGadget(#Escena, 0, 0, 240, 400, #RadGadget_BorderLess)
+```
+
 ### Fondos heredados
 
 Los gadgets sin fondo propio (textos, casillas, opciones, las esquinas de los botones...) toman el fondo del contenedor Radget que los contiene, o el de la ventana si no están dentro de ninguno. Un Container sin borde ni estilo es transparente. Un gadget con tema propio (`RadSetGadgetTheme`) conserva el fondo de su tema, como antes.

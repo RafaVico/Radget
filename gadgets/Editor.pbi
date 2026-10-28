@@ -276,10 +276,16 @@ Procedure EdHNotify(*g.RadEditor, State)
   *g\ScrollX = State : EdClampScroll(*g) : DrawOne(*g)
 EndProcedure
 
+; Grosor del borde (0 con #RadGadget_BorderLess)
+Procedure.d EditorBorder(*g.RadGadget, *t.RadTheme)
+  If *g\Flags & #RadGadget_BorderLess : ProcedureReturn 0 : EndIf
+  ProcedureReturn MaxD(*t\Value[#RadValue_BorderWidth], 1)
+EndProcedure
+
 Procedure EditorLayout(*g.RadEditor)
-  Protected *t.RadTheme = ThemeOf(*g), bw = Round(MaxD(*t\Value[#RadValue_BorderWidth], 1), #PB_Round_Up)
+  Protected *t.RadTheme = ThemeOf(*g), bw = Round(EditorBorder(*g, *t), #PB_Round_Up)
   Protected gx = GadgetX(*g\Gadget), gy = GadgetY(*g\Gadget), gw = GadgetWidth(*g\Gadget), gh = GadgetHeight(*g\Gadget)
-  Protected Pad.d = *t\Value[#RadValue_PaddingX] * 0.6, i, CornerV, CornerH
+  Protected Pad.d = *t\Value[#RadValue_PaddingX] * 0.6, i, CornerV, CornerH, Inset
   If *g\VScroll = 0 Or *g\HScroll = 0 : ProcedureReturn : EndIf
   *g\RowH = Round(GadgetLineHeight(*g, *t) + 2, #PB_Round_Nearest)
   ; zona de texto y barras (dos vueltas: una barra puede hacer necesaria la otra)
@@ -301,14 +307,15 @@ Procedure EditorLayout(*g.RadEditor)
   *g\VScroll\LineStep = 1
   CornerV = 0 : If *g\HVis : CornerV = *g\ScrollW : EndIf
   CornerH = 0 : If *g\VVis : CornerH = *g\ScrollW : EndIf
-  PlaceGadget(*g\VScroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw, *g\ScrollW, gh - 2 * bw - CornerV)
+  Inset = BarInset(*g, *t, bw, gw, gh)       ; margen por las esquinas redondeadas
+  PlaceGadget(*g\VScroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw + Inset, *g\ScrollW, gh - 2 * bw - Inset - MaxI(CornerV, Inset))
   If *g\VScroll\Hidden <> Bool(*g\VVis = #False Or *g\Hidden)
     *g\VScroll\Hidden = Bool(*g\VVis = #False Or *g\Hidden) : HideGadget(*g\VScroll\Gadget, *g\VScroll\Hidden)
   EndIf
   *g\HScroll\Minimum = 0 : *g\HScroll\Maximum = MaxI(Round(*g\MaxW + 2, #PB_Round_Up), 0)
   *g\HScroll\PageLength = MaxI(Round(*g\AreaW, #PB_Round_Down), 1) : *g\HScroll\State = *g\ScrollX
   *g\HScroll\LineStep = 20
-  PlaceGadget(*g\HScroll\Gadget, gx + bw, gy + gh - bw - *g\ScrollW, gw - 2 * bw - CornerH, *g\ScrollW)
+  PlaceGadget(*g\HScroll\Gadget, gx + bw + Inset, gy + gh - bw - *g\ScrollW, gw - 2 * bw - Inset - MaxI(CornerH, Inset), *g\ScrollW)
   If *g\HScroll\Hidden <> Bool(*g\HVis = #False Or *g\Hidden)
     *g\HScroll\Hidden = Bool(*g\HVis = #False Or *g\Hidden) : HideGadget(*g\HScroll\Gadget, *g\HScroll\Hidden)
   EndIf
@@ -318,7 +325,7 @@ EndProcedure
 
 Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g), *e.RadEdit = @*g\EditData
-  Protected bw.d = MaxD(*t\Value[#RadValue_BorderWidth], 1), BorderWidth.d = bw, r.d = *t\Value[#RadValue_Radius]
+  Protected bw.d = EditorBorder(*g, *t), BorderWidth.d = bw, r.d = *t\Value[#RadValue_Radius]
   Protected Field, Border, Text, Sel, Row, L, sr, a, b, y.d, x.d, *c.RadEdChars, s$, Base.d
   Protected SelA, SelB, sa, sb, Rows, OldTop, OldX.d, cl, cy.d, cx.d, FontKey, Pos, Limit, CaretRow
 
@@ -338,12 +345,19 @@ Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
     EndIf
     Text = GadgetTextColor(*g, *t)
   EndIf
-  DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
+  If *g\Flags & #RadGadget_BorderLess
+    DrawRoundBox(0, 0, Width, Height, 0, Field, Field, 0)      ; sin borde
+  Else
+    DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
+  EndIf
   If *g\VVis And *g\HVis And ShapePass()
-    ; esquina entre las barras
+    ; esquina entre las barras (recortada por la esquina redondeada)
+    SaveVectorState()
+    If (*g\Flags & #RadGadget_BorderLess) = 0 : ClipInnerRound(Width, Height, bw, r) : EndIf
     VectorSourceColor(*t\Color[#RadColor_Track])
     AddPathBox(Width - bw - *g\ScrollW, Height - bw - *g\ScrollW, *g\ScrollW, *g\ScrollW)
     FillPath()
+    RestoreVectorState()
   EndIf
 
   ApplyFont(*g, *t)
@@ -387,6 +401,7 @@ Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
 
   If ShapePass()
     SaveVectorState()
+    If (*g\Flags & #RadGadget_BorderLess) = 0 : ClipInnerRound(Width, Height, bw, r) : EndIf
     AddPathBox(*g\AreaX - 2, *g\AreaY, *g\AreaW + 4, *g\AreaH)
     ClipPath()
   ElseIf DrawPass = #Pass_Text

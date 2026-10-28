@@ -113,7 +113,8 @@ Procedure.d IconHeaderHeight(*g.RadListIcon, *t.RadTheme)
   ProcedureReturn IconRowHeight(*g, *t) + 2
 EndProcedure
 
-Procedure.d IconBorder(*t.RadTheme)
+Procedure.d IconBorder(*g.RadGadget, *t.RadTheme)
+  If *g\Flags & #RadGadget_BorderLess : ProcedureReturn 0 : EndIf
   ProcedureReturn MaxD(*t\Value[#RadValue_BorderWidth], 1)
 EndProcedure
 
@@ -132,7 +133,7 @@ EndProcedure
 
 ; Ancho y alto útiles (sin bordes ni barras) a partir del tamaño del gadget
 Procedure IconInner(*g.RadListIcon, *W.Double, *H.Double)
-  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*t)
+  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*g, *t)
   *W\d = GadgetWidth(*g\Gadget) - 2 * bw - 2
   *H\d = GadgetHeight(*g\Gadget) - 2 * bw - 2 - IconHeaderHeight(*g, *t)
   If *g\VVisible : *W\d = *W\d - *g\ScrollW : EndIf
@@ -144,7 +145,7 @@ EndProcedure
 ; columna (se llena de arriba abajo y se desplaza en horizontal) y esto es el
 ; número de filas. En informe, 1.
 Procedure.i IconGridCols(*g.RadListIcon)
-  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*t), W.d = GadgetWidth(*g\Gadget) - 2 * bw - 2
+  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*g, *t), W.d = GadgetWidth(*g\Gadget) - 2 * bw - 2
   Protected H.d = GadgetHeight(*g\Gadget) - 2 * bw - 2
   If IconGridMode(*g) = #False : ProcedureReturn 1 : EndIf
   If IconIsList(*g)
@@ -294,10 +295,10 @@ Procedure IconSetBarHidden(*s.RadScrollBar, Hidden)
 EndProcedure
 
 Procedure IconLayout(*g.RadListIcon)
-  Protected *t.RadTheme = ThemeOf(*g), bw = Round(IconBorder(*t), #PB_Round_Up)
+  Protected *t.RadTheme = ThemeOf(*g), bw = Round(IconBorder(*g, *t), #PB_Round_Up)
   Protected gx = GadgetX(*g\Gadget), gy = GadgetY(*g\Gadget), gw = GadgetWidth(*g\Gadget), gh = GadgetHeight(*g\Gadget)
   Protected n = IconRowsTotal(*g), Total = IconTotalWidth(*g), RowH.d = IconRowHeight(*g, *t)
-  Protected HeadH.d = IconHeaderHeight(*g, *t), AvailW.d, AvailH.d, Rows, W.d, H.d, HB, VB
+  Protected HeadH.d = IconHeaderHeight(*g, *t), AvailW.d, AvailH.d, Rows, W.d, H.d, HB, VB, Inset, Top
   If *g\VScroll = 0 Or *g\HScroll = 0 : ProcedureReturn : EndIf
 
   ; modo Lista: columnas que se desplazan en horizontal
@@ -309,7 +310,8 @@ Procedure IconLayout(*g.RadListIcon)
     IconSetBarHidden(*g\VScroll, #True)
     *g\HScroll\Minimum = 0 : *g\HScroll\Maximum = MaxI(IconRowsTotal(*g) - 1, 0)
     *g\HScroll\PageLength = IconVisibleRows(*g) : *g\HScroll\State = *g\Top
-    PlaceGadget(*g\HScroll\Gadget, gx + bw, gy + gh - bw - *g\ScrollW, gw - 2 * bw, *g\ScrollW)
+    Inset = BarInset(*g, *t, bw, gw, gh)
+    PlaceGadget(*g\HScroll\Gadget, gx + bw + Inset, gy + gh - bw - *g\ScrollW, gw - 2 * bw - 2 * Inset, *g\ScrollW)
     IconSetBarHidden(*g\HScroll, Bool(*g\HVisible = #False Or *g\Hidden))
     ProcedureReturn
   EndIf
@@ -332,20 +334,29 @@ Procedure IconLayout(*g.RadListIcon)
   HB = 0 : VB = 0
   If *g\HVisible : HB = *g\ScrollW : EndIf
   If *g\VVisible : VB = *g\ScrollW : EndIf
-  PlaceGadget(*g\VScroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw + Round(HeadH, #PB_Round_Up) + 1, *g\ScrollW, gh - 2 * bw - Round(HeadH, #PB_Round_Up) - 1 - HB)
+  ; con esquinas redondeadas, las barras dejan margen en los extremos
+  Inset = BarInset(*g, *t, bw, gw, gh)
+  Top = MaxI(Round(HeadH, #PB_Round_Up) + 1, Inset)
+  PlaceGadget(*g\VScroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw + Top, *g\ScrollW, gh - 2 * bw - Top - MaxI(HB, Inset))
   IconSetBarHidden(*g\VScroll, Bool(*g\VVisible = #False Or *g\Hidden))
 
   *g\HScroll\Minimum = 0 : *g\HScroll\Maximum = MaxI(Total - 1, 0)
   *g\HScroll\PageLength = MaxI(Round(W, #PB_Round_Down), 1) : *g\HScroll\State = *g\ScrollX
-  PlaceGadget(*g\HScroll\Gadget, gx + bw, gy + gh - bw - *g\ScrollW, gw - 2 * bw - VB, *g\ScrollW)
+  PlaceGadget(*g\HScroll\Gadget, gx + bw + Inset, gy + gh - bw - *g\ScrollW, gw - 2 * bw - Inset - MaxI(VB, Inset), *g\ScrollW)
   IconSetBarHidden(*g\HScroll, Bool(*g\HVisible = #False Or *g\Hidden))
 EndProcedure
 
 ;--- Dibujo -------------------------------------------------------------------------
 
-Procedure IconClipBegin(x0.d, y0.d, x1.d, y1.d)
+; Recorte del contenido; con *g se recorta también por las esquinas redondeadas
+Procedure IconClipBegin(x0.d, y0.d, x1.d, y1.d, *g.RadGadget = 0)
+  Protected *t.RadTheme
   If ShapePass()
     SaveVectorState()
+    If *g And (*g\Flags & #RadGadget_BorderLess) = 0
+      *t = ThemeOf(*g)
+      ClipInnerRound(*g\Width, *g\Height, IconBorder(*g, *t), *t\Value[#RadValue_Radius])
+    EndIf
     AddPathBox(x0, y0, x1 - x0, y1 - y0)
     ClipPath()
   ElseIf DrawPass = #Pass_Text
@@ -367,7 +378,7 @@ EndProcedure
 
 ; Rejilla de iconos (LargeIcon / SmallIcon / List)
 Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
-  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border
+  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*g, *t), r.d = *t\Value[#RadValue_Radius], Field, Border
   Protected x0.d, y0.d, x1.d, y1.d, Cols = IconGridCols(*g), tw.d, th.d = IconRowHeight(*g, *t), i, n, Col, RowN
   Protected tx.d, ty.d, s.d, Fill, Color, TextColor, Active, Selected, Alpha = 255, k.d, iw.d, ih.d, Large, Line, lh.d, IsList, ha.d
   Protected NewList Lines.s()
@@ -382,7 +393,11 @@ Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
     If *g\Focused : Border = *t\Color[#RadColor_FocusRing] : ElseIf *g\Hover : Border = *t\Color[#RadColor_BorderHover] : Else : Border = *t\Color[#RadColor_Border] : EndIf
     TextColor = GadgetTextColor(*g, *t)
   EndIf
-  DrawRoundBox(0, 0, Width, Height, r, Field, Border, bw)
+  If *g\Flags & #RadGadget_BorderLess
+    DrawRoundBox(0, 0, Width, Height, 0, Field, Field, 0)      ; sin borde
+  Else
+    DrawRoundBox(0, 0, Width, Height, r, Field, Border, bw)
+  EndIf
 
   x0 = bw + 1 : y0 = bw + 1 : x1 = Width - bw - 1 : y1 = Height - bw - 1
   If *g\VVisible : x1 = x1 - *g\ScrollW : EndIf
@@ -392,7 +407,7 @@ Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
   If IsList : tw = IconTileW(*g, *t) : Else : tw = (x1 - x0) / Cols : EndIf
   Large = Bool(*g\Mode = #PB_ListIcon_LargeIcon)
   Active = Bool(*g\Focused And *g\Disabled = #False)
-  IconClipBegin(x0, y0, x1, y1)
+  IconClipBegin(x0, y0, x1, y1, *g)
   ApplyFont(*g, *t)
   lh = LineHeight()
   n = ListSize(*g\Items())
@@ -477,7 +492,7 @@ Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
 EndProcedure
 
 Procedure.i IconGridItemAtMouse(*g.RadListIcon, Clamp)
-  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*t), Cols = IconGridCols(*g), n = ListSize(*g\Items())
+  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*g, *t), Cols = IconGridCols(*g), n = ListSize(*g\Items())
   Protected x0.d = bw + 1, y0.d = bw + 1, x1.d = *g\Width - bw - 1, tw.d, th.d = IconRowHeight(*g, *t), c, r, Item
   Protected mx.d = CanvasMouseX(*g), my.d = CanvasMouseY(*g)
   If *g\VVisible : x1 = x1 - *g\ScrollW : EndIf
@@ -511,7 +526,7 @@ EndProcedure
 
 Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g), IconAlpha = 255
-  Protected bw.d = IconBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border
+  Protected bw.d = IconBorder(*g, *t), r.d = *t\Value[#RadValue_Radius], Field, Border
   Protected RowH.d = IconRowHeight(*g, *t), HeadH.d = IconHeaderHeight(*g, *t)
   Protected x0.d, y0.d, x1.d, y1.d, ry0.d, cx.d, cw.d, y.d, tx.d, Pad.d = 6
   Protected Item, c, Selected, Fill, Color, TextColor, Active, Full, cs.d, IconS.d, Total
@@ -532,7 +547,11 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
     If *g\BackColor <> -1 : Field = *g\BackColor : EndIf
     If *g\Focused : Border = *t\Color[#RadColor_FocusRing] : ElseIf *g\Hover : Border = *t\Color[#RadColor_BorderHover] : Else : Border = *t\Color[#RadColor_Border] : EndIf
   EndIf
-  DrawRoundBox(0, 0, Width, Height, r, Field, Border, bw)
+  If *g\Flags & #RadGadget_BorderLess
+    DrawRoundBox(0, 0, Width, Height, 0, Field, Field, 0)      ; sin borde
+  Else
+    DrawRoundBox(0, 0, Width, Height, r, Field, Border, bw)
+  EndIf
 
   x0 = bw + 1 : y0 = bw + 1
   x1 = Width - bw - 1
@@ -551,7 +570,13 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   ApplyFont(*g, *t)
 
   ;--- cabecera
-  IconClipBegin(x0, y0, Width - bw - 1, ry0)
+  ; sin borde: la cabecera llega hasta los bordes (sin el margen de 1 px)
+  If ShapePass() And *g\Flags & #RadGadget_BorderLess
+    VectorSourceColor(*t\Color[#RadColor_Control])
+    AddPathBox(0, 0, Width, ry0)
+    FillPath()
+  EndIf
+  IconClipBegin(x0, y0, Width - bw - 1, ry0, *g)
   If ShapePass()
     VectorSourceColor(*t\Color[#RadColor_Control])
     AddPathBox(x0, y0, Width - bw - 1 - x0, HeadH)
@@ -599,7 +624,7 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   IconClipEnd()
 
   ;--- filas
-  IconClipBegin(x0, ry0, x1, y1)
+  IconClipBegin(x0, ry0, x1, y1, *g)
   cs = IconCheckSize(*g, *t, RowH)
   IconS = MinD(16, RowH - 4)
   y = ry0
@@ -702,7 +727,7 @@ EndProcedure
 
 ; Columna bajo la X del ratón (-1 si ninguna)
 Procedure.i IconColumnAt(*g.RadListIcon, x.d)
-  Protected *t.RadTheme = ThemeOf(*g), cx.d = IconBorder(*t) + 1 - *g\ScrollX, c
+  Protected *t.RadTheme = ThemeOf(*g), cx.d = IconBorder(*g, *t) + 1 - *g\ScrollX, c
   ForEach *g\Columns()
     If x >= cx And x < cx + *g\Columns()\Width : ProcedureReturn c : EndIf
     cx = cx + *g\Columns()\Width
@@ -713,7 +738,7 @@ EndProcedure
 
 ; Columna cuyo borde derecho está bajo el ratón (para redimensionar)
 Procedure.i IconResizeAt(*g.RadListIcon, x.d)
-  Protected *t.RadTheme = ThemeOf(*g), cx.d = IconBorder(*t) + 1 - *g\ScrollX, c
+  Protected *t.RadTheme = ThemeOf(*g), cx.d = IconBorder(*g, *t) + 1 - *g\ScrollX, c
   ForEach *g\Columns()
     cx = cx + *g\Columns()\Width
     If Abs(x - cx) <= 4 : ProcedureReturn c : EndIf
@@ -723,7 +748,7 @@ Procedure.i IconResizeAt(*g.RadListIcon, x.d)
 EndProcedure
 
 Procedure.i IconInHeader(*g.RadListIcon)
-  Protected *t.RadTheme = ThemeOf(*g), y.d = CanvasMouseY(*g) - IconBorder(*t) - 1
+  Protected *t.RadTheme = ThemeOf(*g), y.d = CanvasMouseY(*g) - IconBorder(*g, *t) - 1
   ProcedureReturn Bool(MouseInside(*g) And y >= 0 And y < IconHeaderHeight(*g, *t))
 EndProcedure
 
@@ -731,12 +756,12 @@ Procedure.i IconItemAtMouse(*g.RadListIcon, Clamp = #False)
   Protected *t.RadTheme, y.d, Item, n
   If IconGridMode(*g) : ProcedureReturn IconGridItemAtMouse(*g, Clamp) : EndIf
   *t = ThemeOf(*g)
-  y = CanvasMouseY(*g) - IconBorder(*t) - 1 - IconHeaderHeight(*g, *t)
+  y = CanvasMouseY(*g) - IconBorder(*g, *t) - 1 - IconHeaderHeight(*g, *t)
   Item = *g\Top + Round(y / IconRowHeight(*g, *t), #PB_Round_Down) : n = ListSize(*g\Items())
   If Clamp : ProcedureReturn ClampI(Item, 0, n - 1) : EndIf
   If y < 0 Or Item >= n Or MouseInside(*g) = #False : ProcedureReturn -1 : EndIf
-  If *g\VVisible And CanvasMouseX(*g) >= *g\Width - IconBorder(*t) - *g\ScrollW : ProcedureReturn -1 : EndIf
-  If *g\HVisible And CanvasMouseY(*g) >= *g\Height - IconBorder(*t) - *g\ScrollW : ProcedureReturn -1 : EndIf
+  If *g\VVisible And CanvasMouseX(*g) >= *g\Width - IconBorder(*g, *t) - *g\ScrollW : ProcedureReturn -1 : EndIf
+  If *g\HVisible And CanvasMouseY(*g) >= *g\Height - IconBorder(*g, *t) - *g\ScrollW : ProcedureReturn -1 : EndIf
   ProcedureReturn Item
 EndProcedure
 
@@ -745,7 +770,7 @@ Procedure.i IconOnCheckBox(*g.RadListIcon)
   Protected *t.RadTheme = ThemeOf(*g), x.d, cs.d
   If (*g\Flags & #PB_ListIcon_CheckBoxes) = 0 Or IconGridMode(*g) : ProcedureReturn #False : EndIf
   cs = IconCheckSize(*g, *t, IconRowHeight(*g, *t))
-  x = CanvasMouseX(*g) - (IconBorder(*t) + 1 - *g\ScrollX + 6)
+  x = CanvasMouseX(*g) - (IconBorder(*g, *t) + 1 - *g\ScrollX + 6)
   ProcedureReturn Bool(x >= -2 And x <= cs + 2)
 EndProcedure
 
