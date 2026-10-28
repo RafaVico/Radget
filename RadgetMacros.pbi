@@ -75,6 +75,10 @@ Macro TreeGadget(Gadget, x, y, Width, Height, Flags = 0)
   Radget::RadTreeGadget(Gadget, x, y, Width, Height, Flags)
 EndMacro
 
+Macro CalendarGadget(Gadget, x, y, Width, Height, Date = 0, Flags = 0)
+  Radget::RadCalendarGadget(Gadget, x, y, Width, Height, Date, Flags)
+EndMacro
+
 Macro ListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags = 0)
   Radget::RadListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags)
 EndMacro

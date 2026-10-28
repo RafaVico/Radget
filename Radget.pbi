@@ -222,6 +222,13 @@ DeclareModule Radget
   Declare   RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0)
   #RadList_SoftSelect = $5AD4     ; atributo: selección con tono suave y borde de acento
 
+  ; Calendar: ver gadgets/Calendar.pbi
+  Declare.i RadCalendarGadget(Gadget, x, y, Width, Height, Date = 0, Flags = 0)
+  Declare   RadSetCalendarText(Months$, Days$)
+  Declare   RadSetCalendarFirstDay(Day)
+  #RadCalendar_Normal = 0        ; SetGadgetItemState(#Calendar, Fecha, ...)
+  #RadCalendar_Marked = 1        ; día marcado (punto bajo el número)
+
   ; TrackBar: atributos propios (Set/GetGadgetAttribute, #True/#False)
   #RadTrackBar_ShowValue = $5AD2
   #RadTrackBar_Thin      = $5AD3
@@ -271,6 +278,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Segment.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Number.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Tree.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Calendar.pbi"
 
 EndModule
 

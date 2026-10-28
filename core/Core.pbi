@@ -66,6 +66,8 @@ Enumeration RadType
   #RadType_Segment
   #RadType_Number
   #RadType_Tree
+  #RadType_Calendar
+  #RadType_Date
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
