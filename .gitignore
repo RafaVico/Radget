@@ -1,0 +1,22 @@
+# Ejecutables y binarios compilados
+*.exe
+*.app/
+*.dll
+*.so
+*.dylib
+*.o
+
+# Archivos de PureBasic
+*.pb.cfg
+*.pbi.cfg
+purebasic.out
+PureBasic_Compilation*
+
+# Ejecutables de los ejemplos en Linux/macOS (sin extensión)
+examples/*
+!examples/*.pb
+!examples/*.pbi
+
+# Sistema
+.DS_Store
+Thumbs.db
