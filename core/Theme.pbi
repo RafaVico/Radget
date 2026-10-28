@@ -75,6 +75,8 @@ Procedure InitThemes()
   SetThemeColor(*t, #RadColor_AccentPressed,     0,  84, 160)
   SetThemeColor(*t, #RadColor_AccentText,      255, 255, 255)
   SetThemeColor(*t, #RadColor_FocusRing,         0, 103, 192)
+  SetThemeColor(*t, #RadColor_Field,           255, 255, 255)
+  SetThemeColor(*t, #RadColor_Track,           226, 228, 232)
 
   ; --- Oscuro ---
   *t = AddMapElement(Themes(), "Dark")
@@ -95,6 +97,8 @@ Procedure InitThemes()
   SetThemeColor(*t, #RadColor_AccentPressed,    30, 105, 190)
   SetThemeColor(*t, #RadColor_AccentText,      255, 255, 255)
   SetThemeColor(*t, #RadColor_FocusRing,       100, 170, 255)
+  SetThemeColor(*t, #RadColor_Field,            40,  40,  43)
+  SetThemeColor(*t, #RadColor_Track,            62,  62,  67)
 EndProcedure
 
 InitThemes()

@@ -8,7 +8,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 1 (gadgets básicos). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 2 (gadgets de rango). Ver la hoja de ruta en el proyecto.
 
 | Radget | Equivale a |
 |---|---|
@@ -20,6 +20,9 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadFrameGadget` | `FrameGadget` |
 | `RadHyperLinkGadget` | `HyperLinkGadget` |
 | `RadProgressBarGadget` | `ProgressBarGadget` |
+| `RadScrollBarGadget` | `ScrollBarGadget` |
+| `RadTrackBarGadget` | `TrackBarGadget` |
+| `RadSpinGadget` | `SpinGadget` (de momento sin editar el texto a mano) |
 | `RadToggleGadget` | *(nuevo)* interruptor deslizante |
 
 ## Requisitos
@@ -90,6 +93,9 @@ examples/           programas de prueba
 - `RadFrameGadget` está hecho con 4 canvas para no tapar lo que hay dentro. Hay que moverlo/ocultarlo con las funciones `Rad*` (o las macros), y `GadgetHeight()` devuelve solo la altura de la banda del título.
 - `RadButtonImageGadget` acepta `ImageID(#Imagen)` como el estándar, y también el número `#Imagen`. Para centrar la imagen a su tamaño Radget necesita el número (`ImageWidth()`/`ImageHeight()` no admiten un ImageID): con un ImageID lo busca entre los números estáticos. Solo si la imagen se creó con `#PB_Any` y se pasa su ImageID no puede encontrarlo y la ajusta a un cuadrado; en ese caso, pasar el número.
 - `RadHyperLinkGadget` recibe el foco con Tab y se activa con Espacio/Intro. Con `Color = #PB_Default` usa el color de acento del tema.
+- `RadScrollBarGadget` y `RadTrackBarGadget` mandan `#PB_EventType_Change`; `RadSpinGadget` manda `#PB_EventType_Up` / `#PB_EventType_Down`.
+- `RadTrackBarGadget` vertical tiene el mínimo abajo.
+- Radget usa un temporizador de ventana con el número `$5AD00001` para la repetición al mantener pulsado (flechas, Spin). Sus eventos `#PB_Event_Timer` también llegan al bucle; basta con comprobar `EventTimer()`.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 
 ## Licencia

@@ -14,6 +14,7 @@ Prototype   ProtoResize(*g, x, y, Width, Height)    ; opcional: gadgets compuest
 Prototype   ProtoLayout(*g)                         ; opcional: recolocar partes antes de dibujar
 Prototype   ProtoActivate(*g)                       ; opcional: acción al hacer clic / Espacio
 Prototype   ProtoFree(*g)                           ; opcional: liberar recursos propios
+Prototype   ProtoTimer(*g)                          ; opcional: repetición al mantener pulsado
 Prototype.i ProtoFilter(*g, EventType)              ; opcional: traduce el EventType del canvas
                                                     ; al del gadget estándar (o #RadEventType_Ignored)
 
@@ -29,6 +30,9 @@ Enumeration RadType
   #RadType_FramePart
   #RadType_HyperLink
   #RadType_ProgressBar
+  #RadType_ScrollBar
+  #RadType_TrackBar
+  #RadType_Spin
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
@@ -77,6 +81,7 @@ Structure RadGadget
   Activate.ProtoActivate
   OnFree.ProtoFree
   Filter.ProtoFilter
+  OnTimer.ProtoTimer
 EndStructure
 
 Global NewMap Gadgets.i()       ; Str(número de gadget) -> *RadGadget
@@ -180,6 +185,46 @@ Procedure PostGadgetEvent(*g.RadGadget, EventType)
   EndIf
 EndProcedure
 
+;--- Repetición al mantener pulsado (flechas de ScrollBar, Spin...) --------------
+; Usa un temporizador de ventana con un número reservado. Primer disparo a los
+; 400 ms y después cada 50 ms. Solo hay una repetición activa a la vez.
+
+#RadTimer_Repeat = $5AD00001
+
+Global *RepeatGadget.RadGadget, RepeatWindow.i, RepeatFast.i
+
+Procedure StopRepeat()
+  If *RepeatGadget
+    If IsWindow(RepeatWindow)
+      RemoveWindowTimer(RepeatWindow, #RadTimer_Repeat)
+    EndIf
+    *RepeatGadget = 0
+  EndIf
+EndProcedure
+
+Procedure StartRepeat(*g.RadGadget)
+  StopRepeat()
+  If *g\Window <> -1 And IsWindow(*g\Window)
+    *RepeatGadget = *g
+    RepeatWindow  = *g\Window
+    RepeatFast    = #False
+    AddWindowTimer(RepeatWindow, #RadTimer_Repeat, 400)
+  EndIf
+EndProcedure
+
+Procedure RepeatTimerHandler()
+  Protected *g.RadGadget = *RepeatGadget
+  If EventTimer() <> #RadTimer_Repeat Or *g = 0 : ProcedureReturn : EndIf
+  If RepeatFast = #False
+    RemoveWindowTimer(RepeatWindow, #RadTimer_Repeat)
+    AddWindowTimer(RepeatWindow, #RadTimer_Repeat, 50)
+    RepeatFast = #True
+  EndIf
+  If *g\OnTimer : *g\OnTimer(*g) : EndIf
+EndProcedure
+
+BindEvent(#PB_Event_Timer, @RepeatTimerHandler())
+
 ;--- Filtros de eventos comunes --------------------------------------------------
 
 ; Gadgets que solo mandan LeftClick (botones, casillas, opciones, enlaces...)
@@ -187,6 +232,16 @@ Procedure.i ClickFilter(*g.RadGadget, Type)
   If Type = #PB_EventType_LeftClick And *g\ClickValid
     ProcedureReturn Type
   EndIf
+  ProcedureReturn #RadEventType_Ignored
+EndProcedure
+
+; Gadgets que mandan Change (ScrollBar, TrackBar) o Up/Down (Spin).
+; El canvas nunca genera estos tipos, así que solo llegan los que envía Radget.
+Procedure.i ChangeFilter(*g.RadGadget, Type)
+  Select Type
+    Case #PB_EventType_Change, #PB_EventType_Up, #PB_EventType_Down
+      ProcedureReturn Type
+  EndSelect
   ProcedureReturn #RadEventType_Ignored
 EndProcedure
 
@@ -326,6 +381,7 @@ Procedure CanvasEventHandler()
     Case #PB_EventType_LostFocus
       *g\Focused = #False
       *g\KeyPressed = #False
+      If *RepeatGadget = *g : StopRepeat() : EndIf
       Redraw(*g)
     Case #PB_EventType_KeyDown
       If TabNavigation And GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key) = #PB_Shortcut_Tab
@@ -345,6 +401,7 @@ EndProcedure
 Procedure ReleaseRad(*g.RadGadget)
   Protected *p.RadGadget, *n.RadGadget
   If *g = 0 : ProcedureReturn : EndIf
+  If *RepeatGadget = *g : StopRepeat() : EndIf
   If *g\OnFree : *g\OnFree(*g) : EndIf
   *p = *g\NextPart
   While *p
@@ -536,6 +593,7 @@ Procedure RadDisableGadget(Gadget, State)
   DisableGadget(Gadget, State)
   If *g
     *g\Disabled   = Bool(State)
+    If *g\Disabled And *RepeatGadget = *g : StopRepeat() : EndIf
     *g\Hover      = #False
     *g\Pressed    = #False
     *g\KeyPressed = #False

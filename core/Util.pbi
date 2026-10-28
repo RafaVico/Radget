@@ -18,6 +18,22 @@ Procedure.d ClampD(Value.d, Low.d, High.d)
   ProcedureReturn Value
 EndProcedure
 
+Procedure.i MinI(a, b)
+  If a < b : ProcedureReturn a : EndIf
+  ProcedureReturn b
+EndProcedure
+
+Procedure.i MaxI(a, b)
+  If a > b : ProcedureReturn a : EndIf
+  ProcedureReturn b
+EndProcedure
+
+Procedure.i ClampI(Value, Low, High)
+  If Value < Low  : ProcedureReturn Low  : EndIf
+  If Value > High : ProcedureReturn High : EndIf
+  ProcedureReturn Value
+EndProcedure
+
 ; Convierte un color RGB (como el de SetGadgetColor) a RGBA opaco.
 ; Si ya trae canal alfa se respeta.
 Procedure.i ToRGBA(Color)

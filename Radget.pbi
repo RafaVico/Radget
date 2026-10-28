@@ -1,7 +1,7 @@
 ﻿;==============================================================================
 ; Radget - Gadgets personalizables para PureBasic basados en CanvasGadget
 ;------------------------------------------------------------------------------
-; Versión : 0.2.0 (fase 1 - gadgets básicos)
+; Versión : 0.3.0 (fase 2 - gadgets de rango)
 ; Requiere: PureBasic 6.50 o superior
 ; Licencia: MIT (ver LICENSE)
 ;
@@ -20,7 +20,7 @@ CompilerEndIf
 DeclareModule Radget
   EnableExplicit
 
-  #Radget_Version$ = "0.2.0"
+  #Radget_Version$ = "0.3.0"
 
   ;--- Colores de un tema ------------------------------------------------------
   Enumeration RadColor
@@ -39,6 +39,8 @@ DeclareModule Radget
     #RadColor_AccentPressed
     #RadColor_AccentText        ; texto sobre color de acento
     #RadColor_FocusRing         ; indicador de foco
+    #RadColor_Field             ; fondo de campos de entrada (Spin, String...)
+    #RadColor_Track             ; pista de barras (ProgressBar, TrackBar, ScrollBar)
     #RadColor_Count
   EndEnumeration
 
@@ -111,6 +113,9 @@ DeclareModule Radget
   Declare.i RadFrameGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   Declare.i RadHyperLinkGadget(Gadget, x, y, Width, Height, Text$, Color, Flags = 0)
   Declare.i RadProgressBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
+  Declare.i RadScrollBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, PageLength, Flags = 0)
+  Declare.i RadTrackBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
+  Declare.i RadSpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
 
 EndDeclareModule
 
@@ -131,6 +136,9 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Frame.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/HyperLink.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ProgressBar.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/ScrollBar.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/TrackBar.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Spin.pbi"
 
 EndModule
 

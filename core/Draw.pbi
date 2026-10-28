@@ -75,6 +75,29 @@ Procedure DrawCheckMark(x.d, y.d, s.d, Color)
   StrokePath(MaxD(s * 0.13, 1.5), #PB_Path_RoundEnd | #PB_Path_RoundCorner)
 EndProcedure
 
+Enumeration RadDir
+  #RadDir_Up
+  #RadDir_Down
+  #RadDir_Left
+  #RadDir_Right
+EndEnumeration
+
+; Flecha tipo "chevron" centrada en (cx, cy); s = media anchura
+Procedure DrawChevron(cx.d, cy.d, s.d, Dir, Color)
+  Select Dir
+    Case #RadDir_Up
+      MovePathCursor(cx - s, cy + s / 2) : AddPathLine(cx, cy - s / 2) : AddPathLine(cx + s, cy + s / 2)
+    Case #RadDir_Down
+      MovePathCursor(cx - s, cy - s / 2) : AddPathLine(cx, cy + s / 2) : AddPathLine(cx + s, cy - s / 2)
+    Case #RadDir_Left
+      MovePathCursor(cx + s / 2, cy - s) : AddPathLine(cx - s / 2, cy) : AddPathLine(cx + s / 2, cy + s)
+    Default
+      MovePathCursor(cx - s / 2, cy - s) : AddPathLine(cx + s / 2, cy) : AddPathLine(cx - s / 2, cy + s)
+  EndSelect
+  VectorSourceColor(Color)
+  StrokePath(1.6, #PB_Path_RoundEnd | #PB_Path_RoundCorner)
+EndProcedure
+
 ; Selecciona la fuente del gadget (o la del tema). En una parte usa la del dueño.
 Procedure ApplyFont(*g.RadGadget, *t.RadTheme)
   Protected FontID, Size.d

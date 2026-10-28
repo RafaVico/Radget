@@ -47,6 +47,18 @@ Macro ProgressBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0
   Radget::RadProgressBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags)
 EndMacro
 
+Macro ScrollBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, PageLength, Flags = 0)
+  Radget::RadScrollBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, PageLength, Flags)
+EndMacro
+
+Macro TrackBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
+  Radget::RadTrackBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags)
+EndMacro
+
+Macro SpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
+  Radget::RadSpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags)
+EndMacro
+
 ;--- Eventos -------------------------------------------------------------------
 
 Macro EventType()

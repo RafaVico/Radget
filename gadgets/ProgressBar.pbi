@@ -28,7 +28,7 @@ Procedure ProgressBarDraw(*g.RadProgressBar, Width.d, Height.d)
     Border = *t\Color[#RadColor_BorderDisabled]
     Bar    = *t\Color[#RadColor_BorderDisabled]
   Else
-    Track  = *t\Color[#RadColor_ControlPressed]
+    Track  = *t\Color[#RadColor_Track]
     Border = *t\Color[#RadColor_Border]
     Bar    = *t\Color[#RadColor_Accent]
     If *g\BackColor  <> -1 : Track = *g\BackColor  : EndIf
