@@ -235,13 +235,31 @@ Procedure CalSelect(*g.RadCalendar, Date.q, Notify)
   Redraw(*g)
 EndProcedure
 
+; Teclado (también lo usa el DateGadget con el calendario desplegado)
+Procedure CalKey(*g.RadCalendar, Key)
+  Protected Date.q = *g\Sel
+  If Date = 0 : Date = CalToday() : EndIf
+  Select Key
+    Case #PB_Shortcut_Left     : CalSelect(*g, AddDate(Date, #PB_Date_Day, -1), #True)
+    Case #PB_Shortcut_Right    : CalSelect(*g, AddDate(Date, #PB_Date_Day, 1), #True)
+    Case #PB_Shortcut_Up       : CalSelect(*g, AddDate(Date, #PB_Date_Day, -7), #True)
+    Case #PB_Shortcut_Down     : CalSelect(*g, AddDate(Date, #PB_Date_Day, 7), #True)
+    Case #PB_Shortcut_PageUp   : CalSelect(*g, AddDate(Date, #PB_Date_Month, -1), #True)
+    Case #PB_Shortcut_PageDown : CalSelect(*g, AddDate(Date, #PB_Date_Month, 1), #True)
+    Case #PB_Shortcut_Home     : CalSelect(*g, Date(Year(Date), Month(Date), 1, 0, 0, 0), #True)
+    Case #PB_Shortcut_End      : CalSelect(*g, AddDate(AddDate(Date(Year(Date), Month(Date), 1, 0, 0, 0), #PB_Date_Month, 1), #PB_Date_Day, -1), #True)
+    Case #PB_Shortcut_Return, #PB_Shortcut_Space
+      If *g\PopupMode And *g\Pick And *g\Owner : *g\Pick(*g\Owner, *g\Sel) : EndIf
+  EndSelect
+EndProcedure
+
 Procedure.i CalendarFilter(*g.RadCalendar, Type)
   If IsRadPosted() And Type = #PB_EventType_Change : ProcedureReturn Type : EndIf
   ProcedureReturn #RadEventType_Ignored
 EndProcedure
 
 Procedure CalendarEvent(*g.RadCalendar, Type)
-  Protected Cell.Integer, Part, Date.q, Key
+  Protected Cell.Integer, Part, Date.q
   Select Type
     Case #PB_EventType_MouseMove
       Part = CalHit(*g, @Cell)
@@ -282,21 +300,7 @@ Procedure CalendarEvent(*g.RadCalendar, Type)
       Redraw(*g)
 
     Case #PB_EventType_KeyDown
-      Key = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
-      Date = *g\Sel
-      If Date = 0 : Date = CalToday() : EndIf
-      Select Key
-        Case #PB_Shortcut_Left     : CalSelect(*g, AddDate(Date, #PB_Date_Day, -1), #True)
-        Case #PB_Shortcut_Right    : CalSelect(*g, AddDate(Date, #PB_Date_Day, 1), #True)
-        Case #PB_Shortcut_Up       : CalSelect(*g, AddDate(Date, #PB_Date_Day, -7), #True)
-        Case #PB_Shortcut_Down     : CalSelect(*g, AddDate(Date, #PB_Date_Day, 7), #True)
-        Case #PB_Shortcut_PageUp   : CalSelect(*g, AddDate(Date, #PB_Date_Month, -1), #True)
-        Case #PB_Shortcut_PageDown : CalSelect(*g, AddDate(Date, #PB_Date_Month, 1), #True)
-        Case #PB_Shortcut_Home     : CalSelect(*g, Date(Year(Date), Month(Date), 1, 0, 0, 0), #True)
-        Case #PB_Shortcut_End      : CalSelect(*g, AddDate(AddDate(Date(Year(Date), Month(Date), 1, 0, 0, 0), #PB_Date_Month, 1), #PB_Date_Day, -1), #True)
-        Case #PB_Shortcut_Return, #PB_Shortcut_Space
-          If *g\PopupMode And *g\Pick And *g\Owner : *g\Pick(*g\Owner, *g\Sel) : EndIf
-      EndSelect
+      CalKey(*g, GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key))
   EndSelect
 EndProcedure
 
