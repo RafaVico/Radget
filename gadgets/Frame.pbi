@@ -120,6 +120,11 @@ Procedure FrameLayout(*f.RadFrame)
   Wend
 EndProcedure
 
+; Posición y tamaño lógicos (para los anclajes)
+Procedure FrameGetRect(*f.RadFrame, *r.RadRect)
+  *r\x = *f\FX : *r\y = *f\FY : *r\w = *f\FW : *r\h = *f\FH
+EndProcedure
+
 Procedure FrameResize(*f.RadFrame, x, y, Width, Height)
   If x      <> #PB_Ignore : *f\FX = x      : EndIf
   If y      <> #PB_Ignore : *f\FY = y      : EndIf
@@ -138,6 +143,7 @@ Procedure.i RadFrameGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   *f\Draw   = @FrameDraw()
   *f\Layout = @FrameLayout()
   *f\Resize = @FrameResize()
+  *f\GetRect = @FrameGetRect()
   *f\Filter = @NoEventFilter()
 
   Result = CreateRad(*f, Gadget, x, y, Width, 1, 0, #False)

@@ -140,6 +140,11 @@ Procedure SplitterEvent(*g.RadSplitter, Type)
   EndSelect
 EndProcedure
 
+; Posición y tamaño lógicos (para los anclajes)
+Procedure SplitterGetRect(*g.RadSplitter, *r.RadRect)
+  *r\x = *g\SX : *r\y = *g\SY : *r\w = *g\SW : *r\h = *g\SH
+EndProcedure
+
 Procedure SplitterResize(*g.RadSplitter, x, y, Width, Height)
   Protected OldL = SplitterLength(*g), NewL
   If x      <> #PB_Ignore : *g\SX = x      : EndIf
@@ -195,6 +200,7 @@ Procedure.i RadSplitterGadget(Gadget, x, y, Width, Height, Gadget1, Gadget2, Fla
   *g\OnEvent      = @SplitterEvent()
   *g\Layout       = @SplitterLayout()
   *g\Resize       = @SplitterResize()
+  *g\GetRect      = @SplitterGetRect()
   *g\Filter       = @SplitterFilter()
   *g\SetState     = @SplitterSetState()
   *g\GetState     = @SplitterGetState()

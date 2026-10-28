@@ -17,6 +17,7 @@ Prototype   ProtoFree(*g)                           ; opcional: liberar recursos
 Prototype   ProtoTimer(*g)                          ; opcional: repetición al mantener pulsado
 Prototype.s ProtoGetText(*g)                        ; opcional: por defecto devuelve Text$
 Prototype.d ProtoAnimValue(*g)                      ; opcional: valor animado (0..1) a alcanzar
+Prototype   ProtoGetRect(*g, *r)                    ; opcional: posición y tamaño lógicos (*RadRect)
 ; elementos (listas)
 Prototype.i ProtoAddItem(*g, Position, Text$, ImageID, Flags)
 Prototype   ProtoRemoveItem(*g, Item)
@@ -86,6 +87,14 @@ Structure RadIcon
   TintImg.i           ; copia coloreada (#RadIcon_Tint) y su color
   TintColor.i
   WantColor.i
+EndStructure
+
+; Posición y tamaño de un gadget (unidades lógicas)
+Structure RadRect
+  x.i
+  y.i
+  w.i
+  h.i
 EndStructure
 
 Structure RadGadget
@@ -178,9 +187,22 @@ Structure RadGadget
   AnimOwn.i           ; solo usa AnimSlide / AnimFade (no los valores Anim[])
   AnimSnap.i          ; en este dibujado no se anima (saltar al objetivo)
   AnimBusy.i          ; algo sigue moviéndose tras este dibujado
+  ; anclajes (ver RadSetGadgetAnchor): distancias a los bordes del padre
+  AnchorMode.i        ; #RadAnchor_* (0 = sin anclaje)
+  AnchorL.i
+  AnchorT.i
+  AnchorR.i
+  AnchorB.i
+  AnchorCX.d          ; centro relativo (0..1) para #RadAnchor_HCenter / _VCenter
+  AnchorCY.d
+  AnchorPending.i     ; aún no se conoce la ventana: distancias por tomar
+  GetRect.ProtoGetRect
 EndStructure
 
 Declare AnimPrepare(*g.RadGadget)   ; animaciones (más abajo)
+Declare AnchorChildren(*c.RadGadget) ; anclajes (al final)
+Declare AnchorCapture(*g.RadGadget)
+Global AnchorCount.i                ; gadgets con anclaje (0 = no buscar)
 Declare AnimFinish(*g.RadGadget)
 
 ; Animación de un indicador que se desliza entre elementos (pestaña o segmento
@@ -410,11 +432,22 @@ EndProcedure
 
 ; Mueve/redimensiona un gadget solo si cambia algo (evita parpadeos)
 Procedure PlaceGadget(Gadget, x, y, Width, Height)
+  Protected *c.RadGadget, Sized
   If Width < 1 : Width = 1 : EndIf
   If Height < 1 : Height = 1 : EndIf
   If IsGadget(Gadget)
     If GadgetX(Gadget) <> x Or GadgetY(Gadget) <> y Or GadgetWidth(Gadget) <> Width Or GadgetHeight(Gadget) <> Height
+      Sized = Bool(GadgetWidth(Gadget) <> Width Or GadgetHeight(Gadget) <> Height)
       ResizeGadget(Gadget, x, y, Width, Height)
+      ; contenedor (o parte contenedora, como la pestaña de un Panel) que cambia
+      ; de tamaño: recolocar sus gadgets anclados
+      If AnchorCount And Sized
+        PushMapPosition(Gadgets())
+        *c = GetRad(Gadget)
+        PopMapPosition(Gadgets())
+        If *c = 0 And FindMapElement(Parts(), Str(Gadget)) : *c = Parts() : EndIf
+        If *c : AnchorChildren(*c) : EndIf
+      EndIf
     EndIf
   EndIf
 EndProcedure
@@ -790,6 +823,7 @@ Procedure LearnWindow(List, Window)
   ForEach Gadgets()
     *o = Gadgets()
     If *o\Window = -1 And *o\RootList = List : *o\Window = Window : EndIf
+    If *o\AnchorPending And *o\Window = Window : AnchorCapture(*o) : EndIf
   Next
   PopMapPosition(Gadgets())
   ForEach Animating()
@@ -1600,6 +1634,8 @@ Procedure RadHideGadget(Gadget, State)
   EndIf
 EndProcedure
 
+Global AnchorApplying.i             ; recolocando por anclajes (no volver a tomar distancias)
+
 Procedure RadResizeGadget(Gadget, x, y, Width, Height)
   Protected *g.RadGadget = GetRad(Gadget)
   If *g And *g\Resize
@@ -1608,6 +1644,175 @@ Procedure RadResizeGadget(Gadget, x, y, Width, Height)
     ResizeGadget(Gadget, x, y, Width, Height)
   EndIf
   Redraw(*g)
+  If *g
+    ; movido por el programa: nuevas distancias a los bordes
+    If *g\AnchorMode And AnchorApplying = #False : AnchorCapture(*g) : EndIf
+    AnchorChildren(*g)
+  EndIf
+EndProcedure
+
+;--- Anclajes ------------------------------------------------------------------------
+; Un gadget anclado guarda sus distancias a los bordes de su padre (la ventana o
+; el contenedor Radget que lo contiene) y Radget lo recoloca cuando el padre cambia
+; de tamaño: la ventana (evento #PB_Event_SizeWindow, enganchado con BindEvent) o
+; un contenedor (RadResizeGadget, o el propio gadget compuesto: Panel, ScrollArea,
+; Splitter). En cada eje: un borde = se mueve con él; los dos = se estira;
+; centrado = conserva su centro relativo; ninguno = queda fijo (como izquierda/arriba).
+; Los gadgets nativos de PureBasic no se anclan.
+
+; Posición y tamaño lógicos (los gadgets compuestos pueden ocupar más que su canvas)
+Procedure GadgetRect(*g.RadGadget, *r.RadRect)
+  If *g\GetRect
+    *g\GetRect(*g, *r)
+  ElseIf IsGadget(*g\Gadget)
+    *r\x = GadgetX(*g\Gadget) : *r\y = GadgetY(*g\Gadget)
+    *r\w = GadgetWidth(*g\Gadget) : *r\h = GadgetHeight(*g\Gadget)
+  EndIf
+EndProcedure
+
+; Lista de gadgets de una ventana. Solo se consulta sin ningún contenedor Radget
+; abierto: UseGadgetList(WindowID) cambia la lista actual y, en GTK, al restaurarla
+; se perdería la del contenedor.
+Procedure.i ListOfWindow(Window)
+  Protected Old, List
+  If IsWindow(Window) = 0 Or CurrentContainer() : ProcedureReturn 0 : EndIf
+  Old  = UseGadgetList(WindowID(Window))
+  List = UseGadgetList(0)
+  If Old : UseGadgetList(Old) : EndIf
+  If List : KnownLists(Str(List)) = Window : EndIf
+  ProcedureReturn List
+EndProcedure
+
+; Ventana de un gadget sin contenedor Radget, aunque aún no haya recibido eventos
+Procedure.i AnchorWindowOf(*g.RadGadget)
+  Protected w, i
+  If FindWindowOf(*g) <> -1 : ProcedureReturn *g\Window : EndIf
+  If FindMapElement(KnownLists(), Str(*g\GadgetList)) And IsWindow(KnownLists())
+    *g\Window = KnownLists() : ProcedureReturn *g\Window
+  EndIf
+  w = GetActiveWindow()
+  If w <> -1 And IsWindow(w) And ListOfWindow(w) = *g\GadgetList
+    *g\Window = w : ProcedureReturn w
+  EndIf
+  For i = 0 To 1023                           ; ventanas con número fijo
+    If IsWindow(i) And ListOfWindow(i) = *g\GadgetList
+      *g\Window = i : ProcedureReturn i
+    EndIf
+  Next
+  ProcedureReturn -1
+EndProcedure
+
+; Tamaño interior del padre; #False si aún no se conoce
+Procedure.i AnchorParentSize(*g.RadGadget, *w.Integer, *h.Integer)
+  If *g\Parent
+    If IsGadget(*g\Parent\Gadget) = 0 : ProcedureReturn #False : EndIf
+    *w\i = GadgetWidth(*g\Parent\Gadget) : *h\i = GadgetHeight(*g\Parent\Gadget)
+    ProcedureReturn #True
+  EndIf
+  If *g\Window = -1 Or IsWindow(*g\Window) = 0 : ProcedureReturn #False : EndIf
+  *w\i = WindowWidth(*g\Window) : *h\i = WindowHeight(*g\Window)
+  ProcedureReturn #True
+EndProcedure
+
+; Toma las distancias actuales a los bordes del padre
+Procedure AnchorCapture(*g.RadGadget)
+  Protected r.RadRect, pw, ph
+  If *g\Parent = 0 And *g\Window = -1 : AnchorWindowOf(*g) : EndIf
+  If AnchorParentSize(*g, @pw, @ph) = #False
+    *g\AnchorPending = #True
+    ProcedureReturn
+  EndIf
+  GadgetRect(*g, @r)
+  *g\AnchorL = r\x
+  *g\AnchorT = r\y
+  *g\AnchorR = pw - (r\x + r\w)
+  *g\AnchorB = ph - (r\y + r\h)
+  If pw > 0 : *g\AnchorCX = (r\x + r\w / 2.0) / pw : EndIf
+  If ph > 0 : *g\AnchorCY = (r\y + r\h / 2.0) / ph : EndIf
+  *g\AnchorPending = #False
+EndProcedure
+
+; Recoloca el gadget según sus anclajes y el tamaño actual del padre
+Procedure AnchorApply(*g.RadGadget)
+  Protected r.RadRect, pw, ph, x, y, w, h, a = *g\AnchorMode, Old = AnchorApplying
+  If a = 0 Or *g\AnchorPending : ProcedureReturn : EndIf
+  If AnchorParentSize(*g, @pw, @ph) = #False : ProcedureReturn : EndIf
+  GadgetRect(*g, @r)
+  x = r\x : y = r\y : w = r\w : h = r\h
+  If (a & #RadAnchor_Left) And (a & #RadAnchor_Right)
+    x = *g\AnchorL : w = MaxI(pw - *g\AnchorL - *g\AnchorR, 1)
+  ElseIf a & #RadAnchor_Right
+    x = pw - *g\AnchorR - w
+  ElseIf a & #RadAnchor_HCenter
+    x = Round(*g\AnchorCX * pw - w / 2.0, #PB_Round_Nearest)
+  EndIf
+  If (a & #RadAnchor_Top) And (a & #RadAnchor_Bottom)
+    y = *g\AnchorT : h = MaxI(ph - *g\AnchorT - *g\AnchorB, 1)
+  ElseIf a & #RadAnchor_Bottom
+    y = ph - *g\AnchorB - h
+  ElseIf a & #RadAnchor_VCenter
+    y = Round(*g\AnchorCY * ph - h / 2.0, #PB_Round_Nearest)
+  EndIf
+  If x <> r\x Or y <> r\y Or w <> r\w Or h <> r\h
+    AnchorApplying = #True
+    RadResizeGadget(*g\Gadget, x, y, w, h)        ; recoloca también sus hijos
+    AnchorApplying = Old
+  EndIf
+EndProcedure
+
+; Recoloca los gadgets anclados dentro de un contenedor (o parte contenedora)
+Procedure AnchorChildren(*c.RadGadget)
+  Protected *o.RadGadget
+  Protected NewList Work.i()
+  If AnchorCount = 0 Or *c = 0 : ProcedureReturn : EndIf
+  PushMapPosition(Gadgets())
+  ForEach Gadgets()
+    *o = Gadgets()
+    If *o\AnchorMode And *o\Parent = *c And *o <> *c : AddElement(Work()) : Work() = *o : EndIf
+  Next
+  PopMapPosition(Gadgets())
+  ForEach Work()
+    AnchorApply(Work())
+  Next
+EndProcedure
+
+; La ventana ha cambiado de tamaño: recolocar sus gadgets anclados de primer nivel
+Procedure RadAnchorWindowSized()
+  Protected w = EventWindow(), *o.RadGadget, List
+  Protected NewList Work.i()
+  If AnchorCount = 0 Or IsWindow(w) = 0 : ProcedureReturn : EndIf
+  List = ListOfWindow(w)
+  If List : LearnWindow(List, w) : EndIf          ; también toma las distancias pendientes
+  PushMapPosition(Gadgets())
+  ForEach Gadgets()
+    *o = Gadgets()
+    If *o\AnchorMode And *o\Parent = 0 And *o\Owner = 0 And *o\Window = w : AddElement(Work()) : Work() = *o : EndIf
+  Next
+  PopMapPosition(Gadgets())
+  ForEach Work()
+    AnchorApply(Work())
+  Next
+EndProcedure
+
+BindEvent(#PB_Event_SizeWindow, @RadAnchorWindowSized())
+
+; Anclajes de un gadget Radget (#RadAnchor_* combinados; 0 = quitar). Las
+; distancias se toman ahora, con la posición actual; RadResizeGadget las vuelve
+; a tomar.
+Procedure RadSetGadgetAnchor(Gadget, Anchor)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g = 0 : ProcedureReturn : EndIf
+  If *g\AnchorMode = 0 And Anchor : AnchorCount + 1 : EndIf
+  If *g\AnchorMode And Anchor = 0 : AnchorCount - 1 : EndIf
+  *g\AnchorMode = Anchor
+  *g\AnchorPending = #False
+  If Anchor : AnchorCapture(*g) : EndIf
+EndProcedure
+
+Procedure.i RadGetGadgetAnchor(Gadget)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g : ProcedureReturn *g\AnchorMode : EndIf
+  ProcedureReturn 0
 EndProcedure
 
 ; Como SetGadgetFont(): FontID = #PB_Default vuelve a la fuente del tema

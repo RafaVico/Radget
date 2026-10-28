@@ -147,6 +147,11 @@ Procedure.i ScrollAreaFilter(*g.RadScrollArea, Type)
   ProcedureReturn #RadEventType_Ignored
 EndProcedure
 
+; Posición y tamaño lógicos (para los anclajes)
+Procedure ScrollAreaGetRect(*g.RadScrollArea, *r.RadRect)
+  *r\x = *g\AX : *r\y = *g\AY : *r\w = *g\AW : *r\h = *g\AH
+EndProcedure
+
 Procedure ScrollAreaResize(*g.RadScrollArea, x, y, Width, Height)
   If x      <> #PB_Ignore : *g\AX = x      : EndIf
   If y      <> #PB_Ignore : *g\AY = y      : EndIf
@@ -194,6 +199,7 @@ Procedure.i RadScrollAreaGadget(Gadget, x, y, Width, Height, InnerWidth, InnerHe
   *g\OnEvent      = @ScrollAreaEvent()
   *g\Layout       = @ScrollAreaLayout()
   *g\Resize       = @ScrollAreaResize()
+  *g\GetRect      = @ScrollAreaGetRect()
   *g\Filter       = @ScrollAreaFilter()
   *g\SetAttribute = @ScrollAreaSetAttribute()
   *g\GetAttribute = @ScrollAreaGetAttribute()

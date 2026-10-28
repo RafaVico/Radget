@@ -159,6 +159,18 @@ DeclareModule Radget
   Declare   RadCloseGadgetList()
   Declare   RadSetTabNavigation(State)
   Declare   RadSetWheelLines(Lines)
+  ; Anclajes: el gadget se recoloca al cambiar el tamaño de su padre (ventana o
+  ; contenedor Radget). Por eje: un borde = se mueve con él; los dos = se estira;
+  ; centrado = conserva su centro relativo; ninguno = fijo. Solo gadgets Radget.
+  #RadAnchor_Left    = 1
+  #RadAnchor_Top     = 2
+  #RadAnchor_Right   = 4
+  #RadAnchor_Bottom  = 8
+  #RadAnchor_HCenter = 16
+  #RadAnchor_VCenter = 32
+  #RadAnchor_All     = #RadAnchor_Left | #RadAnchor_Top | #RadAnchor_Right | #RadAnchor_Bottom
+  Declare   RadSetGadgetAnchor(Gadget, Anchor)
+  Declare.i RadGetGadgetAnchor(Gadget)
   Declare   RadSetAnimations(State)          ; transiciones suaves (#True por defecto)
   Declare.i RadGetAnimations()
   Declare   RadSetAnimationTime(Ms)          ; duración de una transición (140 ms)

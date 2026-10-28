@@ -156,6 +156,19 @@ RadSetAnimationTime(200)        ; duración de una transición en ms (140 por de
 
 Usan un temporizador de la ventana del gadget (número reservado `$5AD00004`) que solo está activo mientras algo se anima.
 
+### Anclajes
+
+Un gadget anclado se recoloca solo cuando su padre (la ventana o el contenedor Radget que lo contiene) cambia de tamaño; no hace falta redimensionar nada en `#PB_Event_SizeWindow`.
+
+```purebasic
+RadSetGadgetAnchor(#Buscar, #RadAnchor_Left | #RadAnchor_Right | #RadAnchor_Top)   ; se estira a lo ancho
+RadSetGadgetAnchor(#Aceptar, #RadAnchor_Right | #RadAnchor_Bottom)                ; sigue a la esquina
+RadSetGadgetAnchor(#Lista, #RadAnchor_All)                                         ; se estira en los dos ejes
+RadSetGadgetAnchor(#Aviso, #RadAnchor_HCenter | #RadAnchor_VCenter)                ; queda centrado
+```
+
+En cada eje: un borde = se mueve con él; los dos = se estira; `HCenter` / `VCenter` = conserva su centro relativo; ninguno = fijo. Las distancias se toman al llamar a `RadSetGadgetAnchor` y de nuevo con cada `RadResizeGadget`. Funciona en cascada dentro de Container, pestañas de Panel, ScrollArea (respecto al área interior) y en los lados de un Splitter. Los gadgets nativos de PureBasic no se anclan; el tamaño mínimo se controla con `WindowBounds()`.
+
 ### Fondos heredados
 
 Los gadgets sin fondo propio (textos, casillas, opciones, las esquinas de los botones...) toman el fondo del contenedor Radget que los contiene, o el de la ventana si no están dentro de ninguno. Un Container sin borde ni estilo es transparente. Un gadget con tema propio (`RadSetGadgetTheme`) conserva el fondo de su tema, como antes.
