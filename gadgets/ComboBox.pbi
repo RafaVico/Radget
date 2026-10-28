@@ -28,6 +28,7 @@ Structure RadComboBox Extends RadGadget
   HoverButton.i       ; ratón sobre la flecha (editable)
   ShowIcon.i
   LogicalFocus.i      ; el usuario está en el combo (o en su desplegable)
+  ButtonFade.RadFade  ; resaltado de la flecha (editable)
 EndStructure
 
 #ComboMaxRows = 8
@@ -91,14 +92,22 @@ EndProcedure
 
 ;--- Dibujo -------------------------------------------------------------------------
 
+; Objetivo de la animación de apertura (flecha y fondo)
+Procedure.d ComboOpenValue(*g.RadComboBox)
+  ProcedureReturn Bool(ComboIsOpen(*g))
+EndProcedure
+
 Procedure ComboDraw(*g.RadComboBox, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected B.d = ComboButtonWidth(*g), bw.d = *t\Value[#RadValue_BorderWidth], BorderWidth.d = bw
   Protected r.d = *t\Value[#RadValue_Radius], PadX.d = *t\Value[#RadValue_PaddingX] * 0.7
-  Protected Fill, Border, Arrow, Content, Open = ComboIsOpen(*g), Down, tx.d, IconS.d
+  Protected Fill, Border, Arrow, Content, Open = ComboIsOpen(*g), tx.d, IconS.d, hv.d, dn.d, op.d, ba.d
 
   DrawBackground(ParentBack(*g), Width, Height)
-  Down = Bool(Open Or (*g\Pressed And *g\Hover))
+  ; valores animados: ratón encima, pulsado y abierto (#Anim_Value)
+  hv = AnimGet(*g, #Anim_Hover)
+  op = AnimGet(*g, #Anim_Value)
+  dn = MaxD(AnimGet(*g, #Anim_Down), op)
 
   If *g\Disabled
     Fill    = *t\Color[#RadColor_ControlDisabled]
@@ -107,42 +116,33 @@ Procedure ComboDraw(*g.RadComboBox, Width.d, Height.d)
   Else
     If ComboEditable(*g)
       Fill = *t\Color[#RadColor_Field]
-    ElseIf Down
-      Fill = *t\Color[#RadColor_ControlPressed]
-    ElseIf *g\Hover
-      Fill = *t\Color[#RadColor_ControlHover]
     Else
-      Fill = *t\Color[#RadColor_Control]
+      Fill = ColorLerp(ColorLerp(*t\Color[#RadColor_Control], *t\Color[#RadColor_ControlHover], hv), *t\Color[#RadColor_ControlPressed], dn)
     EndIf
     If *g\BackColor <> -1 : Fill = *g\BackColor : EndIf
     If *g\Focused Or Open
       Border = *t\Color[#RadColor_FocusRing]
       BorderWidth = *t\Value[#RadValue_FocusWidth]
-    ElseIf *g\Hover
-      Border = *t\Color[#RadColor_BorderHover]
     Else
-      Border = *t\Color[#RadColor_Border]
+      Border = ColorLerp(*t\Color[#RadColor_Border], *t\Color[#RadColor_BorderHover], hv)
     EndIf
     Content = GadgetTextColor(*g, *t)
   EndIf
   DrawRoundBox(0, 0, Width, Height, r, Fill, Border, BorderWidth)
 
-  ; zona de la flecha
-  If ShapePass() And ComboEditable(*g) And *g\Disabled = #False And (*g\HoverButton Or Open)
-    If Open
-      VectorSourceColor(*t\Color[#RadColor_ControlPressed])
-    Else
-      VectorSourceColor(*t\Color[#RadColor_ControlHover])
+  ; zona de la flecha (editable): resaltado al pasar el ratón y al abrir
+  If ComboEditable(*g)
+    If *g\HoverButton And *g\Disabled = #False : AnimFade(*g, @*g\ButtonFade, 0) : Else : AnimFade(*g, @*g\ButtonFade, -1) : EndIf
+    ba = MaxD(AnimFadeOf(@*g\ButtonFade, 0), op)
+    If ShapePass() And *g\Disabled = #False And ba > 0.01
+      VectorSourceColor(FadeColor(ColorLerp(*t\Color[#RadColor_ControlHover], *t\Color[#RadColor_ControlPressed], op), ba))
+      PathRoundBox(Width - B + 2, BorderWidth + 2, B - BorderWidth - 4, Height - 2 * BorderWidth - 4, MinD(r, 3))
+      FillPath()
     EndIf
-    PathRoundBox(Width - B + 2, BorderWidth + 2, B - BorderWidth - 4, Height - 2 * BorderWidth - 4, MinD(r, 3))
-    FillPath()
   EndIf
+  ; flecha: se voltea al abrir y al cerrar
   If *g\Disabled : Arrow = *t\Color[#RadColor_TextDisabled] : Else : Arrow = *t\Color[#RadColor_Text] : EndIf
-  If Open
-    DrawChevron(Width - B / 2, Height / 2, MinD(B * 0.16, 5), #RadDir_Up, Arrow)
-  Else
-    DrawChevron(Width - B / 2, Height / 2, MinD(B * 0.16, 5), #RadDir_Down, Arrow)
-  EndIf
+  DrawChevronFlip(Width - B / 2, Height / 2, MinD(B * 0.16, 5), op, Arrow)
 
   ; contenido
   If ComboEditable(*g)
@@ -625,6 +625,8 @@ Procedure.i RadComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
   If Flags & #PB_ComboBox_LowerCase : *g\EditData\CaseMode = 2 : EndIf
   *g\EditData\Changed = @ComboChanged()
   *g\Draw         = @ComboDraw()
+  *g\Animated     = #True
+  *g\AnimValue    = @ComboOpenValue()
   *g\OnEvent      = @ComboEvent()
   *g\Filter       = @ComboFilter()
   *g\SetState     = @ComboSetState()

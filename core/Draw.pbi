@@ -226,6 +226,16 @@ Procedure DrawChevron(cx.d, cy.d, s.d, Dir, Color)
   StrokePath(1.6, #PB_Path_RoundEnd | #PB_Path_RoundCorner)
 EndProcedure
 
+; Chevron que se voltea de abajo (f = 0) a arriba (f = 1) pasando por plano
+Procedure DrawChevronFlip(cx.d, cy.d, s.d, f.d, Color)
+  If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf
+  MovePathCursor(cx - s, cy - s / 2 + s * f)
+  AddPathLine(cx, cy + s / 2 - s * f)
+  AddPathLine(cx + s, cy - s / 2 + s * f)
+  VectorSourceColor(Color)
+  StrokePath(1.6, #PB_Path_RoundEnd | #PB_Path_RoundCorner)
+EndProcedure
+
 ; Imagen ajustada (sin deformar) y centrada en la caja. Si no se conoce su
 ; tamaño (ImgW = 0) se dibuja cuadrada al tamaño de la caja.
 Procedure DrawImageFit(ImageID, ImgW.d, ImgH.d, x.d, y.d, w.d, h.d, Alpha = 255)

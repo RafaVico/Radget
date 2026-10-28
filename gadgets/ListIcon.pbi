@@ -63,6 +63,8 @@ Structure RadListIcon Extends RadGadget
   Fade.RadFade        ; resaltado bajo el ratón (aparece y se desvanece)
   HoverCol.i          ; columna de la cabecera bajo el ratón
   PressCol.i          ; columna de la cabecera pulsada
+  HeadFade.RadFade    ; resaltado de la columna bajo el ratón
+  PressFade.RadFade   ; columna pulsada
   ClickedColumn.i
   Dragging.i
   DoubleValid.i
@@ -558,17 +560,20 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
     MovePathCursor(x0, Snap(ry0) - 0.5) : AddPathLine(Width - bw - 1, Snap(ry0) - 0.5)
     StrokePath(1)
   EndIf
+  ; resaltado de columnas (aparece y se desvanece)
+  If *g\Disabled Or *g\ResizeCol <> -1
+    AnimFade(*g, @*g\HeadFade, -1) : AnimFade(*g, @*g\PressFade, -1)
+  Else
+    AnimFade(*g, @*g\HeadFade, *g\HoverCol) : AnimFade(*g, @*g\PressFade, *g\PressCol)
+  EndIf
   cx = x0 - *g\ScrollX
   c = 0
   ForEach *g\Columns()
     cw = *g\Columns()\Width
     If ShapePass()
-      If (c = *g\HoverCol Or c = *g\PressCol) And *g\Disabled = #False And *g\ResizeCol = -1
-        If c = *g\PressCol
-          VectorSourceColor(*t\Color[#RadColor_ControlPressed])
-        Else
-          VectorSourceColor(*t\Color[#RadColor_ControlHover])
-        EndIf
+      ha = MaxD(AnimFadeOf(@*g\HeadFade, c), AnimFadeOf(@*g\PressFade, c))
+      If ha > 0.01
+        VectorSourceColor(FadeColor(ColorLerp(*t\Color[#RadColor_ControlHover], *t\Color[#RadColor_ControlPressed], AnimFadeOf(@*g\PressFade, c)), ha))
         AddPathBox(cx, y0, cw, HeadH - 1)
         FillPath()
       EndIf

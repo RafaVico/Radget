@@ -19,7 +19,12 @@
 ;     ratón aparece y se desvanece (también en las pestañas clásicas).
 ;  5. Listas (ListView, ListIcon, Tree): el resaltado de la fila bajo el ratón
 ;     aparece y se desvanece al moverlo; al salir de la lista se apaga.
-;  6. Cambiar de tema y deshabilitar no deja nada a medias.
+;     Cabeceras del ListIcon: el resaltado de la columna bajo el ratón y al
+;     pulsarla también se desvanece.
+;  6. ComboBox: el fondo cambia suave al pasar el ratón y pulsar; la flecha se
+;     voltea al abrir y al cerrar; en el editable, la zona de la flecha se
+;     ilumina al pasar por ella.
+;  7. Cambiar de tema y deshabilitar no deja nada a medias.
 ;==============================================================================
 
 EnableExplicit
@@ -59,6 +64,8 @@ Enumeration Gadgets
   #Pills
   #Underline
   #Classic
+  #Combo
+  #ComboEdit
   #List
   #Icons
   #Tree
@@ -135,6 +142,15 @@ RadCloseGadgetList()
 RadPanelGadget(#Classic, 660, 296, 384, 90)
 For i = 0 To 2 : RadAddGadgetItem(#Classic, -1, StringField("Uno,Dos,Tres", i + 1, ",")) : Next
 RadCloseGadgetList()
+
+; combos
+RadComboBoxGadget(#Combo, 360, 362, 140, 30)
+RadComboBoxGadget(#ComboEdit, 508, 362, 140, 30, #PB_ComboBox_Editable)
+For i = 1 To 6
+  RadAddGadgetItem(#Combo, -1, "Opción " + Str(i))
+  RadAddGadgetItem(#ComboEdit, -1, "Valor " + Str(i))
+Next
+RadSetGadgetState(#Combo, 0)
 
 ; listas
 RadListViewGadget(#List, 16, 410, 240, 176)
