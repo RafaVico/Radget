@@ -8,7 +8,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 4 (listas, en curso). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 5 (contenedores, en pruebas). Ver la hoja de ruta en el proyecto.
 
 | Radget | Equivale a |
 |---|---|
@@ -27,6 +27,10 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadListViewGadget` | `ListViewGadget` |
 | `RadComboBoxGadget` | `ComboBoxGadget` (editable o no, con iconos) |
 | `RadListIconGadget` | `ListIconGadget` (modo informe) |
+| `RadContainerGadget` | `ContainerGadget` |
+| `RadPanelGadget` | `PanelGadget` |
+| `RadScrollAreaGadget` | `ScrollAreaGadget` |
+| `RadSplitterGadget` | `SplitterGadget` |
 | `RadToggleGadget` | *(nuevo)* interruptor deslizante |
 
 ## Requisitos
@@ -111,6 +115,10 @@ examples/           programas de prueba
 - `RadListViewGadget` manda `LeftClick` / `LeftDoubleClick` / `RightClick` sobre un elemento y `Change` cuando la selección cambia con el teclado. Busca por la letra inicial al teclear. Con selección múltiple: Ctrl+flechas mueve el cursor y Espacio marca/desmarca (en ClickSelect basta con las flechas). La rueda avanza 1 línea por paso (`RadSetWheelLines()` lo cambia). Su barra de desplazamiento es un `RadScrollBarGadget` interno que se mueve, oculta y libera con la lista (usar las funciones `Rad*` o las macros para moverla).
 - `RadComboBoxGadget`: la lista desplegable es una ventana sin borde propia (con el tema). Manda `Change` (y `Focus`/`LostFocus` si es editable). Abre con clic, Alt+Abajo o F4 (y Espacio si no es editable); con el combo cerrado, las flechas cambian la selección. Usa también los eventos propios `#PB_Event_FirstCustomValue + 60001` y `+ 60002`.
 - `RadListIconGadget`: solo modo informe. Un clic en la cabecera manda `#RadEventType_ColumnClick` (la columna la da `RadGetGadgetClickedColumn()`); la flecha de orden se pone con `RadSetColumnSort(Gadget, Columna, #RadSort_Ascending / _Descending / _None)` y **el programa ordena los datos**. Las columnas se redimensionan arrastrando el borde en la cabecera. `Change` al cambiar la selección con el teclado o una casilla. Mayús+rueda desplaza en horizontal.
+- Contenedores (`RadContainerGadget`, `RadPanelGadget`, `RadScrollAreaGadget`): se usan como los estándar, pero se cierran con `RadCloseGadgetList()` y se reabren con `RadOpenGadgetList()` (con las macros, `CloseGadgetList()` y `OpenGadgetList()` ya los llaman). Radget necesita su propia pila de listas abiertas porque `UseGadgetList(0)` no distingue la lista de un contenedor de la de la ventana; cerrar un contenedor Radget con el `CloseGadgetList()` nativo deja la pila descolocada y los gadgets siguientes se asignarían a ese contenedor. Los gadgets Radget de dentro heredan el tema del contenedor (`RadSetGadgetTheme`), y se deshabilitan y ocultan con él. Se pueden mezclar gadgets nativos dentro.
+- `RadPanelGadget`: cada pestaña es un canvas contenedor colocado sobre la zona de contenido. `RadAddGadgetItem()` cierra la lista de la pestaña anterior y abre la de la nueva; basta un `RadCloseGadgetList()` al final (si no se añade ninguna pestaña no hace falta). Las pestañas reciben el foco con Tab y se cambian con Izquierda/Derecha. Manda `Change` al cambiar de pestaña. Si las pestañas no caben, se estrechan.
+- `RadScrollAreaGadget`: la zona visible y el área interior son canvas contenedores; las barras son `RadScrollBarGadget` internos al lado. Rueda sobre el área (Mayús+rueda: horizontal), también encima de los gadgets Radget de dentro que no usan la rueda; encima de un gadget nativo no llega (el canvas no recibe ese evento). Manda `Change` al desplazarse. Los flags de borde se aceptan, pero el aspecto lo da el tema.
+- `RadSplitterGadget`: el gadget es el separador; los dos gadgets deben estar en la misma lista que el splitter y se colocan a sus lados (no se reparentan). Moverlo/ocultarlo con `RadResizeGadget()` / `RadHideGadget()` (o las macros). Sin `FirstFixed`/`SecondFixed`, al redimensionar se mantiene la proporción.
 - Las operaciones con elementos (`AddGadgetItem`, `RemoveGadgetItem`...) redibujan la lista una sola vez, cuando el programa vuelve a procesar eventos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 

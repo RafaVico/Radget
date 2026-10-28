@@ -31,6 +31,7 @@ Prototype   ProtoSetItemAttribute(*g, Item, Attribute, Value, Column)
 Prototype.i ProtoGetItemAttribute(*g, Item, Attribute, Column)
 Prototype.i ProtoAddColumn(*g, Position, Title$, Width)
 Prototype   ProtoRemoveColumn(*g, Column)
+Prototype.i ProtoOpenList(*g, Item)                 ; contenedores: canvas cuya lista abrir
 Prototype.i ProtoFilter(*g, EventType)              ; opcional: traduce el EventType del canvas
                                                     ; al del gadget estándar (o #RadEventType_Ignored)
 
@@ -53,6 +54,12 @@ Enumeration RadType
   #RadType_ListView
   #RadType_ComboBox
   #RadType_ListIcon
+  #RadType_Container
+  #RadType_Panel
+  #RadType_PanelTab
+  #RadType_ScrollArea
+  #RadType_ScrollInner
+  #RadType_Splitter
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
@@ -81,6 +88,10 @@ Structure RadGadget
   Disabled.i
   Hidden.i
   CaretOn.i           ; cursor de texto visible (parpadeo)
+  OwnDisabled.i       ; deshabilitado por sí mismo (Disabled = propio o de un contenedor)
+  *Parent.RadGadget   ; contenedor Radget que lo contiene (0 = ninguno)
+  RootList.i          ; lista de gadgets de la ventana (para el orden de Tab)
+  IsContainer.i       ; canvas contenedor (abre su propia lista de gadgets)
   *Edit               ; *RadEdit si el gadget tiene edición de texto
   ; DPI y tamaño del último dibujado
   Scale.d
@@ -118,9 +129,19 @@ Structure RadGadget
   GetItemAttribute.ProtoGetItemAttribute
   AddColumn.ProtoAddColumn
   RemoveColumn.ProtoRemoveColumn
+  OpenList.ProtoOpenList
 EndStructure
 
 Global NewMap Gadgets.i()       ; Str(número de gadget) -> *RadGadget
+; Pila de listas de gadgets abiertas por contenedores Radget. UseGadgetList(0)
+; no distingue la lista de un contenedor de la de su ventana (en GTK devuelve
+; siempre la de la ventana), así que Radget lleva su propia pila: se apila al
+; crear/abrir un contenedor y se desapila con RadCloseGadgetList().
+Structure RadOpenList
+  List.i              ; UseGadgetList(0) tras abrir (separa ventanas)
+  *G.RadGadget        ; contenedor Radget cuya lista está abierta (0 = ninguno)
+EndStructure
+Global NewList OpenLists.RadOpenList()
 Global OrderCounter.i
 Global TabNavigation.i = #True
 Global EventFilter.i = #True
@@ -142,7 +163,7 @@ Global CurrentFontID.i
 Global NewList Tape.d()         ; cinta de medidas de texto
 
 ; Último gadget Radget creado (para formar los grupos de OptionGadget)
-Global LastCreatedType.i, LastCreatedList.i, LastCreatedGroup.i, GroupCounter.i
+Global LastCreatedType.i, LastCreatedList.i, LastCreatedGroup.i, GroupCounter.i, *LastCreatedParent
 
 ;--- Registro ------------------------------------------------------------------
 
@@ -153,12 +174,19 @@ Procedure.i GetRad(Gadget)
   ProcedureReturn 0
 EndProcedure
 
+; Tema de un gadget: el suyo, el de su dueño (partes) o el del contenedor Radget
+; más cercano que tenga uno; si no, el global.
 Procedure.i ThemeOf(*g.RadGadget)
   Protected *t = 0
-  If *g\Owner : *g = *g\Owner : EndIf
-  If *g\Theme$ <> "" : *t = ThemePtr(*g\Theme$) : EndIf
-  If *t = 0 : *t = GlobalTheme() : EndIf
-  ProcedureReturn *t
+  While *g
+    If *g\Owner : *g = *g\Owner : EndIf
+    If *g\Theme$ <> ""
+      *t = ThemePtr(*g\Theme$)
+      If *t : ProcedureReturn *t : EndIf
+    EndIf
+    *g = *g\Parent
+  Wend
+  ProcedureReturn GlobalTheme()
 EndProcedure
 
 ;--- Dibujo --------------------------------------------------------------------
@@ -250,8 +278,13 @@ EndProcedure
 BindEvent(#RadEvent_Redraw, @PendingRedrawHandler())
 
 Procedure RefreshAll()
+  ; copia: Redraw puede buscar en Gadgets() (GetRad) y mover el recorrido
+  Protected NewList All.i()
   ForEach Gadgets()
-    Redraw(Gadgets())
+    AddElement(All()) : All() = Gadgets()
+  Next
+  ForEach All()
+    Redraw(All())
   Next
 EndProcedure
 
@@ -451,6 +484,15 @@ EndProcedure
 
 ; Siguiente gadget con foco. En los grupos de Option solo entra en la opción
 ; seleccionada (o en la primera/última si no hay ninguna), como el estándar.
+; ¿Se ve el gadget? (él y todos sus contenedores Radget sin ocultar)
+Procedure.i ChainVisible(*g.RadGadget)
+  While *g
+    If *g\Hidden : ProcedureReturn #False : EndIf
+    *g = *g\Parent
+  Wend
+  ProcedureReturn #True
+EndProcedure
+
 Procedure FocusNext(*g.RadGadget, Backward)
   Protected *c.RadGadget, *best.RadGadget = 0, *wrap.RadGadget = 0, Skip
   Protected NewMap GroupSelected.i()
@@ -464,7 +506,7 @@ Procedure FocusNext(*g.RadGadget, Backward)
 
   ForEach Gadgets()
     *c = Gadgets()
-    If *c <> *g And *c\GadgetList = *g\GadgetList And *c\Focusable And *c\Disabled = #False And *c\Hidden = #False
+    If *c <> *g And *c\RootList = *g\RootList And *c\Focusable And *c\Disabled = #False And ChainVisible(*c)
       Skip = #False
       If *c\Type = #RadType_Option And *c\Group
         If *c\Group = *g\Group
@@ -563,13 +605,33 @@ EndProcedure
 
 ;--- Despacho de eventos del canvas ------------------------------------------------
 
+; Gadgets que usan la rueda (no la pasan a su ScrollArea)
+Procedure.i WheelUser(*g.RadGadget)
+  Select *g\Type
+    Case #RadType_ListView, #RadType_ListIcon, #RadType_ScrollBar, #RadType_TrackBar, #RadType_Spin, #RadType_ScrollArea, #RadType_ScrollInner
+      ProcedureReturn #True
+  EndSelect
+  ProcedureReturn #False
+EndProcedure
+
 Procedure CanvasEventHandler()
-  Protected *g.RadGadget = GetRad(EventGadget())
+  Protected *g.RadGadget = GetRad(EventGadget()), *a.RadGadget
   Protected Type = EventType()
   If *g = 0 : ProcedureReturn : EndIf
   If IsRadPosted() : ProcedureReturn : EndIf     ; enviado por el propio Radget
 
   *g\Window = EventWindow()
+  ; la rueda sobre un gadget que no la usa pasa al ScrollArea que lo contiene
+  If Type = #PB_EventType_MouseWheel And WheelUser(*g) = #False
+    *a = *g\Parent
+    While *a
+      If *a\Type = #RadType_ScrollInner Or *a\Type = #RadType_ScrollArea
+        If *a\OnEvent And *a <> *g : *a\OnEvent(*a, Type) : ProcedureReturn : EndIf
+        Break
+      EndIf
+      *a = *a\Parent
+    Wend
+  EndIf
   If *g\Disabled : ProcedureReturn : EndIf
 
   Select Type
@@ -599,11 +661,26 @@ EndProcedure
 ; Libera la estructura interna y las partes (no el canvas principal)
 Procedure ReleaseRad(*g.RadGadget)
   Protected *p.RadGadget, *n.RadGadget, PartGadget
+  Protected NewList Children.i()
   If *g = 0 : ProcedureReturn : EndIf
   If *RepeatGadget = *g : StopRepeat() : EndIf
   If *CaretGadget = *g : StopCaret() : EndIf
   If FindMapElement(PendingRedraw(), Str(*g\Gadget)) : DeleteMapElement(PendingRedraw()) : EndIf
   If *g\OnFree : *g\OnFree(*g) : EndIf
+  ; gadgets Radget que contiene (sus canvas los libera el sistema con el contenedor).
+  ; Las partes de otros gadgets las libera su dueño.
+  ForEach Gadgets()
+    If Gadgets() <> *g
+      *n = Gadgets()
+      If *n\Parent = *g And *n\Owner = 0 : AddElement(Children()) : Children() = *n : EndIf
+    EndIf
+  Next
+  ForEach Children()
+    ReleaseRad(Children())
+  Next
+  ForEach OpenLists()
+    If OpenLists()\G = *g : OpenLists()\G = 0 : EndIf
+  Next
   *p = *g\NextPart
   While *p
     *n = *p\NextPart
@@ -630,11 +707,40 @@ Procedure ReleaseRad(*g.RadGadget)
   FreeStructure(*g)
 EndProcedure
 
+; Contenedor Radget cuya lista de gadgets está abierta ahora (0 = ninguno)
+Procedure.i CurrentContainer()
+  Protected Current = UseGadgetList(0)
+  If LastElement(OpenLists())
+    Repeat
+      If OpenLists()\List = Current : ProcedureReturn OpenLists()\G : EndIf
+    Until PreviousElement(OpenLists()) = 0
+  EndIf
+  ProcedureReturn 0
+EndProcedure
+
+; Apunta en la pila una lista recién abierta (*c = 0: contenedor no Radget)
+Procedure PushOpenList(*c.RadGadget)
+  LastElement(OpenLists())
+  AddElement(OpenLists())
+  OpenLists()\List = UseGadgetList(0)
+  OpenLists()\G    = *c
+EndProcedure
+
+; Quita de la pila la última lista abierta de la ventana actual
+Procedure PopOpenList()
+  Protected Current = UseGadgetList(0)
+  If LastElement(OpenLists())
+    Repeat
+      If OpenLists()\List = Current : DeleteElement(OpenLists()) : ProcedureReturn : EndIf
+    Until PreviousElement(OpenLists()) = 0
+  EndIf
+EndProcedure
+
 ; Crea el canvas y registra el gadget. *g debe venir de AllocateStructure().
 ; Keyboard = #False para gadgets que no reciben foco (Text, Frame...).
 ; Devuelve lo mismo que el comando estándar (número con #PB_Any, distinto de 0 si no).
 Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0, Keyboard = #True)
-  Protected Result, Number, *old.RadGadget
+  Protected Result, Number, *old.RadGadget, ParentList
 
   If Gadget <> #PB_Any
     *old = GetRad(Gadget)
@@ -642,6 +748,7 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
   EndIf
 
   If Keyboard : CanvasFlags = CanvasFlags | #PB_Canvas_Keyboard : EndIf
+  ParentList = UseGadgetList(0)
   Result = CanvasGadget(Gadget, x, y, Width, Height, CanvasFlags)
   If Result = 0
     FreeStructure(*g)
@@ -652,7 +759,17 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
   OrderCounter + 1
   *g\Gadget     = Number
   *g\Window     = -1
-  *g\GadgetList = UseGadgetList(0)
+  *g\GadgetList = ParentList
+  *g\RootList   = ParentList
+  *g\Parent     = CurrentContainer()
+  If *g\Parent
+    *g\RootList = *g\Parent\RootList
+    If *g\Parent\Disabled : *g\Disabled = #True : DisableGadget(Number, #True) : EndIf
+  EndIf
+  If CanvasFlags & #PB_Canvas_Container
+    *g\IsContainer = #True
+    PushOpenList(*g)                         ; el canvas contenedor ya ha abierto su lista
+  EndIf
   *g\Order      = OrderCounter
   *g\FrontColor = -1
   *g\BackColor  = -1
@@ -664,6 +781,7 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
 
   LastCreatedType  = *g\Type
   LastCreatedList  = *g\GadgetList
+  *LastCreatedParent = *g\Parent
   LastCreatedGroup = 0
 
   Redraw(*g)
@@ -693,6 +811,18 @@ Procedure.i CreatePart(*owner.RadGadget, *p.RadGadget, Draw)
   *last\NextPart = *p
   Parts(Str(*p\Gadget)) = *p
   ProcedureReturn *p
+EndProcedure
+
+; Saca una parte de la lista de su dueño (sin liberarla)
+Procedure DetachPart(*owner.RadGadget, *p.RadGadget)
+  Protected *c.RadGadget = *owner
+  While *c And *c\NextPart <> *p
+    *c = *c\NextPart
+  Wend
+  If *c : *c\NextPart = *p\NextPart : EndIf
+  *p\NextPart = 0
+  *p\Owner = 0
+  If FindMapElement(Parts(), Str(*p\Gadget)) : DeleteMapElement(Parts()) : EndIf
 EndProcedure
 
 ; Convierte un gadget Radget ya creado (p. ej. un RadScrollBarGadget) en parte
@@ -943,23 +1073,48 @@ Procedure.i RadGetGadgetAttribute(Gadget, Attribute)
   ProcedureReturn GetGadgetAttribute(Gadget, Attribute)
 EndProcedure
 
-Procedure RadDisableGadget(Gadget, State)
-  Protected *g.RadGadget = GetRad(Gadget), *p.RadGadget
-  DisableGadget(Gadget, State)
-  If *g
-    *g\Disabled   = Bool(State)
-    If *g\Disabled And *RepeatGadget = *g : StopRepeat() : EndIf
-    If *g\Disabled And *CaretGadget = *g : StopCaret() : EndIf
-    *g\Hover      = #False
-    *g\Pressed    = #False
-    *g\KeyPressed = #False
+; Recalcula el estado deshabilitado efectivo (propio o de algún contenedor)
+; del gadget, de sus partes y de los gadgets que contiene
+Procedure UpdateDisabled(*g.RadGadget)
+  Protected *p.RadGadget, State, *c.RadGadget
+  Protected NewList Children.i()
+  State = *g\OwnDisabled
+  If *g\Parent And *g\Parent\Disabled : State = #True : EndIf
+  If #True
+    *g\Disabled = State
+    If IsGadget(*g\Gadget) : DisableGadget(*g\Gadget, State) : EndIf
+    If State
+      If *RepeatGadget = *g : StopRepeat() : EndIf
+      If *CaretGadget = *g : StopCaret() : EndIf
+      *g\Hover = #False : *g\Pressed = #False : *g\KeyPressed = #False
+    EndIf
     *p = *g\NextPart
     While *p
-      DisableGadget(*p\Gadget, State)
-      *p\Disabled = *g\Disabled
+      If IsGadget(*p\Gadget) : DisableGadget(*p\Gadget, State) : EndIf
+      *p\Disabled = State
       *p = *p\NextPart
     Wend
     Redraw(*g)
+  EndIf
+  ForEach Gadgets()
+    *c = Gadgets()
+    ; los que contiene él o alguna de sus partes contenedoras (pestañas de un Panel)
+    If *c\Owner = 0 And *c\Parent And (*c\Parent = *g Or *c\Parent\Owner = *g)
+      AddElement(Children()) : Children() = *c
+    EndIf
+  Next
+  ForEach Children()
+    UpdateDisabled(Children())
+  Next
+EndProcedure
+
+Procedure RadDisableGadget(Gadget, State)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    *g\OwnDisabled = Bool(State)
+    UpdateDisabled(*g)
+  Else
+    DisableGadget(Gadget, State)
   EndIf
 EndProcedure
 
@@ -974,7 +1129,7 @@ Procedure RadHideGadget(Gadget, State)
       *p\Hidden = *g\Hidden
       *p = *p\NextPart
     Wend
-    If State = #False : Redraw(*g) : EndIf     ; Layout decide qué partes se ven
+    Redraw(*g)                                 ; Layout decide qué partes se ven
   EndIf
 EndProcedure
 
@@ -1038,6 +1193,39 @@ Procedure.i RadGetGadgetColor(Gadget, ColorType)
   ProcedureReturn GetGadgetColor(Gadget, ColorType)
 EndProcedure
 
+; Como OpenGadgetList(): en los contenedores Radget abre la lista correcta
+; (la pestaña Item de un Panel, el área interior de un ScrollArea...)
+Procedure.i RadOpenGadgetList(Gadget, Item = -1)
+  Protected *g.RadGadget = GetRad(Gadget), Target = Gadget, Result, *c.RadGadget
+  If *g
+    If *g\OpenList
+      Target = *g\OpenList(*g, Item)
+      If Target = -1 : ProcedureReturn 0 : EndIf
+    ElseIf *g\IsContainer = #False
+      ProcedureReturn 0
+    EndIf
+    Result = OpenGadgetList(Target)
+    If Result : PushOpenList(GetRad(Target)) : EndIf
+    ProcedureReturn Result
+  EndIf
+  ; contenedor nativo: lo de dentro sigue perteneciendo al contenedor Radget actual
+  *c = CurrentContainer()
+  If Item = -1
+    Result = OpenGadgetList(Gadget)
+  Else
+    Result = OpenGadgetList(Gadget, Item)
+  EndIf
+  If Result : PushOpenList(*c) : EndIf
+  ProcedureReturn Result
+EndProcedure
+
+; Como CloseGadgetList(). Necesario para cerrar los contenedores Radget
+; (con RadgetMacros.pbi, CloseGadgetList() ya lo llama).
+Procedure RadCloseGadgetList()
+  PopOpenList()
+  CloseGadgetList()
+EndProcedure
+
 Procedure RadFreeGadget(Gadget)
   Protected *g.RadGadget = GetRad(Gadget)
   If *g : ReleaseRad(*g) : EndIf
@@ -1061,7 +1249,11 @@ Procedure RadSetGadgetTheme(Gadget, Name$)
   Protected *g.RadGadget = GetRad(Gadget)
   If *g
     *g\Theme$ = Name$
-    Redraw(*g)
+    If *g\IsContainer Or *g\NextPart
+      RefreshAll()                      ; contenedor: afecta a lo que lleva dentro
+    Else
+      Redraw(*g)
+    EndIf
   EndIf
 EndProcedure
 

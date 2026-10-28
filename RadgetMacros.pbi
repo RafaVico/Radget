@@ -75,6 +75,22 @@ Macro ListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags = 0)
   Radget::RadListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags)
 EndMacro
 
+Macro ContainerGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Radget::RadContainerGadget(Gadget, x, y, Width, Height, Flags)
+EndMacro
+
+Macro PanelGadget(Gadget, x, y, Width, Height)
+  Radget::RadPanelGadget(Gadget, x, y, Width, Height)
+EndMacro
+
+Macro ScrollAreaGadget(Gadget, x, y, Width, Height, InnerWidth, InnerHeight, ScrollStep = 10, Flags = 0)
+  Radget::RadScrollAreaGadget(Gadget, x, y, Width, Height, InnerWidth, InnerHeight, ScrollStep, Flags)
+EndMacro
+
+Macro SplitterGadget(Gadget, x, y, Width, Height, Gadget1, Gadget2, Flags = 0)
+  Radget::RadSplitterGadget(Gadget, x, y, Width, Height, Gadget1, Gadget2, Flags)
+EndMacro
+
 ;--- Eventos -------------------------------------------------------------------
 
 Macro EventType()
@@ -189,6 +205,14 @@ EndMacro
 
 Macro GetGadgetColor(Gadget, ColorType)
   Radget::RadGetGadgetColor(Gadget, ColorType)
+EndMacro
+
+Macro OpenGadgetList(Gadget, Item = -1)
+  Radget::RadOpenGadgetList(Gadget, Item)
+EndMacro
+
+Macro CloseGadgetList()
+  Radget::RadCloseGadgetList()
 EndMacro
 
 Macro FreeGadget(Gadget)

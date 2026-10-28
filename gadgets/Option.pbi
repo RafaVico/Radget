@@ -106,7 +106,7 @@ EndProcedure
 
 Procedure.i RadOptionGadget(Gadget, x, y, Width, Height, Text$)
   Protected *g.RadOption = AllocateStructure(RadOption)
-  Protected PrevType = LastCreatedType, PrevList = LastCreatedList, PrevGroup = LastCreatedGroup
+  Protected PrevType = LastCreatedType, PrevList = LastCreatedList, PrevGroup = LastCreatedGroup, *PrevParent = *LastCreatedParent
   Protected Result
   If *g = 0 : ProcedureReturn 0 : EndIf
   *g\Type      = #RadType_Option
@@ -119,7 +119,7 @@ Procedure.i RadOptionGadget(Gadget, x, y, Width, Height, Text$)
   *g\Filter    = @ClickFilter()
   Result = CreateRad(*g, Gadget, x, y, Width, Height)
   If Result
-    If PrevType = #RadType_Option And PrevList = *g\GadgetList And PrevGroup
+    If PrevType = #RadType_Option And PrevList = *g\GadgetList And *PrevParent = *g\Parent And PrevGroup
       *g\Group = PrevGroup
     Else
       GroupCounter + 1

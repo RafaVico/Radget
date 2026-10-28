@@ -22,6 +22,7 @@ Structure RadScrollBar Extends RadGadget
   PressPart.i
   DragOffset.d
   RepeatStep.i
+  LineStep.i          ; paso de las flechas y la rueda (1 por defecto)
 EndStructure
 
 Enumeration ScrollPart
@@ -220,8 +221,8 @@ Procedure ScrollBarEvent(*g.RadScrollBar, Type)
       *g\PressPart = Part
       *g\HoverPart = Part
       Select Part
-        Case #ScrollPart_Arrow1 : *g\RepeatStep = -1
-        Case #ScrollPart_Arrow2 : *g\RepeatStep = 1
+        Case #ScrollPart_Arrow1 : *g\RepeatStep = -MaxI(*g\LineStep, 1)
+        Case #ScrollPart_Arrow2 : *g\RepeatStep = MaxI(*g\LineStep, 1)
         Case #ScrollPart_Track1 : *g\RepeatStep = -MaxI(*g\PageLength, 1)
         Case #ScrollPart_Track2 : *g\RepeatStep = MaxI(*g\PageLength, 1)
         Case #ScrollPart_Thumb
@@ -241,7 +242,7 @@ Procedure ScrollBarEvent(*g.RadScrollBar, Type)
       Redraw(*g)
 
     Case #PB_EventType_MouseWheel
-      ScrollStep(*g, -GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines)
+      ScrollStep(*g, -GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines * MaxI(*g\LineStep, 1))
   EndSelect
 EndProcedure
 

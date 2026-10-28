@@ -1,7 +1,7 @@
 ﻿;==============================================================================
 ; Radget - Gadgets personalizables para PureBasic basados en CanvasGadget
 ;------------------------------------------------------------------------------
-; Versión : 0.5.0 (fase 4 - listas)
+; Versión : 0.6.0 (fase 5 - contenedores)
 ; Requiere: PureBasic 6.50 o superior
 ; Licencia: MIT (ver LICENSE)
 ;
@@ -20,7 +20,7 @@ CompilerEndIf
 DeclareModule Radget
   EnableExplicit
 
-  #Radget_Version$ = "0.5.0"
+  #Radget_Version$ = "0.6.0"
 
   ;--- Colores de un tema ------------------------------------------------------
   Enumeration RadColor
@@ -113,6 +113,8 @@ DeclareModule Radget
   Declare   RadSetGadgetColor(Gadget, ColorType, Color)
   Declare.i RadGetGadgetColor(Gadget, ColorType)
   Declare   RadFreeGadget(Gadget)
+  Declare.i RadOpenGadgetList(Gadget, Item = -1)
+  Declare   RadCloseGadgetList()
   Declare   RadSetTabNavigation(State)
   Declare   RadSetWheelLines(Lines)
 
@@ -145,6 +147,10 @@ DeclareModule Radget
   Declare.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
   Declare.i RadComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
   Declare.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, Flags = 0)
+  Declare.i RadContainerGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Declare.i RadPanelGadget(Gadget, x, y, Width, Height)
+  Declare.i RadScrollAreaGadget(Gadget, x, y, Width, Height, InnerWidth, InnerHeight, ScrollStep = 10, Flags = 0)
+  Declare.i RadSplitterGadget(Gadget, x, y, Width, Height, Gadget1, Gadget2, Flags = 0)
   
   ; ListIcon: clic en la cabecera y flecha de orden
   #RadEventType_ColumnClick = #PB_EventType_FirstCustomValue + 60001
@@ -184,6 +190,10 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ListView.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ComboBox.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ListIcon.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Container.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Panel.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/ScrollArea.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Splitter.pbi"
 
 EndModule
 
