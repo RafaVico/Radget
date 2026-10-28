@@ -216,6 +216,12 @@ DeclareModule Radget
     #RadTabs_Underline
   EndEnumeration
 
+  ; Tree: ver gadgets/Tree.pbi
+  Declare.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Declare   RadSetGadgetItemBadge(Gadget, Item, Text$, Color = #PB_Default)
+  Declare   RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0)
+  #RadList_SoftSelect = $5AD4     ; atributo: selección con tono suave y borde de acento
+
   ; TrackBar: atributos propios (Set/GetGadgetAttribute, #True/#False)
   #RadTrackBar_ShowValue = $5AD2
   #RadTrackBar_Thin      = $5AD3
@@ -264,6 +270,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Splitter.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Segment.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Number.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Tree.pbi"
 
 EndModule
 

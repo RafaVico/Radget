@@ -8,7 +8,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 5.5 (estilos, en pruebas). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 6 (avanzados: Tree en pruebas). Ver la hoja de ruta en el proyecto.
 
 | Radget | Equivale a |
 |---|---|
@@ -27,6 +27,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadListViewGadget` | `ListViewGadget` |
 | `RadComboBoxGadget` | `ComboBoxGadget` (editable o no, con iconos) |
 | `RadListIconGadget` | `ListIconGadget` (modo informe) |
+| `RadTreeGadget` | `TreeGadget` (más insignias, iconos teñidos y selección suave) |
 | `RadContainerGadget` | `ContainerGadget` |
 | `RadPanelGadget` | `PanelGadget` |
 | `RadScrollAreaGadget` | `ScrollAreaGadget` |
@@ -177,6 +178,7 @@ examples/           programas de prueba
 - `RadPanelGadget`: cada pestaña es un canvas contenedor colocado sobre la zona de contenido. `RadAddGadgetItem()` cierra la lista de la pestaña anterior y abre la de la nueva; basta un `RadCloseGadgetList()` al final (si no se añade ninguna pestaña no hace falta). Las pestañas reciben el foco con Tab y se cambian con Izquierda/Derecha. Manda `Change` al cambiar de pestaña. Si las pestañas no caben, se estrechan.
 - `RadScrollAreaGadget`: la zona visible y el área interior son canvas contenedores; las barras son `RadScrollBarGadget` internos al lado. Rueda sobre el área (Mayús+rueda: horizontal), también encima de los gadgets Radget de dentro que no usan la rueda; encima de un gadget nativo no llega (el canvas no recibe ese evento). Manda `Change` al desplazarse. Los flags de borde se aceptan, pero el aspecto lo da el tema.
 - `RadSplitterGadget`: el gadget es el separador; los dos gadgets deben estar en la misma lista que el splitter y se colocan a sus lados (no se reparentan). Moverlo/ocultarlo con `RadResizeGadget()` / `RadHideGadget()` (o las macros). Sin `FirstFixed`/`SecondFixed`, al redimensionar se mantiene la proporción.
+- `RadTreeGadget`: como el estándar, el nivel de cada elemento es el último parámetro de `AddGadgetItem` y los índices cuentan también los elementos ocultos en nodos cerrados. `RemoveGadgetItem` quita también los hijos. Manda `Change` al cambiar la selección (ratón o teclado) o una casilla, y `LeftClick` / `LeftDoubleClick` / `RightClick` sobre un elemento. Mejoras: `RadSetGadgetItemBadge` (etiqueta a la derecha), `RadSetGadgetItemIcon` (con `#RadIcon_Tint` toma el color del texto del elemento) y el atributo `#RadList_SoftSelect`. En vez de las líneas clásicas dibuja guías de nivel (`#PB_Tree_NoLines` las quita).
 - Las operaciones con elementos (`AddGadgetItem`, `RemoveGadgetItem`...) redibujan la lista una sola vez, cuando el programa vuelve a procesar eventos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 

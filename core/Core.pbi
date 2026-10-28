@@ -65,6 +65,7 @@ Enumeration RadType
   #RadType_Splitter
   #RadType_Segment
   #RadType_Number
+  #RadType_Tree
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"

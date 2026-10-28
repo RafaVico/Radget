@@ -71,6 +71,10 @@ Macro ComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
   Radget::RadComboBoxGadget(Gadget, x, y, Width, Height, Flags)
 EndMacro
 
+Macro TreeGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Radget::RadTreeGadget(Gadget, x, y, Width, Height, Flags)
+EndMacro
+
 Macro ListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags = 0)
   Radget::RadListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags)
 EndMacro

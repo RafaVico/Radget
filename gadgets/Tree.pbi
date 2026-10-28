@@ -1,0 +1,830 @@
+﻿;==============================================================================
+; Radget - RadTreeGadget
+;------------------------------------------------------------------------------
+; RadTreeGadget(#Gadget, x, y, Ancho, Alto [, Flags])
+;   #PB_Tree_NoLines           sin líneas de guía de los niveles
+;   #PB_Tree_NoButtons         sin flechas de desplegar (doble clic despliega)
+;   #PB_Tree_CheckBoxes        casilla en cada elemento
+;   #PB_Tree_ThreeState        las casillas admiten estado intermedio (por código)
+;   #PB_Tree_AlwaysShowSelection (se acepta: la selección se ve siempre)
+; Elementos: AddGadgetItem(#G, Posición, Texto$ [, ImageID [, Nivel]])
+;   como el estándar: el último parámetro es el nivel (0 = raíz). Los índices
+;   cuentan todos los elementos, también los ocultos en nodos cerrados.
+;   RemoveGadgetItem quita también los hijos. ClearGadgetItems, CountGadgetItems,
+;   Get/SetGadgetItemText, Get/SetGadgetItemData, SetGadgetItemImage,
+;   Set/GetGadgetItemColor (#PB_Gadget_FrontColor / #PB_Gadget_BackColor).
+;   Get/SetGadgetItemState: #PB_Tree_Selected, #PB_Tree_Expanded,
+;     #PB_Tree_Collapsed, #PB_Tree_Checked, #PB_Tree_Inbetween.
+;   GetGadgetItemAttribute(#G, Elemento, #PB_Tree_SubLevel): nivel.
+; Estado: Get/SetGadgetState = elemento seleccionado (-1 = ninguno);
+;   SetGadgetState abre los nodos necesarios para que se vea.
+; GetGadgetText: texto del seleccionado.
+; Ratón: clic (en la flecha despliega), doble clic despliega, rueda, barra.
+; Teclado: flechas (Derecha abre / baja al hijo, Izquierda cierra / sube al
+;   padre), RePág/AvPág, Inicio/Fin, + / - / *, Espacio (casilla), letra inicial.
+; Eventos: #PB_EventType_LeftClick, #PB_EventType_LeftDoubleClick,
+;   #PB_EventType_RightClick sobre un elemento; #PB_EventType_Change cuando
+;   cambia la selección (ratón o teclado) o una casilla.
+; Mejoras de Radget:
+;   RadSetGadgetItemBadge(#G, Elemento, Texto$ [, Color])  etiqueta a la derecha
+;   RadSetGadgetItemIcon(#G, Elemento, Imagen [, Flags])    icono con #RadIcon_Tint
+;     (toma el color del texto del elemento)
+;   Atributo #RadList_SoftSelect: selección con tono suave y borde de acento.
+; SetGadgetColor: FrontColor = texto, BackColor = fondo
+;==============================================================================
+
+Structure RadTreeItem
+  Text$
+  Level.i
+  Expanded.i
+  Checked.i           ; 0, 1, 2 = intermedio
+  Icon.RadIcon
+  Data.i
+  Front.i             ; -1 = el del tema
+  Back.i
+  Badge$
+  BadgeColor.i        ; -1 = texto secundario
+  Index.i             ; posición (se recalcula)
+  Row.i               ; fila visible (-1 = oculto)
+  HasKids.i
+EndStructure
+
+Structure RadTree Extends RadGadget
+  List Items.RadTreeItem()
+  Array All.i(0)      ; *RadTreeItem de todos los elementos, en orden
+  Array Vis.i(0)      ; *RadTreeItem de las filas visibles
+  AllCount.i
+  VisCount.i
+  Dirty.i             ; hay que rehacer la estructura (añadir / quitar)
+  VisDirty.i          ; hay que rehacer las filas visibles (abrir / cerrar)
+  Top.i               ; primera fila visible
+  HoverRow.i
+  ClickPart.i
+  DoubleValid.i
+  SoftSelect.i
+  *Scroll.RadScrollBar
+  ScrollW.i
+  ScrollVisible.i
+EndStructure
+
+Enumeration TreePart
+  #TreePart_None
+  #TreePart_Expander
+  #TreePart_Check
+  #TreePart_Item
+EndEnumeration
+
+#TreeIndent = 16
+
+;--- Estructura interna ------------------------------------------------------------
+
+; Estructura (tras añadir o quitar elementos): orden, índices e hijos
+Procedure TreeRebuildStruct(*g.RadTree)
+  Protected n = ListSize(*g\Items()), i, *it.RadTreeItem, *nx.RadTreeItem
+  ReDim *g\All(MaxI(n, 1))
+  ReDim *g\Vis(MaxI(n, 1))
+  ForEach *g\Items()
+    *g\All(i) = @*g\Items()
+    *g\Items()\Index = i
+    i + 1
+  Next
+  *g\AllCount = n
+  For i = 0 To n - 1
+    *it = *g\All(i)
+    *it\HasKids = #False
+    If i + 1 < n
+      *nx = *g\All(i + 1)
+      If *nx\Level > *it\Level : *it\HasKids = #True : EndIf
+    EndIf
+  Next
+  *g\Dirty = #False
+  *g\VisDirty = #True
+EndProcedure
+
+Declare.i TreeParent(*g.RadTree, Index)
+
+; Filas visibles (tras abrir o cerrar nodos)
+Procedure TreeRebuildVis(*g.RadTree)
+  Protected n = *g\AllCount, i, HideLevel = -1, *it.RadTreeItem, *sel.RadTreeItem
+  *g\VisCount = 0
+  For i = 0 To n - 1
+    *it = *g\All(i)
+    If HideLevel >= 0 And *it\Level > HideLevel
+      *it\Row = -1
+    Else
+      HideLevel = -1
+      *it\Row = *g\VisCount
+      *g\Vis(*g\VisCount) = *it
+      *g\VisCount = *g\VisCount + 1
+      If *it\HasKids And *it\Expanded = #False : HideLevel = *it\Level : EndIf
+    EndIf
+  Next
+  *g\VisDirty = #False
+  ; si la selección ha quedado dentro de un nodo cerrado, pasa a ese nodo
+  If *g\State >= 0 And *g\State < n
+    *sel = *g\All(*g\State)
+    While *sel\Row < 0 And *g\State >= 0
+      *g\State = TreeParent(*g, *g\State)
+      If *g\State >= 0 : *sel = *g\All(*g\State) : EndIf
+    Wend
+  EndIf
+EndProcedure
+
+Procedure TreeEnsure(*g.RadTree)
+  If *g\Dirty : TreeRebuildStruct(*g) : EndIf
+  If *g\VisDirty : TreeRebuildVis(*g) : EndIf
+EndProcedure
+
+; Elemento por índice (solo necesita la estructura, no las filas visibles)
+Procedure.i TreeItem(*g.RadTree, Index)
+  If *g\Dirty : TreeRebuildStruct(*g) : EndIf
+  If Index >= 0 And Index < *g\AllCount : ProcedureReturn *g\All(Index) : EndIf
+  ProcedureReturn 0
+EndProcedure
+
+Procedure.i TreeParent(*g.RadTree, Index)
+  Protected *it.RadTreeItem = TreeItem(*g, Index), i, *p.RadTreeItem
+  If *it = 0 Or *it\Level = 0 : ProcedureReturn -1 : EndIf
+  For i = Index - 1 To 0 Step -1
+    *p = *g\All(i)
+    If *p\Level < *it\Level : ProcedureReturn i : EndIf
+  Next
+  ProcedureReturn -1
+EndProcedure
+
+Procedure.d TreeRowHeight(*g.RadTree, *t.RadTheme)
+  ProcedureReturn Round(GadgetLineHeight(*g, *t) + 8, #PB_Round_Nearest)
+EndProcedure
+
+Procedure.d TreeBorder(*t.RadTheme)
+  ProcedureReturn MaxD(*t\Value[#RadValue_BorderWidth], 1)
+EndProcedure
+
+Procedure.i TreeVisibleRows(*g.RadTree)
+  Protected *t.RadTheme = ThemeOf(*g), h.d = GadgetHeight(*g\Gadget) - 2 * TreeBorder(*t) - 2
+  ProcedureReturn MaxI(Round(h / TreeRowHeight(*g, *t), #PB_Round_Down), 1)
+EndProcedure
+
+Procedure TreeClampTop(*g.RadTree)
+  TreeEnsure(*g)
+  *g\Top = ClampI(*g\Top, 0, MaxI(*g\VisCount - TreeVisibleRows(*g), 0))
+EndProcedure
+
+Procedure TreeEnsureVisible(*g.RadTree, Index)
+  Protected *it.RadTreeItem = TreeItem(*g, Index), Rows = TreeVisibleRows(*g)
+  If *it = 0 Or *it\Row < 0 : ProcedureReturn : EndIf
+  If *it\Row < *g\Top : *g\Top = *it\Row : EndIf
+  If *it\Row >= *g\Top + Rows : *g\Top = *it\Row - Rows + 1 : EndIf
+  TreeClampTop(*g)
+EndProcedure
+
+; Abre los nodos que contienen a Index
+Procedure TreeReveal(*g.RadTree, Index)
+  Protected p = TreeParent(*g, Index), *it.RadTreeItem
+  While p >= 0
+    *it = TreeItem(*g, p)
+    If *it\Expanded = #False : *it\Expanded = #True : *g\VisDirty = #True : EndIf
+    p = TreeParent(*g, p)
+  Wend
+  TreeEnsure(*g)
+EndProcedure
+
+Procedure TreeSetExpanded(*g.RadTree, Index, State)
+  Protected *it.RadTreeItem = TreeItem(*g, Index)
+  If *it = 0 : ProcedureReturn : EndIf
+  If *it\Expanded <> Bool(State)
+    *it\Expanded = Bool(State)
+    *g\VisDirty = #True               ; las filas se recalculan una vez, al usarlas
+  EndIf
+EndProcedure
+
+;--- Geometría de una fila ------------------------------------------------------------
+
+Procedure.d TreeContentX(*g.RadTree, *t.RadTheme, *it.RadTreeItem)
+  ProcedureReturn TreeBorder(*t) + 4 + *it\Level * #TreeIndent
+EndProcedure
+
+Procedure.d TreeCheckSize(*g.RadTree, *t.RadTheme)
+  ProcedureReturn MinD(Round(GadgetLineHeight(*g, *t) * 0.85, #PB_Round_Nearest), 16)
+EndProcedure
+
+; Parte de la fila bajo el ratón y fila (-1 = ninguna)
+Procedure.i TreeHit(*g.RadTree, *Row.Integer)
+  Protected *t.RadTheme = ThemeOf(*g), RowH.d = TreeRowHeight(*g, *t), bw.d = TreeBorder(*t)
+  Protected mx.d = CanvasMouseX(*g), my.d = CanvasMouseY(*g) - bw - 1, Row, *it.RadTreeItem, x.d
+  *Row\i = -1
+  TreeEnsure(*g)
+  If MouseInside(*g) = #False Or my < 0 : ProcedureReturn #TreePart_None : EndIf
+  If *g\ScrollVisible And mx >= *g\Width - *g\ScrollW - bw : ProcedureReturn #TreePart_None : EndIf
+  Row = *g\Top + Round(my / RowH, #PB_Round_Down)
+  If Row >= *g\VisCount : ProcedureReturn #TreePart_None : EndIf
+  *Row\i = Row
+  *it = *g\Vis(Row)
+  x = TreeContentX(*g, *t, *it)
+  If mx >= x And mx < x + #TreeIndent And *it\HasKids And (*g\Flags & #PB_Tree_NoButtons) = 0
+    ProcedureReturn #TreePart_Expander
+  EndIf
+  x = x + #TreeIndent
+  If *g\Flags & #PB_Tree_CheckBoxes
+    If mx >= x And mx < x + TreeCheckSize(*g, *t) + 4 : ProcedureReturn #TreePart_Check : EndIf
+  EndIf
+  ProcedureReturn #TreePart_Item
+EndProcedure
+
+;--- Barra de desplazamiento -------------------------------------------------------------
+
+Procedure TreeScrollNotify(*g.RadTree, State)
+  *g\Top = State
+  TreeClampTop(*g)
+  DrawOne(*g)
+EndProcedure
+
+Procedure TreeLayout(*g.RadTree)
+  Protected *t.RadTheme = ThemeOf(*g), bw = Round(TreeBorder(*t), #PB_Round_Up), Rows, Need
+  Protected gx = GadgetX(*g\Gadget), gy = GadgetY(*g\Gadget), gw = GadgetWidth(*g\Gadget), gh = GadgetHeight(*g\Gadget)
+  TreeEnsure(*g)
+  If *g\Scroll = 0 : ProcedureReturn : EndIf
+  Rows = TreeVisibleRows(*g)
+  TreeClampTop(*g)
+  Need = Bool(*g\VisCount > Rows)
+  *g\ScrollVisible = Need
+  *g\Scroll\Minimum    = 0
+  *g\Scroll\Maximum    = MaxI(*g\VisCount - 1, 0)
+  *g\Scroll\PageLength = Rows
+  *g\Scroll\State      = *g\Top
+  PlaceGadget(*g\Scroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw, *g\ScrollW, gh - 2 * bw)
+  If *g\Scroll\Hidden <> Bool(Need = #False Or *g\Hidden)
+    *g\Scroll\Hidden = Bool(Need = #False Or *g\Hidden)
+    HideGadget(*g\Scroll\Gadget, *g\Scroll\Hidden)
+  EndIf
+EndProcedure
+
+;--- Dibujo -------------------------------------------------------------------------------
+
+Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
+  Protected *t.RadTheme = ThemeOf(*g)
+  Protected bw.d = TreeBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border, BorderWidth.d
+  Protected RowH.d = TreeRowHeight(*g, *t), x0.d, y0.d, x1.d, y1.d, y.d, Row, *it.RadTreeItem
+  Protected x.d, k, Fill, Color, TextColor, Selected, Active, cs.d, IconS.d, tx.d, Avail.d
+  Protected bwid.d, bx.d, BadgeColor, Guide, Accent
+
+  TreeEnsure(*g)
+  DrawBackground(ParentBack(*g), Width, Height)
+  BorderWidth = bw
+  If *g\Disabled
+    Field = *t\Color[#RadColor_ControlDisabled] : Border = *t\Color[#RadColor_BorderDisabled]
+    TextColor = *t\Color[#RadColor_TextDisabled]
+  Else
+    Field = *t\Color[#RadColor_Field]
+    If *g\BackColor <> -1 : Field = *g\BackColor : EndIf
+    If *g\Focused
+      Border = *t\Color[#RadColor_FocusRing]
+    ElseIf *g\Hover
+      Border = *t\Color[#RadColor_BorderHover]
+    Else
+      Border = *t\Color[#RadColor_Border]
+    EndIf
+    TextColor = GadgetTextColor(*g, *t)
+  EndIf
+  DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
+
+  x0 = bw + 1 : y0 = bw + 1
+  x1 = Width - bw - 1
+  If *g\ScrollVisible : x1 = Width - bw - *g\ScrollW - 1 : EndIf
+  y1 = Height - bw - 1
+  If x1 <= x0 Or y1 <= y0 : ProcedureReturn : EndIf
+
+  If ShapePass()
+    SaveVectorState()
+    AddPathBox(x0, y0, x1 - x0, y1 - y0)
+    ClipPath()
+  ElseIf DrawPass = #Pass_Text
+    ClipOutput(ToPixel(x0), ToPixel(y0), ToPixel(x1) - ToPixel(x0), ToPixel(y1) - ToPixel(y0))
+  EndIf
+
+  ApplyFont(*g, *t)
+  IconS = MinD(16, RowH - 6)
+  cs = TreeCheckSize(*g, *t)
+  Active = Bool(*g\Focused And *g\Disabled = #False)
+  Guide = MixColors(*t\Color[#RadColor_Text], Field, 14)
+  Accent = *t\Color[#RadColor_Accent]
+  If *g\Disabled : Accent = *t\Color[#RadColor_BorderDisabled] : EndIf
+
+  y = y0
+  For Row = *g\Top To *g\VisCount - 1
+    If y >= y1 : Break : EndIf
+    *it = *g\Vis(Row)
+    Selected = Bool(*it\Index = *g\State)
+
+    ; fondo de la fila
+    If ShapePass()
+      Fill = -1
+      If Selected
+        If *g\SoftSelect
+          Fill = MixColors(Accent, Field, 18)
+        ElseIf Active
+          Fill = Accent
+        Else
+          Fill = *t\Color[#RadColor_ControlPressed]
+        EndIf
+      ElseIf Row = *g\HoverRow And *g\Disabled = #False
+        Fill = *t\Color[#RadColor_ControlHover]
+      ElseIf *it\Back <> -1
+        Fill = *it\Back
+        If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf
+      EndIf
+      If Fill <> -1
+        VectorSourceColor(Fill)
+        PathRoundBox(x0 + 2, y + 1, x1 - x0 - 4, RowH - 2, MinD(r, 5))
+        FillPath()
+      EndIf
+      If Selected And *g\SoftSelect
+        VectorSourceColor(Accent)
+        PathRoundBox(x0 + 2.5, y + 1.5, x1 - x0 - 5, RowH - 3, MinD(r, 5))
+        StrokePath(1)
+      EndIf
+      ; guías de los niveles
+      If (*g\Flags & #PB_Tree_NoLines) = 0 And *it\Level > 0
+        VectorSourceColor(Guide)
+        For k = 0 To *it\Level - 1
+          x = Snap(bw + 4 + k * #TreeIndent + #TreeIndent / 2) + 0.5
+          MovePathCursor(x, y) : AddPathLine(x, y + RowH)
+        Next
+        StrokePath(1)
+      EndIf
+    EndIf
+
+    ; color del texto
+    If *g\Disabled
+      Color = TextColor
+    ElseIf Selected And Active And *g\SoftSelect = #False
+      Color = *t\Color[#RadColor_AccentText]
+    ElseIf *it\Front <> -1
+      Color = *it\Front
+    Else
+      Color = TextColor
+    EndIf
+
+    ; flecha
+    x = TreeContentX(*g, *t, *it)
+    If *it\HasKids And (*g\Flags & #PB_Tree_NoButtons) = 0
+      If *it\Expanded
+        DrawChevron(x + #TreeIndent / 2, y + RowH / 2, 3.5, #RadDir_Down, Color)
+      Else
+        DrawChevron(x + #TreeIndent / 2, y + RowH / 2, 3.5, #RadDir_Right, Color)
+      EndIf
+    EndIf
+    x = x + #TreeIndent
+
+    ; casilla
+    If *g\Flags & #PB_Tree_CheckBoxes
+      If *it\Checked
+        DrawRoundBox(x, y + (RowH - cs) / 2, cs, cs, MinD(r, cs / 4), Accent, Accent, 1)
+        If *it\Checked = 1
+          DrawCheckMark(x, y + (RowH - cs) / 2, cs, *t\Color[#RadColor_AccentText])
+        ElseIf ShapePass()
+          MovePathCursor(x + cs * 0.27, y + RowH / 2) : AddPathLine(x + cs * 0.73, y + RowH / 2)
+          VectorSourceColor(*t\Color[#RadColor_AccentText])
+          StrokePath(MaxD(cs * 0.13, 1.5), #PB_Path_RoundEnd)
+        EndIf
+      Else
+        DrawRoundBox(x, y + (RowH - cs) / 2, cs, cs, MinD(r, cs / 4), Field, *t\Color[#RadColor_BorderHover], 1)
+      EndIf
+      x = x + cs + 6
+    EndIf
+
+    ; icono
+    If *it\Icon\ID
+      DrawIcon(@*it\Icon, x, y + (RowH - IconS) / 2, IconS, Color, *g\Disabled)
+      x = x + IconS + 6
+    EndIf
+
+    ; insignia a la derecha
+    Avail = x1 - 6 - x
+    If *it\Badge$ <> ""
+      bwid = TextW(*it\Badge$) + 12
+      bx = x1 - 6 - bwid
+      If *g\Disabled
+        BadgeColor = *t\Color[#RadColor_TextDisabled]
+      ElseIf *it\BadgeColor <> -1
+        BadgeColor = *it\BadgeColor
+      Else
+        BadgeColor = *t\Color[#RadColor_TextMuted]
+      EndIf
+      If ShapePass()
+        VectorSourceColor(MixColors(BadgeColor, Field, 18))
+        PathRoundBox(bx, y + 4, bwid, RowH - 8, (RowH - 8) / 2)
+        FillPath()
+      EndIf
+      DrawTextBox(*it\Badge$, bx, y, bwid, RowH, #RadAlign_Center, BadgeColor)
+      Avail = bx - 6 - x
+    EndIf
+
+    DrawTextBox(*it\Text$, x, y, Avail, RowH, #RadAlign_Left, Color)
+    y = y + RowH
+  Next
+
+  If ShapePass()
+    RestoreVectorState()
+  ElseIf DrawPass = #Pass_Text
+    UnclipOutput()
+  EndIf
+EndProcedure
+
+;--- Selección y eventos -------------------------------------------------------------------
+
+Procedure TreeSelect(*g.RadTree, Index, Notify)
+  If Index = *g\State Or TreeItem(*g, Index) = 0 : ProcedureReturn : EndIf
+  *g\State = Index
+  TreeEnsureVisible(*g, Index)
+  Redraw(*g)
+  If Notify : PostGadgetEvent(*g, #PB_EventType_Change) : EndIf
+EndProcedure
+
+Procedure TreeSelectRow(*g.RadTree, Row, Notify)
+  Protected *it.RadTreeItem
+  TreeEnsure(*g)
+  If *g\VisCount = 0 : ProcedureReturn : EndIf
+  Row = ClampI(Row, 0, *g\VisCount - 1)
+  *it = *g\Vis(Row)
+  TreeSelect(*g, *it\Index, Notify)
+EndProcedure
+
+Procedure TreeToggleCheck(*g.RadTree, Index)
+  Protected *it.RadTreeItem = TreeItem(*g, Index)
+  If *it = 0 : ProcedureReturn : EndIf
+  If *it\Checked = 1 : *it\Checked = 0 : Else : *it\Checked = 1 : EndIf
+  Redraw(*g)
+  PostGadgetEvent(*g, #PB_EventType_Change)
+EndProcedure
+
+Procedure.i TreeFindChar(*g.RadTree, c$)
+  Protected Start = 0, i, Row, *cur.RadTreeItem = TreeItem(*g, *g\State), *it.RadTreeItem
+  TreeEnsure(*g)
+  If *g\VisCount = 0 : ProcedureReturn -1 : EndIf
+  If *cur And *cur\Row >= 0 : Start = *cur\Row : EndIf
+  c$ = LCase(c$)
+  For i = 1 To *g\VisCount
+    Row = (Start + i) % *g\VisCount
+    *it = *g\Vis(Row)
+    If LCase(Left(*it\Text$, 1)) = c$ : ProcedureReturn Row : EndIf
+  Next
+  ProcedureReturn -1
+EndProcedure
+
+Procedure.i TreeFilter(*g.RadTree, Type)
+  Protected Row.Integer
+  Select Type
+    Case #PB_EventType_LeftClick
+      If *g\ClickValid : ProcedureReturn Type : EndIf
+    Case #PB_EventType_LeftDoubleClick
+      If *g\DoubleValid : ProcedureReturn Type : EndIf
+    Case #PB_EventType_RightClick
+      If TreeHit(*g, @Row) <> #TreePart_None : ProcedureReturn Type : EndIf
+    Case #PB_EventType_Change
+      If IsRadPosted() : ProcedureReturn Type : EndIf
+  EndSelect
+  ProcedureReturn #RadEventType_Ignored
+EndProcedure
+
+Procedure TreeEvent(*g.RadTree, Type)
+  Protected Row.Integer, Part, *it.RadTreeItem, Key, Rows, c, p, *cur.RadTreeItem, CurRow
+  TreeEnsure(*g)
+  Select Type
+    Case #PB_EventType_MouseEnter
+      *g\Hover = #True : Redraw(*g)
+
+    Case #PB_EventType_MouseLeave
+      *g\Hover = #False : *g\HoverRow = -1 : Redraw(*g)
+
+    Case #PB_EventType_MouseMove
+      TreeHit(*g, @Row)
+      If Row\i <> *g\HoverRow : *g\HoverRow = Row\i : Redraw(*g) : EndIf
+
+    Case #PB_EventType_LeftButtonDown, #PB_EventType_RightButtonDown
+      If *g\Focused = #False : SetActiveGadget(*g\Gadget) : EndIf
+      Part = TreeHit(*g, @Row)
+      *g\ClickValid = Bool(Part = #TreePart_Item Or Part = #TreePart_Check)
+      If Row\i >= 0
+        *it = *g\Vis(Row\i)
+        If Part = #TreePart_Expander And Type = #PB_EventType_LeftButtonDown
+          TreeSetExpanded(*g, *it\Index, Bool(*it\Expanded = #False))
+          Redraw(*g)
+        Else
+          TreeSelect(*g, *it\Index, #True)
+          If Part = #TreePart_Check And Type = #PB_EventType_LeftButtonDown : TreeToggleCheck(*g, *it\Index) : EndIf
+        EndIf
+      EndIf
+
+    Case #PB_EventType_LeftDoubleClick
+      Part = TreeHit(*g, @Row)
+      *g\DoubleValid = Bool(Part = #TreePart_Item)
+      If Part = #TreePart_Item
+        *it = *g\Vis(Row\i)
+        If *it\HasKids : TreeSetExpanded(*g, *it\Index, Bool(*it\Expanded = #False)) : Redraw(*g) : EndIf
+      EndIf
+
+    Case #PB_EventType_MouseWheel
+      *g\Top = *g\Top - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines
+      TreeClampTop(*g)
+      TreeHit(*g, @Row) : *g\HoverRow = Row\i
+      Redraw(*g)
+
+    Case #PB_EventType_KeyDown
+      Key  = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
+      Rows = TreeVisibleRows(*g)
+      *cur = TreeItem(*g, *g\State)
+      CurRow = -1
+      If *cur : CurRow = *cur\Row : EndIf
+      Select Key
+        Case #PB_Shortcut_Up       : TreeSelectRow(*g, CurRow - 1, #True)
+        Case #PB_Shortcut_Down     : TreeSelectRow(*g, CurRow + 1, #True)
+        Case #PB_Shortcut_PageUp   : TreeSelectRow(*g, CurRow - Rows + 1, #True)
+        Case #PB_Shortcut_PageDown : TreeSelectRow(*g, CurRow + Rows - 1, #True)
+        Case #PB_Shortcut_Home     : TreeSelectRow(*g, 0, #True)
+        Case #PB_Shortcut_End      : TreeSelectRow(*g, *g\VisCount - 1, #True)
+        Case #PB_Shortcut_Right, #PB_Shortcut_Add
+          If *cur And *cur\HasKids
+            If *cur\Expanded = #False
+              TreeSetExpanded(*g, *cur\Index, #True) : Redraw(*g)
+            ElseIf Key = #PB_Shortcut_Right
+              TreeSelect(*g, *cur\Index + 1, #True)
+            EndIf
+          EndIf
+        Case #PB_Shortcut_Left, #PB_Shortcut_Subtract
+          If *cur
+            If *cur\HasKids And *cur\Expanded
+              TreeSetExpanded(*g, *cur\Index, #False) : Redraw(*g)
+            ElseIf Key = #PB_Shortcut_Left
+              p = TreeParent(*g, *cur\Index)
+              If p >= 0 : TreeSelect(*g, p, #True) : EndIf
+            EndIf
+          EndIf
+        Case #PB_Shortcut_Space
+          If *cur And (*g\Flags & #PB_Tree_CheckBoxes) : TreeToggleCheck(*g, *cur\Index) : EndIf
+      EndSelect
+
+    Case #PB_EventType_Input
+      c = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Input)
+      If c = '*'
+        ; abre todo el nodo seleccionado
+        *cur = TreeItem(*g, *g\State)
+        If *cur
+          ForEach *g\Items()
+            If *g\Items()\Index >= *cur\Index
+              If *g\Items()\Index > *cur\Index And *g\Items()\Level <= *cur\Level : Break : EndIf
+              *g\Items()\Expanded = #True
+            EndIf
+          Next
+          *g\VisDirty = #True : Redraw(*g)
+        EndIf
+      ElseIf c > 32 And c <> '+' And c <> '-'
+        Row\i = TreeFindChar(*g, Chr(c))
+        If Row\i >= 0 : TreeSelectRow(*g, Row\i, #True) : EndIf
+      EndIf
+  EndSelect
+EndProcedure
+
+;--- Métodos -----------------------------------------------------------------------------
+
+Procedure.i TreeAddItem(*g.RadTree, Position, Text$, ImageID, Flags)
+  Protected n = ListSize(*g\Items()), Index
+  If Position < 0 Or Position >= n
+    LastElement(*g\Items()) : AddElement(*g\Items()) : Index = n
+  Else
+    SelectElement(*g\Items(), Position) : InsertElement(*g\Items()) : Index = Position
+    If *g\State >= Position : *g\State = *g\State + 1 : EndIf
+  EndIf
+  *g\Items()\Text$      = Text$
+  *g\Items()\Level      = MaxI(Flags, 0)
+  *g\Items()\Front      = -1
+  *g\Items()\Back       = -1
+  *g\Items()\BadgeColor = -1
+  If ImageID : IconSet(@*g\Items()\Icon, ImageID, 0, 0) : EndIf
+  *g\Dirty = #True
+  ProcedureReturn Index
+EndProcedure
+
+Procedure TreeFreeIcon(*it.RadTreeItem)
+  If *it\Icon\TintImg And IsImage(*it\Icon\TintImg) : FreeImage(*it\Icon\TintImg) : EndIf
+EndProcedure
+
+; Quita el elemento y sus hijos
+Procedure TreeRemoveItem(*g.RadTree, Item)
+  Protected *it.RadTreeItem = TreeItem(*g, Item), Level, Count = 1, i, *nx.RadTreeItem
+  If *it = 0 : ProcedureReturn : EndIf
+  Level = *it\Level
+  While Item + Count < *g\AllCount
+    *nx = *g\All(Item + Count)
+    If *nx\Level <= Level : Break : EndIf
+    Count + 1
+  Wend
+  SelectElement(*g\Items(), Item)
+  For i = 1 To Count
+    TreeFreeIcon(@*g\Items())
+    DeleteElement(*g\Items(), #True)
+    If i < Count And ListIndex(*g\Items()) <> Item : SelectElement(*g\Items(), Item) : EndIf
+  Next
+  If *g\State >= Item And *g\State < Item + Count
+    *g\State = -1
+  ElseIf *g\State >= Item + Count
+    *g\State = *g\State - Count
+  EndIf
+  *g\Dirty = #True
+EndProcedure
+
+Procedure TreeClearItems(*g.RadTree)
+  ForEach *g\Items() : TreeFreeIcon(@*g\Items()) : Next
+  ClearList(*g\Items())
+  *g\State = -1 : *g\Top = 0
+  *g\Dirty = #True
+EndProcedure
+
+Procedure.i TreeCountItems(*g.RadTree)
+  ProcedureReturn ListSize(*g\Items())
+EndProcedure
+
+Procedure TreeSetItemText(*g.RadTree, Item, Text$, Column)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it : *it\Text$ = Text$ : EndIf
+EndProcedure
+
+Procedure.s TreeGetItemText(*g.RadTree, Item, Column)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it : ProcedureReturn *it\Text$ : EndIf
+  ProcedureReturn ""
+EndProcedure
+
+Procedure TreeSetItemState(*g.RadTree, Item, State)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it = 0 : ProcedureReturn : EndIf
+  If State & #PB_Tree_Expanded  : TreeSetExpanded(*g, Item, #True)  : EndIf
+  If State & #PB_Tree_Collapsed : TreeSetExpanded(*g, Item, #False) : EndIf
+  If State & #PB_Tree_Inbetween
+    *it\Checked = 2
+  ElseIf State & #PB_Tree_Checked
+    *it\Checked = 1
+  ElseIf (State & (#PB_Tree_Expanded | #PB_Tree_Collapsed | #PB_Tree_Selected)) = 0
+    *it\Checked = 0
+  EndIf
+  If State & #PB_Tree_Selected
+    TreeReveal(*g, Item)
+    *g\State = Item
+    TreeEnsureVisible(*g, Item)
+  ElseIf *g\State = Item And (State & (#PB_Tree_Expanded | #PB_Tree_Collapsed)) = 0
+    *g\State = -1
+  EndIf
+EndProcedure
+
+Procedure.i TreeGetItemState(*g.RadTree, Item)
+  Protected *it.RadTreeItem = TreeItem(*g, Item), State
+  If *it = 0 : ProcedureReturn 0 : EndIf
+  If *g\State = Item : State = State | #PB_Tree_Selected : EndIf
+  If *it\HasKids
+    If *it\Expanded : State = State | #PB_Tree_Expanded : Else : State = State | #PB_Tree_Collapsed : EndIf
+  EndIf
+  If *it\Checked = 1 : State = State | #PB_Tree_Checked : EndIf
+  If *it\Checked = 2 : State = State | #PB_Tree_Inbetween : EndIf
+  ProcedureReturn State
+EndProcedure
+
+Procedure.i TreeGetItemAttribute(*g.RadTree, Item, Attribute, Column)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it And Attribute = #PB_Tree_SubLevel : ProcedureReturn *it\Level : EndIf
+  ProcedureReturn 0
+EndProcedure
+
+Procedure TreeSetItemData(*g.RadTree, Item, Value)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it : *it\Data = Value : EndIf
+EndProcedure
+
+Procedure.i TreeGetItemData(*g.RadTree, Item)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it : ProcedureReturn *it\Data : EndIf
+  ProcedureReturn 0
+EndProcedure
+
+Procedure TreeSetItemImage(*g.RadTree, Item, ImageID)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it
+    If ImageID : IconSet(@*it\Icon, ImageID, 0, 0) : Else : IconSet(@*it\Icon, #PB_Default, 0, 0) : EndIf
+  EndIf
+EndProcedure
+
+Procedure TreeSetItemColor(*g.RadTree, Item, ColorType, Color, Column)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it
+    Select ColorType
+      Case #PB_Gadget_FrontColor : *it\Front = Color
+      Case #PB_Gadget_BackColor  : *it\Back  = Color
+    EndSelect
+  EndIf
+EndProcedure
+
+Procedure.i TreeGetItemColor(*g.RadTree, Item, ColorType, Column)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it
+    Select ColorType
+      Case #PB_Gadget_FrontColor : ProcedureReturn *it\Front
+      Case #PB_Gadget_BackColor  : ProcedureReturn *it\Back
+    EndSelect
+  EndIf
+  ProcedureReturn -1
+EndProcedure
+
+Procedure TreeSetState(*g.RadTree, State)
+  If TreeItem(*g, State)
+    TreeReveal(*g, State)
+    *g\State = State
+    TreeEnsureVisible(*g, State)
+  Else
+    *g\State = -1
+  EndIf
+EndProcedure
+
+Procedure.s TreeGetText(*g.RadTree)
+  ProcedureReturn TreeGetItemText(*g, *g\State, 0)
+EndProcedure
+
+Procedure TreeSetAttribute(*g.RadTree, Attribute, Value)
+  If Attribute = #RadList_SoftSelect : *g\SoftSelect = Bool(Value) : EndIf
+EndProcedure
+
+Procedure.i TreeGetAttribute(*g.RadTree, Attribute)
+  If Attribute = #RadList_SoftSelect : ProcedureReturn *g\SoftSelect : EndIf
+  ProcedureReturn 0
+EndProcedure
+
+Procedure TreeFree(*g.RadTree)
+  ForEach *g\Items() : TreeFreeIcon(@*g\Items()) : Next
+EndProcedure
+
+;--- API pública propia ---------------------------------------------------------------------
+
+Procedure RadSetGadgetItemBadge(Gadget, Item, Text$, Color = #PB_Default)
+  Protected *g.RadTree = GetRad(Gadget), *it.RadTreeItem
+  If *g = 0 Or *g\Type <> #RadType_Tree : ProcedureReturn : EndIf
+  *it = TreeItem(*g, Item)
+  If *it
+    *it\Badge$ = Text$
+    If Color = #PB_Default : *it\BadgeColor = -1 : Else : *it\BadgeColor = ToRGBA(Color) : EndIf
+    RedrawLater(*g)
+  EndIf
+EndProcedure
+
+Procedure RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0)
+  Protected *g.RadTree = GetRad(Gadget), *it.RadTreeItem
+  If *g = 0 Or *g\Type <> #RadType_Tree : ProcedureReturn : EndIf
+  *it = TreeItem(*g, Item)
+  If *it
+    IconSet(@*it\Icon, Image, Flags, 0)
+    RedrawLater(*g)
+  EndIf
+EndProcedure
+
+Procedure.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Protected *g.RadTree = AllocateStructure(RadTree), Result, Sb
+  If *g = 0 : ProcedureReturn 0 : EndIf
+  *g\Type             = #RadType_Tree
+  *g\Flags            = Flags
+  *g\State            = -1
+  *g\HoverRow         = -1
+  *g\Focusable        = #True
+  *g\Dirty            = #True
+  *g\Draw             = @TreeDraw()
+  *g\OnEvent          = @TreeEvent()
+  *g\Layout           = @TreeLayout()
+  *g\Filter           = @TreeFilter()
+  *g\SetState         = @TreeSetState()
+  *g\GetText          = @TreeGetText()
+  *g\AddItem          = @TreeAddItem()
+  *g\RemoveItem       = @TreeRemoveItem()
+  *g\ClearItems       = @TreeClearItems()
+  *g\CountItems       = @TreeCountItems()
+  *g\SetItemText      = @TreeSetItemText()
+  *g\GetItemText      = @TreeGetItemText()
+  *g\SetItemState     = @TreeSetItemState()
+  *g\GetItemState     = @TreeGetItemState()
+  *g\GetItemAttribute = @TreeGetItemAttribute()
+  *g\SetItemData      = @TreeSetItemData()
+  *g\GetItemData      = @TreeGetItemData()
+  *g\SetItemImage     = @TreeSetItemImage()
+  *g\SetItemColor     = @TreeSetItemColor()
+  *g\GetItemColor     = @TreeGetItemColor()
+  *g\SetAttribute     = @TreeSetAttribute()
+  *g\GetAttribute     = @TreeGetAttribute()
+  *g\OnFree           = @TreeFree()
+  Result = CreateRad(*g, Gadget, x, y, Width, Height)
+  If Result
+    *g\ScrollW = 14
+    Sb = RadScrollBarGadget(#PB_Any, x, y, *g\ScrollW, Height, 0, 0, 1, #PB_ScrollBar_Vertical)
+    *g\Scroll = GetRad(Sb)
+    If *g\Scroll
+      *g\Scroll\Notify = @TreeScrollNotify()
+      AttachPart(*g, *g\Scroll)
+    EndIf
+    Redraw(*g)
+  EndIf
+  ProcedureReturn Result
+EndProcedure

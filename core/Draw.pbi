@@ -79,7 +79,7 @@ Procedure.d FontLineHeight(FontID)
     Case #Pass_Measure, #Pass_Text
       DrawingFont(FontID)
       h = TextHeight("Ag") / DrawScale
-      DrawingFont(CurrentFontID)
+      If CurrentFontID : DrawingFont(CurrentFontID) : EndIf    ; aún sin ApplyFont: nada que restaurar
     Default
       ProcedureReturn 16       ; no debería ocurrir: se mide antes en la pasada 2D
   EndSelect
