@@ -171,6 +171,18 @@ Macro GetGadgetItemAttribute(Gadget, Item, Attribute, Column = 0)
   Radget::RadGetGadgetItemAttribute(Gadget, Item, Attribute, Column)
 EndMacro
 
+Macro SetGadgetItemImage(Gadget, Item, ImageID)
+  Radget::RadSetGadgetItemImage(Gadget, Item, ImageID)
+EndMacro
+
+Macro SetGadgetItemColor(Gadget, Item, ColorType, Color, Column = 0)
+  Radget::RadSetGadgetItemColor(Gadget, Item, ColorType, Color, Column)
+EndMacro
+
+Macro GetGadgetItemColor(Gadget, Item, ColorType, Column = 0)
+  Radget::RadGetGadgetItemColor(Gadget, Item, ColorType, Column)
+EndMacro
+
 Macro AddGadgetColumn(Gadget, Position, Title, Width)
   Radget::RadAddGadgetColumn(Gadget, Position, Title, Width)
 EndMacro

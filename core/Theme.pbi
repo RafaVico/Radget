@@ -52,6 +52,7 @@ Procedure SetThemeDefaults(*t.RadTheme)
   *t\Value[#RadValue_PaddingX]    = 10
   *t\Value[#RadValue_PaddingY]    = 4
   *t\Value[#RadValue_FontSize]    = 0     ; 0 = fuente del sistema tal cual
+  *t\Value[#RadValue_BorderStyle] = #RadBorder_Solid
 EndProcedure
 
 Procedure InitThemes()
@@ -78,6 +79,11 @@ Procedure InitThemes()
   SetThemeColor(*t, #RadColor_FocusRing,         0, 103, 192)
   SetThemeColor(*t, #RadColor_Field,           255, 255, 255)
   SetThemeColor(*t, #RadColor_Track,           226, 228, 232)
+  SetThemeColor(*t, #RadColor_Surface,         240, 240, 240)
+  SetThemeColor(*t, #RadColor_TextMuted,       110, 110, 118)
+  SetThemeColor(*t, #RadColor_Success,          30, 140,  70)
+  SetThemeColor(*t, #RadColor_Warning,         200, 130,   0)
+  SetThemeColor(*t, #RadColor_Danger,          200,  40,  40)
 
   ; --- Oscuro ---
   *t = AddMapElement(Themes(), "Dark")
@@ -100,9 +106,230 @@ Procedure InitThemes()
   SetThemeColor(*t, #RadColor_FocusRing,       100, 170, 255)
   SetThemeColor(*t, #RadColor_Field,            40,  40,  43)
   SetThemeColor(*t, #RadColor_Track,            62,  62,  67)
+  SetThemeColor(*t, #RadColor_Surface,          32,  32,  32)
+  SetThemeColor(*t, #RadColor_TextMuted,       150, 150, 158)
+  SetThemeColor(*t, #RadColor_Success,          70, 190, 110)
+  SetThemeColor(*t, #RadColor_Warning,         240, 170,  50)
+  SetThemeColor(*t, #RadColor_Danger,          235,  85,  85)
 EndProcedure
 
 InitThemes()
+
+;--- Estilos (privado) -----------------------------------------------------------
+
+Enumeration StyleMode
+  #StyleColor_None
+  #StyleColor_Value       ; color fijo
+  #StyleColor_Ref         ; otro color del tema
+  #StyleColor_Mix         ; mezcla de dos colores del tema
+EndEnumeration
+
+Structure RadStyleColor
+  Mode.i
+  Value.i                 ; RGBA (Value) o color del tema (Ref, Mix A)
+  Other.i                 ; Mix: color B
+  Percent.d               ; Mix: porcentaje de A
+EndStructure
+
+Structure RadStyle
+  Color.RadStyleColor[#RadColor_Count]
+  ValueSet.i[#RadValue_Count]
+  Value.d[#RadValue_Count]
+  FontName$
+EndStructure
+
+Global NewMap Styles.RadStyle()          ; Style$ + "@" + Theme$ ("" = todos)
+Global NewMap ResolvedThemes.RadTheme()  ; Tema$ + "|" + Estilos$
+Global NewMap StyleFonts.i()             ; Nombre$ + "|" + tamaño -> FontID
+
+Procedure InvalidateStyles()
+  ClearMap(ResolvedThemes())
+EndProcedure
+
+Procedure.i StyleEntry(Style$, Theme$)
+  Protected Key$ = Style$ + "@" + Theme$
+  If FindMapElement(Styles(), Key$) = 0 : AddMapElement(Styles(), Key$) : EndIf
+  ProcedureReturn @Styles()
+EndProcedure
+
+Procedure.i MixColors(A, B, PercentA.d)
+  Protected k.d = ClampD(PercentA / 100, 0, 1)
+  ProcedureReturn RGBA(Red(A) * k + Red(B) * (1 - k), Green(A) * k + Green(B) * (1 - k), Blue(A) * k + Blue(B) * (1 - k), Alpha(A) * k + Alpha(B) * (1 - k))
+EndProcedure
+
+Procedure.i StyleFontID(Name$, Size)
+  Protected Key$, Font
+  If Size <= 0 : Size = 10 : EndIf
+  Key$ = Name$ + "|" + Str(Size)
+  If FindMapElement(StyleFonts(), Key$) : ProcedureReturn StyleFonts() : EndIf
+  Font = LoadFont(#PB_Any, Name$, Size)
+  If Font : StyleFonts(Key$) = FontID(Font) : ProcedureReturn FontID(Font) : EndIf
+  ProcedureReturn 0
+EndProcedure
+
+; Aplica un estilo (si existe) sobre *r; los colores de referencia se leen de *base
+Procedure ApplyStyle(*r.RadTheme, *base.RadTheme, Key$, *FontName.String, *FontSet.Integer)
+  Protected *s.RadStyle, i
+  If FindMapElement(Styles(), Key$) = 0 : ProcedureReturn : EndIf
+  *s = @Styles()
+  For i = 0 To #RadColor_Count - 1
+    Select *s\Color[i]\Mode
+      Case #StyleColor_Value : *r\Color[i] = *s\Color[i]\Value
+      Case #StyleColor_Ref   : *r\Color[i] = *base\Color[*s\Color[i]\Value]
+      Case #StyleColor_Mix   : *r\Color[i] = MixColors(*base\Color[*s\Color[i]\Value], *base\Color[*s\Color[i]\Other], *s\Color[i]\Percent)
+    EndSelect
+  Next
+  For i = 0 To #RadValue_Count - 1
+    If *s\ValueSet[i]
+      *r\Value[i] = *s\Value[i]
+      If i = #RadValue_FontSize : *FontSet\i = #True : EndIf
+    EndIf
+  Next
+  If *s\FontName$ <> "" : *FontName\s = *s\FontName$ : *FontSet\i = #True : EndIf
+EndProcedure
+
+; Tema *base con los estilos Styles$ (separados por espacios) aplicados
+Procedure.i ResolvedTheme(*base.RadTheme, Styles$)
+  Protected Key$ = *base\Name$ + "|" + Styles$, *r.RadTheme, i, n, One$
+  Protected FontName.String, FontSet.Integer
+  If FindMapElement(ResolvedThemes(), Key$) : ProcedureReturn @ResolvedThemes() : EndIf
+  *r = AddMapElement(ResolvedThemes(), Key$)
+  CopyStructure(*base, *r, RadTheme)
+  FontName\s = *base\FontName$
+  n = CountString(Styles$, " ") + 1
+  For i = 1 To n
+    One$ = StringField(Styles$, i, " ")
+    If One$ <> ""
+      ApplyStyle(*r, *base, One$ + "@", @FontName, @FontSet)
+      ApplyStyle(*r, *base, One$ + "@" + *base\Name$, @FontName, @FontSet)
+    EndIf
+  Next
+  If FontSet\i And FontName\s <> ""
+    *r\FontName$ = FontName\s
+    *r\FontID = StyleFontID(FontName\s, *r\Value[#RadValue_FontSize])
+  EndIf
+  ProcedureReturn *r
+EndProcedure
+
+;--- Estilos predefinidos ----------------------------------------------------------
+
+Procedure SetStyleRef(Style$, ColorType, From)
+  Protected *s.RadStyle = StyleEntry(Style$, "")
+  *s\Color[ColorType]\Mode = #StyleColor_Ref : *s\Color[ColorType]\Value = From
+EndProcedure
+
+Procedure SetStyleMix(Style$, ColorType, A, B, PercentA.d)
+  Protected *s.RadStyle = StyleEntry(Style$, "")
+  *s\Color[ColorType]\Mode = #StyleColor_Mix : *s\Color[ColorType]\Value = A
+  *s\Color[ColorType]\Other = B : *s\Color[ColorType]\Percent = PercentA
+EndProcedure
+
+Procedure SetStyleValueColor(Style$, ColorType, Color)
+  Protected *s.RadStyle = StyleEntry(Style$, "")
+  *s\Color[ColorType]\Mode = #StyleColor_Value : *s\Color[ColorType]\Value = Color
+EndProcedure
+
+Procedure SetStyleNumber(Style$, ValueType, Value.d)
+  Protected *s.RadStyle = StyleEntry(Style$, "")
+  *s\ValueSet[ValueType] = #True : *s\Value[ValueType] = Value
+EndProcedure
+
+Procedure InitStyles()
+  ; Primary: botón con el color de acento
+  SetStyleRef("Primary", #RadColor_Control,        #RadColor_Accent)
+  SetStyleRef("Primary", #RadColor_ControlHover,   #RadColor_AccentHover)
+  SetStyleRef("Primary", #RadColor_ControlPressed, #RadColor_AccentPressed)
+  SetStyleRef("Primary", #RadColor_Border,         #RadColor_Accent)
+  SetStyleRef("Primary", #RadColor_BorderHover,    #RadColor_AccentHover)
+  SetStyleRef("Primary", #RadColor_Text,           #RadColor_AccentText)
+  ; Flat: sin fondo ni borde hasta pasar el ratón
+  SetStyleValueColor("Flat", #RadColor_Control, RGBA(0, 0, 0, 0))
+  SetStyleValueColor("Flat", #RadColor_Border,  RGBA(0, 0, 0, 0))
+  ; Chip: extremos redondos
+  SetStyleNumber("Chip", #RadValue_Radius, #RadRadius_Pill)
+  ; Card: contenedor (o caja) con el color de los controles como fondo
+  SetStyleRef("Card", #RadColor_Surface, #RadColor_Control)
+  SetStyleNumber("Card", #RadValue_Radius, 8)
+  ; Dashed: borde discontinuo y sin fondo
+  SetStyleNumber("Dashed", #RadValue_BorderStyle, #RadBorder_Dashed)
+  SetStyleValueColor("Dashed", #RadColor_Control, RGBA(0, 0, 0, 0))
+  ; Muted: texto secundario
+  SetStyleRef("Muted", #RadColor_Text, #RadColor_TextMuted)
+  ; Soft: teñido suave con el acento
+  SetStyleMix("Soft", #RadColor_Control,      #RadColor_Accent, #RadColor_Control, 16)
+  SetStyleMix("Soft", #RadColor_ControlHover, #RadColor_Accent, #RadColor_Control, 26)
+  SetStyleMix("Soft", #RadColor_Border,       #RadColor_Accent, #RadColor_Control, 45)
+  SetStyleMix("Soft", #RadColor_Surface,      #RadColor_Accent, #RadColor_Surface, 10)
+  SetStyleRef("Soft", #RadColor_Text, #RadColor_Accent)
+  ; Caption: títulos de sección (texto secundario)
+  SetStyleRef("Caption", #RadColor_Text, #RadColor_TextMuted)
+EndProcedure
+
+InitStyles()
+
+;--- API pública: estilos ------------------------------------------------------------
+
+Procedure RadStyleSetColor(Style$, ColorType, Color, Theme$ = "")
+  Protected *s.RadStyle
+  If Style$ = "" Or ColorType < 0 Or ColorType >= #RadColor_Count : ProcedureReturn : EndIf
+  *s = StyleEntry(Style$, Theme$)
+  *s\Color[ColorType]\Mode = #StyleColor_Value
+  *s\Color[ColorType]\Value = ToRGBA(Color)
+  InvalidateStyles() : RefreshAll()
+EndProcedure
+
+; El color ColorType del estilo es el color FromColorType del tema activo
+Procedure RadStyleSetColorRef(Style$, ColorType, FromColorType, Theme$ = "")
+  Protected *s.RadStyle
+  If Style$ = "" Or ColorType < 0 Or ColorType >= #RadColor_Count Or FromColorType < 0 Or FromColorType >= #RadColor_Count : ProcedureReturn : EndIf
+  *s = StyleEntry(Style$, Theme$)
+  *s\Color[ColorType]\Mode = #StyleColor_Ref
+  *s\Color[ColorType]\Value = FromColorType
+  InvalidateStyles() : RefreshAll()
+EndProcedure
+
+; Mezcla de dos colores del tema activo: PercentA % de A y el resto de B
+Procedure RadStyleSetColorMix(Style$, ColorType, ColorTypeA, ColorTypeB, PercentA.d, Theme$ = "")
+  Protected *s.RadStyle
+  If Style$ = "" Or ColorType < 0 Or ColorType >= #RadColor_Count : ProcedureReturn : EndIf
+  If ColorTypeA < 0 Or ColorTypeA >= #RadColor_Count Or ColorTypeB < 0 Or ColorTypeB >= #RadColor_Count : ProcedureReturn : EndIf
+  *s = StyleEntry(Style$, Theme$)
+  *s\Color[ColorType]\Mode = #StyleColor_Mix
+  *s\Color[ColorType]\Value = ColorTypeA
+  *s\Color[ColorType]\Other = ColorTypeB
+  *s\Color[ColorType]\Percent = PercentA
+  InvalidateStyles() : RefreshAll()
+EndProcedure
+
+Procedure RadStyleSetValue(Style$, ValueType, Value.d, Theme$ = "")
+  Protected *s.RadStyle
+  If Style$ = "" Or ValueType < 0 Or ValueType >= #RadValue_Count : ProcedureReturn : EndIf
+  *s = StyleEntry(Style$, Theme$)
+  *s\ValueSet[ValueType] = #True
+  *s\Value[ValueType] = Value
+  InvalidateStyles() : RefreshAll()
+EndProcedure
+
+; Fuente del estilo (nombre; el tamaño es #RadValue_FontSize del estilo o del tema)
+Procedure RadStyleSetFont(Style$, FontName$, Theme$ = "")
+  Protected *s.RadStyle
+  If Style$ = "" : ProcedureReturn : EndIf
+  *s = StyleEntry(Style$, Theme$)
+  *s\FontName$ = FontName$
+  InvalidateStyles() : RefreshAll()
+EndProcedure
+
+Procedure RadStyleClear(Style$, Theme$ = "")
+  If FindMapElement(Styles(), Style$ + "@" + Theme$) : DeleteMapElement(Styles()) : EndIf
+  InvalidateStyles() : RefreshAll()
+EndProcedure
+
+Procedure.i RadStyleExists(Style$)
+  ForEach Styles()
+    If StringField(MapKey(Styles()), 1, "@") = Style$ : ProcedureReturn #True : EndIf
+  Next
+  ProcedureReturn #False
+EndProcedure
 
 ;--- API pública -------------------------------------------------------------
 

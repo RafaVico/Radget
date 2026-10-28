@@ -50,7 +50,7 @@ Procedure SpinDraw(*g.RadSpin, Width.d, Height.d)
   Protected PadX.d = *t\Value[#RadValue_PaddingX] * 0.7, r.d = *t\Value[#RadValue_Radius]
   Protected Field, Border, Arrow, i, Part, y0.d, h2.d, BorderWidth.d = bw
 
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
 
   If *g\Disabled
     Field  = *t\Color[#RadColor_ControlDisabled]

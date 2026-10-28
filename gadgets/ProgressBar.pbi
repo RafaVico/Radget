@@ -23,7 +23,7 @@ Procedure ProgressBarDraw(*g.RadProgressBar, Width.d, Height.d)
   
   If ShapePass() = #False : ProcedureReturn : EndIf   ; sin texto
 
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
 
   If *g\Disabled
     Track  = *t\Color[#RadColor_ControlDisabled]

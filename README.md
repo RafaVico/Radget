@@ -8,7 +8,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 5 (contenedores, en pruebas). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 5.5 (estilos, en pruebas). Ver la hoja de ruta en el proyecto.
 
 | Radget | Equivale a |
 |---|---|
@@ -32,6 +32,8 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadScrollAreaGadget` | `ScrollAreaGadget` |
 | `RadSplitterGadget` | `SplitterGadget` |
 | `RadToggleGadget` | *(nuevo)* interruptor deslizante |
+| `RadSegmentGadget` | *(nuevo)* botones agrupados, uno elegido (Mundo / Local, herramientas...) |
+| `RadNumberGadget` | *(nuevo)* campo numérico con decimales y etiqueta arrastrable (X / Y / Z) |
 
 ## Requisitos
 
@@ -85,6 +87,62 @@ RadSetGadgetColor(0, #PB_Gadget_BackColor, RGB(255, 230, 150))  ; como SetGadget
 RadThemeSetValue("MiTema", #RadValue_FontSize, 11)  ; puntos
 RadThemeSetFont("MiTema", "DejaVu Sans")           ; "" = fuente del sistema
 ```
+
+### Estilos
+
+Un estilo cambia solo algunos colores o valores del tema activo del gadget, así que sigue funcionando al cambiar de tema. Se pueden combinar varios separándolos con espacios.
+
+```purebasic
+RadSetGadgetStyle(#Ejecutar, "Primary")            ; predefinidos: Primary, Flat, Chip, Card,
+RadSetGadgetStyle(#Etiqueta, "Chip Soft")          ;   Dashed, Muted, Soft, Caption
+RadSetGadgetStyle(#Tarjeta, "Card")                ; un Container con fondo #RadColor_Surface
+
+RadStyleSetColorRef("Ok", #RadColor_Text, #RadColor_Success)       ; color de otro color del tema
+RadStyleSetColorMix("Tinte", #RadColor_Control, #RadColor_Accent, #RadColor_Control, 20)
+RadStyleSetColor("Aviso", #RadColor_Text, RGB(200, 120, 0), "Light")  ; solo para el tema Light
+RadStyleSetValue("Redondo", #RadValue_Radius, #RadRadius_Pill)
+RadStyleSetValue("Rayas", #RadValue_BorderStyle, #RadBorder_Dashed)
+RadStyleSetFont("Mono", "DejaVu Sans Mono")        ; tamaño: #RadValue_FontSize del estilo o del tema
+```
+
+Colores del tema añadidos en la 0.6.5: `#RadColor_Surface` (fondo de contenedores con borde o estilo, y del Panel), `#RadColor_TextMuted`, `#RadColor_Success`, `#RadColor_Warning`, `#RadColor_Danger`. Valor nuevo: `#RadValue_BorderStyle` (`#RadBorder_Solid`, `_Dashed`, `_Dotted`).
+
+### Iconos y colores de elementos
+
+```purebasic
+RadSetGadgetIcon(#Buscar, #ImgLupa, #RadIcon_Tint, 14)    ; Button, String y Text
+RadSetGadgetIcon(#Siguiente, #ImgFlecha, #RadIcon_Tint | #RadIcon_Right)
+RadSetGadgetIcon(#Boton, #PB_Default)                    ; quitar el icono
+RadAddGadgetItem(#Panel, -1, "Escena", ImageID(#ImgCubo)) ; pestañas con imagen, como el estándar
+RadSetGadgetItemImage(#Panel, 0, ImageID(#ImgCarpeta))    ; Panel, ListView, ListIcon
+RadSetGadgetItemColor(#Lista, 3, #PB_Gadget_FrontColor, RGB(245, 166, 35))  ; ListView, ListIcon
+```
+
+- `#RadIcon_Tint` colorea el icono con el color del texto del gadget (cambia con el ratón, al deshabilitar y con el tema); pensado para iconos de un solo color. Sin él, la imagen se dibuja tal cual y se atenúa al deshabilitar.
+- El tamaño es en unidades lógicas (0 = altura de línea de la fuente). Para que el icono quede nítido con DPI conviene una imagen más grande que el tamaño de dibujo (p. ej. 32 px para 16).
+- Para colorear, Radget necesita el número de imagen (o un ImageID de una imagen con número estático, que busca como en `RadButtonImageGadget`).
+- En el ListIcon, `SetGadgetItemColor` colorea toda la fila (el parámetro de columna se acepta).
+
+### Variantes
+
+```purebasic
+RadSegmentGadget(#Espacio, x, y, 150, 30, #RadSegment_Subtle)   ; también _Fit y _Tint
+RadAddGadgetItem(#Espacio, -1, "Mundo") : RadAddGadgetItem(#Espacio, -1, "Local")
+
+RadSetGadgetAttribute(#Panel, #RadPanel_TabStyle, #RadTabs_Pills)  ; _Classic, _Pills, _Underline
+
+RadNumberGadget(#PosX, x, y, 106, 28, -100, 100, 2)              ; mínimo, máximo, decimales
+RadSetNumberLabel(#PosX, "X", RGB(240, 90, 90))                  ; arrastrar la etiqueta cambia el valor
+RadSetNumberStep(#PosX, 0.5)
+RadSetGadgetValue(#PosX, 4.25) : Debug RadGetGadgetValue(#PosX)
+
+RadSetGadgetAttribute(#Vel, #RadTrackBar_Thin, #True)            ; carril fino
+RadSetGadgetAttribute(#Vel, #RadTrackBar_ShowValue, #True)       ; valor a la derecha
+```
+
+### Fondos heredados
+
+Los gadgets sin fondo propio (textos, casillas, opciones, las esquinas de los botones...) toman el fondo del contenedor Radget que los contiene, o el de la ventana si no están dentro de ninguno. Un Container sin borde ni estilo es transparente. Un gadget con tema propio (`RadSetGadgetTheme`) conserva el fondo de su tema, como antes.
 
 Por defecto los temas usan la fuente del sistema, igual que los gadgets estándar. `SetGadgetFont()` funciona como siempre.
 

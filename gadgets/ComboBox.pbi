@@ -97,7 +97,7 @@ Procedure ComboDraw(*g.RadComboBox, Width.d, Height.d)
   Protected r.d = *t\Value[#RadValue_Radius], PadX.d = *t\Value[#RadValue_PaddingX] * 0.7
   Protected Fill, Border, Arrow, Content, Open = ComboIsOpen(*g), Down, tx.d, IconS.d
 
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
   Down = Bool(Open Or (*g\Pressed And *g\Hover))
 
   If *g\Disabled
@@ -153,7 +153,7 @@ Procedure ComboDraw(*g.RadComboBox, Width.d, Height.d)
     If *g\ShowIcon And *g\State >= 0 And SelectElement(*g\Items(), *g\State)
       If *g\Items()\ImageID
         IconS = MinD(16, Height - 8)
-        DrawImageFit(*g\Items()\ImageID, *g\Items()\ImageW, *g\Items()\ImageH, tx, (Height - IconS) / 2, IconS, IconS)
+        DrawImageFit(*g\Items()\ImageID, *g\Items()\ImageW, *g\Items()\ImageH, tx, (Height - IconS) / 2, IconS, IconS, 255 - 145 * Bool(*g\Disabled))
         tx = tx + IconS + 6
       EndIf
     EndIf
@@ -287,6 +287,8 @@ Procedure ComboOpen(*g.RadComboBox)
     *PopupList\Items()\ImageID = *g\Items()\ImageID
     *PopupList\Items()\ImageW  = *g\Items()\ImageW
     *PopupList\Items()\ImageH  = *g\Items()\ImageH
+    *PopupList\Items()\Front   = *g\Items()\Front
+    *PopupList\Items()\Back    = *g\Items()\Back
   Next
   
   SetWindowColor(PopupWindow, *t\Color[#RadColor_WindowBack] & $FFFFFF)
@@ -535,6 +537,7 @@ Procedure.i ComboAddItem(*g.RadComboBox, Position, Text$, ImageID, Flags)
     If *g\State >= Position : *g\State = *g\State + 1 : EndIf
   EndIf
   *g\Items()\Text$ = Text$
+  *g\Items()\Front = -1 : *g\Items()\Back = -1
   ListItemSetImage(@*g\Items(), ImageID)
   ProcedureReturn Index
 EndProcedure

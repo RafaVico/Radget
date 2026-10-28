@@ -9,7 +9,8 @@
 ;   #PB_Container_Double: borde de 2 px
 ; Los gadgets Radget de dentro heredan su tema (RadSetGadgetTheme) y se
 ; deshabilitan / ocultan con él.
-; SetGadgetColor: BackColor = fondo
+; SetGadgetColor: BackColor = fondo. Con borde o estilo ("Card"...) el fondo es
+; #RadColor_Surface; sin ellos es transparente (el de lo que tiene detrás).
 ; No manda eventos.
 ;==============================================================================
 
@@ -24,13 +25,16 @@ Procedure ContainerDraw(*g.RadContainer, Width.d, Height.d)
     bw = 2
   ElseIf *g\Flags & (#PB_Container_Flat | #PB_Container_Single | #PB_Container_Raised)
     bw = 1
+  ElseIf *g\Style$ <> ""
+    bw = *t\Value[#RadValue_BorderWidth]     ; con estilo (p. ej. "Card"): borde del tema
   EndIf
   If *g\Disabled : Border = *t\Color[#RadColor_BorderDisabled] : Else : Border = *t\Color[#RadColor_Border] : EndIf
-  If bw > 0
-    DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
-    DrawRoundBox(0, 0, Width, Height, *t\Value[#RadValue_Radius], GadgetBackColor(*g, *t), Border, bw)
+  If bw > 0 Or *g\Style$ <> ""
+    ; caja: fuera, el fondo de lo que tiene detrás; dentro, el suyo
+    DrawBackground(ParentBack(*g), Width, Height)
+    DrawRoundBox(0, 0, Width, Height, *t\Value[#RadValue_Radius], ContentBack(*g), Border, bw)
   Else
-    DrawBackground(GadgetBackColor(*g, *t), Width, Height)
+    DrawBackground(ContentBack(*g), Width, Height)
   EndIf
 EndProcedure
 

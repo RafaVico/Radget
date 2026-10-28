@@ -5,6 +5,8 @@
 ;   #PB_TrackBar_Ticks      marcas en la escala
 ;   #PB_TrackBar_Vertical   vertical (el mínimo queda abajo)
 ; Atributos: #PB_TrackBar_Minimum, #PB_TrackBar_Maximum
+; Atributos propios: #RadTrackBar_ShowValue (valor a la derecha, horizontal),
+;   #RadTrackBar_Thin (carril y botón finos)
 ; Ratón: clic en cualquier punto (salta a ese valor) y arrastre; rueda.
 ; Teclado: flechas (±1), RePág/AvPág (±10 % del rango), Inicio/Fin.
 ; Eventos: #PB_EventType_Change cada vez que cambia el valor por el usuario.
@@ -14,6 +16,9 @@
 Structure RadTrackBar Extends RadGadget
   Minimum.i
   Maximum.i
+  ShowValue.i         ; #RadTrackBar_ShowValue: valor a la derecha
+  Thin.i              ; #RadTrackBar_Thin: carril y botón finos
+  ValueW.d            ; ancho reservado para el valor (último dibujado)
 EndStructure
 
 Structure TrackGeom
@@ -32,9 +37,12 @@ Procedure TrackGeometry(*g.RadTrackBar, *s.TrackGeom)
   If *s\Vertical
     *s\L = *g\Height : *s\T = *g\Width
   Else
-    *s\L = *g\Width  : *s\T = *g\Height
+    *s\L = *g\Width - *g\ValueW : *s\T = *g\Height
   EndIf
-  If Ticks
+  If *g\Thin And Ticks = #False
+    *s\R = MaxD(MinD(*s\T / 2 - 1, 6), 4)
+    *s\C = *s\T / 2
+  ElseIf Ticks
     *s\R = MaxD(MinD((*s\T - 8) / 2, 9), 4)
     *s\C = (*s\T - 6) / 2
   Else
@@ -83,11 +91,23 @@ Procedure TrackBarDraw(*g.RadTrackBar, Width.d, Height.d)
   Protected s.TrackGeom, Pos.d, Rail.d = 4, Fill, Rest, Knob, KnobBorder, Dot
   Protected kx.d, ky.d, Range, StepTick, i, tp.d, tx.d, ty.d, tx2.d, ty2.d, Start.d
   Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth], DotR.d
-  
-  If ShapePass() = #False : ProcedureReturn : EndIf   ; sin texto
+
+  ; valor a la derecha (solo horizontal)
+  If *g\ShowValue And (*g\Flags & #PB_TrackBar_Vertical) = 0
+    ApplyFont(*g, *t)
+    If DrawPass = #Pass_Measure
+      *g\ValueW = MaxD(MeasureNow(Str(*g\Maximum)), MeasureNow(Str(*g\Minimum))) + 12
+    EndIf
+    DrawTextBox(Str(*g\State), Width - *g\ValueW, 0, *g\ValueW, Height, #RadAlign_Right, GadgetTextColor(*g, *t))
+  Else
+    *g\ValueW = 0
+  EndIf
+  If ShapePass() = #False : ProcedureReturn : EndIf
+  If *g\Thin : Rail = 3 : EndIf
 
   TrackGeometry(*g, @s)
   DrawBackground(GadgetBackColor(*g, *t), Width, Height)
+  ; (el valor ya se dibujó en la pasada de texto; el fondo va debajo)
 
   If *g\Disabled
     Fill = *t\Color[#RadColor_BorderDisabled]
@@ -215,6 +235,8 @@ Procedure TrackBarSetAttribute(*g.RadTrackBar, Attribute, Value)
   Select Attribute
     Case #PB_TrackBar_Minimum : *g\Minimum = Value
     Case #PB_TrackBar_Maximum : *g\Maximum = Value
+    Case #RadTrackBar_ShowValue : *g\ShowValue = Bool(Value)
+    Case #RadTrackBar_Thin      : *g\Thin = Bool(Value)
   EndSelect
   TrackBarSetState(*g, *g\State)
 EndProcedure
@@ -223,6 +245,8 @@ Procedure.i TrackBarGetAttribute(*g.RadTrackBar, Attribute)
   Select Attribute
     Case #PB_TrackBar_Minimum : ProcedureReturn *g\Minimum
     Case #PB_TrackBar_Maximum : ProcedureReturn *g\Maximum
+    Case #RadTrackBar_ShowValue : ProcedureReturn *g\ShowValue
+    Case #RadTrackBar_Thin      : ProcedureReturn *g\Thin
   EndSelect
   ProcedureReturn 0
 EndProcedure

@@ -1,7 +1,7 @@
 ﻿;==============================================================================
 ; Radget - Gadgets personalizables para PureBasic basados en CanvasGadget
 ;------------------------------------------------------------------------------
-; Versión : 0.6.0 (fase 5 - contenedores)
+; Versión : 0.6.5 (fase 5.5 - estilos)
 ; Requiere: PureBasic 6.50 o superior
 ; Licencia: MIT (ver LICENSE)
 ;
@@ -20,7 +20,7 @@ CompilerEndIf
 DeclareModule Radget
   EnableExplicit
 
-  #Radget_Version$ = "0.6.0"
+  #Radget_Version$ = "0.6.5"
 
   ;--- Colores de un tema ------------------------------------------------------
   Enumeration RadColor
@@ -41,6 +41,11 @@ DeclareModule Radget
     #RadColor_FocusRing         ; indicador de foco
     #RadColor_Field             ; fondo de campos de entrada (Spin, String...)
     #RadColor_Track             ; pista de barras (ProgressBar, TrackBar, ScrollBar)
+    #RadColor_Surface           ; fondo de los contenedores con borde o estilo, y del Panel
+    #RadColor_TextMuted         ; texto secundario (subtítulos, notas)
+    #RadColor_Success           ; estados: correcto
+    #RadColor_Warning           ;          aviso
+    #RadColor_Danger            ;          error / peligro
     #RadColor_Count
   EndEnumeration
 
@@ -53,8 +58,17 @@ DeclareModule Radget
     #RadValue_PaddingY          ; margen interior vertical
     #RadValue_FontSize          ; tamaño en puntos de la fuente del tema (si se ha
                                 ; puesto nombre con RadThemeSetFont; 0 = 10 puntos)
+    #RadValue_BorderStyle       ; #RadBorder_Solid / _Dashed / _Dotted
     #RadValue_Count
   EndEnumeration
+
+  Enumeration RadBorder
+    #RadBorder_Solid
+    #RadBorder_Dashed
+    #RadBorder_Dotted
+  EndEnumeration
+
+  #RadRadius_Pill = 1000        ; radio de "pastilla" (extremos redondos)
 
   ;--- Temas -------------------------------------------------------------------
   ; Temas predefinidos: "Light" y "Dark"
@@ -70,6 +84,22 @@ DeclareModule Radget
   Declare   RadSetGadgetTheme(Gadget, Name$)
   Declare.s RadGetGadgetTheme(Gadget)
   Declare   RadApplyThemeToWindow(Window, Name$ = "")
+
+  ;--- Estilos -----------------------------------------------------------------
+  ; Un estilo cambia solo algunos colores/valores del tema activo del gadget, así
+  ; que sigue funcionando al cambiar de tema. Theme$ = "" vale para todos los
+  ; temas; con un nombre de tema, solo para ese (y tiene prioridad).
+  ; Un gadget puede llevar varios estilos separados por espacios: "Chip Soft".
+  ; Predefinidos: Primary, Flat, Chip, Card, Dashed, Muted, Soft, Caption
+  Declare   RadStyleSetColor(Style$, ColorType, Color, Theme$ = "")
+  Declare   RadStyleSetColorRef(Style$, ColorType, FromColorType, Theme$ = "")
+  Declare   RadStyleSetColorMix(Style$, ColorType, ColorTypeA, ColorTypeB, PercentA.d, Theme$ = "")
+  Declare   RadStyleSetValue(Style$, ValueType, Value.d, Theme$ = "")
+  Declare   RadStyleSetFont(Style$, FontName$, Theme$ = "")
+  Declare   RadStyleClear(Style$, Theme$ = "")
+  Declare.i RadStyleExists(Style$)
+  Declare   RadSetGadgetStyle(Gadget, Style$)
+  Declare.s RadGetGadgetStyle(Gadget)
 
   ;--- Eventos -----------------------------------------------------------------
   ; El canvas manda eventos que el gadget estándar no mandaría (MouseMove,
@@ -102,6 +132,18 @@ DeclareModule Radget
   Declare.i RadGetGadgetItemData(Gadget, Item)
   Declare   RadSetGadgetItemAttribute(Gadget, Item, Attribute, Value, Column = 0)
   Declare.i RadGetGadgetItemAttribute(Gadget, Item, Attribute, Column = 0)
+  Declare   RadSetGadgetItemImage(Gadget, Item, ImageID)
+  Declare   RadSetGadgetItemColor(Gadget, Item, ColorType, Color, Column = 0)
+  Declare.i RadGetGadgetItemColor(Gadget, Item, ColorType, Column = 0)
+
+  ;--- Iconos --------------------------------------------------------------------
+  ; RadSetGadgetIcon(Gadget, Imagen [, Flags [, Tamaño]]): icono en Button,
+  ; String y Text. Imagen = número de imagen o ImageID; #PB_Default lo quita.
+  ; Tamaño en unidades lógicas (0 = altura de línea de la fuente). Para que se
+  ; vea nítido con DPI, usar una imagen más grande (p. ej. 32 px para 16).
+  #RadIcon_Tint  = 1            ; colorea el icono con el color del texto (iconos de un color)
+  #RadIcon_Right = 2            ; Button: icono después del texto
+  Declare   RadSetGadgetIcon(Gadget, Image, Flags = 0, Size = 0)
   Declare.i RadAddGadgetColumn(Gadget, Position, Title$, Width)
   Declare   RadRemoveGadgetColumn(Gadget, Column)
   Declare.i RadGetGadgetAttribute(Gadget, Attribute)
@@ -151,6 +193,32 @@ DeclareModule Radget
   Declare.i RadPanelGadget(Gadget, x, y, Width, Height)
   Declare.i RadScrollAreaGadget(Gadget, x, y, Width, Height, InnerWidth, InnerHeight, ScrollStep = 10, Flags = 0)
   Declare.i RadSplitterGadget(Gadget, x, y, Width, Height, Gadget1, Gadget2, Flags = 0)
+
+  ;--- Gadgets nuevos y variantes -------------------------------------------------
+  ; Botones agrupados (uno elegido): ver gadgets/Segment.pbi
+  #RadSegment_Fit    = 1        ; ancho según el contenido
+  #RadSegment_Subtle = 2        ; elegido con un tono suave (no el acento)
+  #RadSegment_Tint   = 4        ; iconos con el color del texto
+  Declare.i RadSegmentGadget(Gadget, x, y, Width, Height, Flags = 0)
+
+  ; Campo numérico con decimales y etiqueta arrastrable: ver gadgets/Number.pbi
+  Declare.i RadNumberGadget(Gadget, x, y, Width, Height, Minimum.d, Maximum.d, Decimals = 2, Flags = 0)
+  Declare   RadSetNumberLabel(Gadget, Label$, Color = #PB_Default)
+  Declare   RadSetNumberStep(Gadget, StepSize.d)
+  Declare   RadSetGadgetValue(Gadget, Value.d)
+  Declare.d RadGetGadgetValue(Gadget)
+
+  ; Panel: forma de las pestañas (Set/GetGadgetAttribute)
+  #RadPanel_TabStyle = $5AD1
+  Enumeration RadTabs
+    #RadTabs_Classic
+    #RadTabs_Pills
+    #RadTabs_Underline
+  EndEnumeration
+
+  ; TrackBar: atributos propios (Set/GetGadgetAttribute, #True/#False)
+  #RadTrackBar_ShowValue = $5AD2
+  #RadTrackBar_Thin      = $5AD3
   
   ; ListIcon: clic en la cabecera y flecha de orden
   #RadEventType_ColumnClick = #PB_EventType_FirstCustomValue + 60001
@@ -194,6 +262,8 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Panel.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ScrollArea.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Splitter.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Segment.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Number.pbi"
 
 EndModule
 

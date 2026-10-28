@@ -36,6 +36,8 @@ Structure RadIconItem
   Data.i
   Selected.i
   Checked.i           ; 0, 1, 2 = intermedio
+  Front.i             ; SetGadgetItemColor, toda la fila (-1 = el del tema)
+  Back.i
 EndStructure
 
 Structure RadIconColumn
@@ -286,7 +288,7 @@ Procedure.d IconCheckSize(*g.RadListIcon, *t.RadTheme, RowH.d)
 EndProcedure
 
 Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
-  Protected *t.RadTheme = ThemeOf(*g)
+  Protected *t.RadTheme = ThemeOf(*g), IconAlpha = 255
   Protected bw.d = IconBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border
   Protected RowH.d = IconRowHeight(*g, *t), HeadH.d = IconHeaderHeight(*g, *t)
   Protected x0.d, y0.d, x1.d, y1.d, ry0.d, cx.d, cw.d, y.d, tx.d, Pad.d = 6
@@ -298,7 +300,7 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   Total = IconTotalWidth(*g)
 
   ; marco
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
   If *g\Disabled
     Field = *t\Color[#RadColor_ControlDisabled] : Border = *t\Color[#RadColor_BorderDisabled]
   Else
@@ -321,6 +323,7 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   Else
     TextColor = GadgetTextColor(*g, *t)
   EndIf
+  If *g\Disabled : IconAlpha = 110 : EndIf
   ApplyFont(*g, *t)
 
   ;--- cabecera
@@ -386,10 +389,13 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
           If Active : Fill = *t\Color[#RadColor_Accent] : Else : Fill = *t\Color[#RadColor_ControlPressed] : EndIf
         ElseIf Item = *g\HoverItem And *g\Disabled = #False
           Fill = *t\Color[#RadColor_ControlHover]
+        ElseIf *g\Items()\Back <> -1
+          Fill = *g\Items()\Back
+          If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf   ; atenuado
         EndIf
         If Fill <> -1
           VectorSourceColor(Fill)
-          If Full Or IconColumnCount(*g) = 0
+          If Full Or IconColumnCount(*g) = 0 Or (Selected = #False And Item <> *g\HoverItem)
             AddPathBox(x0, y, MaxD(Total - *g\ScrollX, x1 - x0), RowH)
           Else
             FirstElement(*g\Columns())
@@ -433,11 +439,12 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
               tx = tx + cs + 6
             EndIf
             If *g\Items()\ImageID
-              DrawImageFit(*g\Items()\ImageID, *g\Items()\ImageW, *g\Items()\ImageH, tx, y + (RowH - IconS) / 2, IconS, IconS)
+              DrawImageFit(*g\Items()\ImageID, *g\Items()\ImageW, *g\Items()\ImageH, tx, y + (RowH - IconS) / 2, IconS, IconS, IconAlpha)
               tx = tx + IconS + 6
             EndIf
           EndIf
           Color = TextColor
+          If *g\Items()\Front <> -1 And *g\Disabled = #False : Color = *g\Items()\Front : EndIf
           If Selected And Active And (Full Or c = 0) : Color = *t\Color[#RadColor_AccentText] : EndIf
           Text$ = ""
           If c <= ArraySize(*g\Items()\Cols()) : Text$ = *g\Items()\Cols(c) : EndIf
@@ -688,6 +695,7 @@ Procedure.i ListIconAddItem(*g.RadListIcon, Position, Text$, ImageID, Flags)
     If *g\Anchor >= Position : *g\Anchor = *g\Anchor + 1 : EndIf
   EndIf
   *it = @*g\Items()
+  *it\Front = -1 : *it\Back = -1
   IconFillColumns(*it, Text$, MaxI(IconColumnCount(*g), 1))
   If ImageID
     ListItemSetImage(@Tmp, ImageID)
@@ -768,6 +776,34 @@ Procedure.i ListIconGetItemState(*g.RadListIcon, Item)
     EndSelect
   EndIf
   ProcedureReturn State
+EndProcedure
+
+; Colores de fila (Column se acepta; el color se aplica a toda la fila)
+Procedure ListIconSetItemColor(*g.RadListIcon, Item, ColorType, Color, Column)
+  If IconValid(*g, Item) And SelectElement(*g\Items(), Item)
+    Select ColorType
+      Case #PB_Gadget_FrontColor : *g\Items()\Front = Color
+      Case #PB_Gadget_BackColor  : *g\Items()\Back  = Color
+    EndSelect
+  EndIf
+EndProcedure
+
+Procedure.i ListIconGetItemColor(*g.RadListIcon, Item, ColorType, Column)
+  If IconValid(*g, Item) And SelectElement(*g\Items(), Item)
+    Select ColorType
+      Case #PB_Gadget_FrontColor : ProcedureReturn *g\Items()\Front
+      Case #PB_Gadget_BackColor  : ProcedureReturn *g\Items()\Back
+    EndSelect
+  EndIf
+  ProcedureReturn -1
+EndProcedure
+
+Procedure ListIconSetItemImage(*g.RadListIcon, Item, ImageID)
+  Protected Tmp.RadListItem
+  If IconValid(*g, Item) And SelectElement(*g\Items(), Item)
+    ListItemSetImage(@Tmp, ImageID)
+    *g\Items()\ImageID = Tmp\ImageID : *g\Items()\ImageW = Tmp\ImageW : *g\Items()\ImageH = Tmp\ImageH
+  EndIf
 EndProcedure
 
 Procedure ListIconSetItemData(*g.RadListIcon, Item, Value)
@@ -914,6 +950,9 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
   *g\SetItemState     = @ListIconSetItemState()
   *g\GetItemState     = @ListIconGetItemState()
   *g\SetItemData      = @ListIconSetItemData()
+  *g\SetItemColor     = @ListIconSetItemColor()
+  *g\GetItemColor     = @ListIconGetItemColor()
+  *g\SetItemImage     = @ListIconSetItemImage()
   *g\GetItemData      = @ListIconGetItemData()
   *g\SetItemAttribute = @ListIconSetItemAttribute()
   *g\GetItemAttribute = @ListIconGetItemAttribute()

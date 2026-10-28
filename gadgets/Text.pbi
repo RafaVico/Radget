@@ -16,10 +16,10 @@ EndStructure
 
 Procedure TextDraw(*g.RadText, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
-  Protected Back = GadgetBackColor(*g, *t), Align, Pad.d = 0
+  Protected Back = GadgetBackColor(*g, *t), Align, Pad.d = 0, s.d, IconW.d
   Protected NewList Lines.s()
 
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
   If *g\Flags & #PB_Text_Border
     Pad = *t\Value[#RadValue_BorderWidth] + 3
     DrawRoundBox(0, 0, Width, Height, *t\Value[#RadValue_Radius], Back, *t\Color[#RadColor_Border], *t\Value[#RadValue_BorderWidth])
@@ -36,8 +36,14 @@ Procedure TextDraw(*g.RadText, Width.d, Height.d)
   EndIf
 
   ApplyFont(*g, *t)
-  WrapText(*g\Text$, Width - 2 * Pad, Lines())
-  DrawTextLines(Lines(), Pad, Pad, Width - 2 * Pad, Height - 2 * Pad, Align, GadgetTextColor(*g, *t))
+  ; icono a la izquierda, alineado con la primera línea
+  s = IconSize(*g, @*g\Icon, *t)
+  If s > 0
+    DrawIcon(@*g\Icon, Pad, Pad + (LineHeight() - s) / 2, s, GadgetTextColor(*g, *t), *g\Disabled)
+    IconW = s + 6
+  EndIf
+  WrapText(*g\Text$, Width - 2 * Pad - IconW, Lines())
+  DrawTextLines(Lines(), Pad + IconW, Pad, Width - 2 * Pad - IconW, Height - 2 * Pad, Align, GadgetTextColor(*g, *t))
 EndProcedure
 
 Procedure.i RadTextGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)

@@ -85,7 +85,7 @@ EndProcedure
 Procedure SplitterDraw(*g.RadSplitter, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g), i, cx.d, cy.d, Color
   If ShapePass() = #False : ProcedureReturn : EndIf
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
   If *g\Pressed
     Color = *t\Color[#RadColor_Accent]
   ElseIf *g\Hover

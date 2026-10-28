@@ -36,7 +36,8 @@ Structure RadEdit
   ReadOnly.i
   Password.i
   Reveal.i            ; contraseña visible
-  Numeric.i           ; 0 = no, 1 = solo dígitos, 2 = dígitos y signo menos inicial
+  Numeric.i           ; 0 = no, 1 = solo dígitos, 2 = dígitos y signo menos inicial,
+                      ; 3 = como 2 y un punto decimal (la coma se convierte en punto)
   CaseMode.i          ; 0 = normal, 1 = mayúsculas, 2 = minúsculas
   Dragging.i
   MouseFocus.i        ; el foco llega por un clic (no seleccionar todo)
@@ -159,8 +160,10 @@ Procedure.s EditFilterText(*g.RadGadget, *e.RadEdit, s$, InsertPos)
       c$ = Mid(s$, i, 1)
       If c$ >= "0" And c$ <= "9"
         Result$ = Result$ + c$
-      ElseIf c$ = "-" And *e\Numeric = 2 And InsertPos + Len(Result$) = 0 And Left(*g\Text$, 1) <> "-"
+      ElseIf c$ = "-" And *e\Numeric >= 2 And InsertPos + Len(Result$) = 0 And Left(*g\Text$, 1) <> "-"
         Result$ = Result$ + c$
+      ElseIf (c$ = "." Or c$ = ",") And *e\Numeric = 3 And FindString(*g\Text$ + Result$, ".") = 0
+        Result$ = Result$ + "."
       EndIf
     Next
     ProcedureReturn Result$

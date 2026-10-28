@@ -171,7 +171,11 @@ Procedure DrawRoundBox(x.d, y.d, w.d, h.d, r.d, FillColor, BorderColor, BorderWi
     VectorSourceColor(FillColor)
     FillPath(#PB_Path_Preserve)
     VectorSourceColor(BorderColor)
-    StrokePath(BorderWidth)
+    Select DrawBorderStyle
+      Case #RadBorder_Dashed : DashPath(BorderWidth, MaxD(BorderWidth * 4, 4))
+      Case #RadBorder_Dotted : DotPath(BorderWidth, MaxD(BorderWidth * 2.5, 2.5))
+      Default                : StrokePath(BorderWidth)
+    EndSelect
   Else
     PathRoundBox(x, y, w, h, r)
     VectorSourceColor(FillColor)
@@ -237,6 +241,100 @@ Procedure DrawImageFit(ImageID, ImgW.d, ImgH.d, x.d, y.d, w.d, h.d, Alpha = 255)
   EndIf
   MovePathCursor(x + (w - iw) / 2, y + (h - ih) / 2)
   DrawVectorImage(ImageID, Alpha, iw, ih)
+EndProcedure
+
+;--- Iconos ---------------------------------------------------------------------
+; Los iconos con #RadIcon_Tint se colorean con una copia de la imagen hecha
+; entre la pasada de medida y la vectorial (no se puede dibujar en una imagen
+; mientras se dibuja en el canvas): DrawIcon la pide en la pasada de medida y
+; ProcessIconTints() (desde DrawOne) la crea.
+
+Global NewList TintRequests.i()
+Global TintFilterColor.i
+
+; Número de imagen de un ImageID entre los números estáticos (-1 si no se encuentra)
+#MaxImageScan = 4095
+Procedure.i ImageNumberFromID(ID)
+  Protected i
+  If ID = 0 : ProcedureReturn -1 : EndIf
+  For i = 0 To #MaxImageScan
+    If IsImage(i) And ImageID(i) = ID
+      ProcedureReturn i
+    EndIf
+  Next
+  ProcedureReturn -1
+EndProcedure
+
+; Image = número de imagen o ImageID (#PB_Default o 0 sin imagen válida: sin icono)
+Procedure IconSet(*ic.RadIcon, Image, Flags, Size.d)
+  Protected Num = -1
+  If *ic\TintImg And IsImage(*ic\TintImg) : FreeImage(*ic\TintImg) : EndIf
+  *ic\TintImg = 0 : *ic\TintColor = 0
+  *ic\ID = 0 : *ic\W = 0 : *ic\H = 0
+  *ic\Flags = Flags : *ic\Size = Size
+  If Image = #PB_Default : ProcedureReturn : EndIf
+  If IsImage(Image)
+    Num = Image
+  Else
+    Num = ImageNumberFromID(Image)
+  EndIf
+  If Num <> -1
+    *ic\ID = ImageID(Num) : *ic\W = ImageWidth(Num) : *ic\H = ImageHeight(Num)
+  ElseIf Image
+    *ic\ID = Image                 ; tamaño desconocido (no se puede colorear)
+  EndIf
+EndProcedure
+
+; Tamaño lógico con el que se dibuja el icono de un gadget
+Procedure.d IconSize(*g.RadGadget, *ic.RadIcon, *t.RadTheme)
+  If *ic\ID = 0 : ProcedureReturn 0 : EndIf
+  If *ic\Size > 0 : ProcedureReturn *ic\Size : EndIf
+  ProcedureReturn Round(GadgetLineHeight(*g, *t), #PB_Round_Nearest)
+EndProcedure
+
+Procedure DrawIcon(*ic.RadIcon, x.d, y.d, s.d, Color, Disabled)
+  Protected ID, Alpha = 255
+  If *ic = 0 Or *ic\ID = 0 Or s <= 0 : ProcedureReturn : EndIf
+  ID = *ic\ID
+  If (*ic\Flags & #RadIcon_Tint) And *ic\W > 0 And *ic\H > 0
+    If DrawPass = #Pass_Measure
+      If *ic\TintImg = 0 Or *ic\TintColor <> Color
+        *ic\WantColor = Color
+        AddElement(TintRequests()) : TintRequests() = *ic
+      EndIf
+    ElseIf *ic\TintImg And IsImage(*ic\TintImg)
+      ID = ImageID(*ic\TintImg)
+    EndIf
+  ElseIf Disabled
+    Alpha = 110
+  EndIf
+  DrawImageFit(ID, *ic\W, *ic\H, x, y, s, s, Alpha)
+EndProcedure
+
+; Firma exigida por CustomFilterCallback(): colores en .l (32 bits)
+Procedure TintFilter(x, y, SourceColor.l, TargetColor.l)
+  ProcedureReturn RGBA(Red(TintFilterColor), Green(TintFilterColor), Blue(TintFilterColor), Alpha(SourceColor) * Alpha(TintFilterColor) / 255)
+EndProcedure
+
+Procedure ProcessIconTints()
+  Protected *ic.RadIcon
+  ForEach TintRequests()
+    *ic = TintRequests()
+    If *ic\TintImg = 0 Or IsImage(*ic\TintImg) = 0
+      *ic\TintImg = CreateImage(#PB_Any, *ic\W, *ic\H, 32, #PB_Image_Transparent)
+    EndIf
+    If *ic\TintImg And StartDrawing(ImageOutput(*ic\TintImg))
+      DrawingMode(#PB_2DDrawing_AllChannels)
+      Box(0, 0, *ic\W, *ic\H, RGBA(0, 0, 0, 0))
+      DrawingMode(#PB_2DDrawing_CustomFilter)
+      TintFilterColor = *ic\WantColor
+      CustomFilterCallback(@TintFilter())
+      DrawImage(*ic\ID, 0, 0)
+      StopDrawing()
+      *ic\TintColor = *ic\WantColor
+    EndIf
+  Next
+  ClearList(TintRequests())
 EndProcedure
 
 ;--- Texto (se mide en la pasada 1, se dibuja en la 3) --------------------------------
@@ -340,4 +438,13 @@ Procedure DrawTextLines(List Lines.s(), x.d, y.d, w.d, h.d, Align, Color, VCente
     EndIf
     ty + lh
   Next
+EndProcedure
+
+;--- API pública: iconos --------------------------------------------------------------
+
+Procedure RadSetGadgetIcon(Gadget, Image, Flags = 0, Size = 0)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g = 0 : ProcedureReturn : EndIf
+  IconSet(@*g\Icon, Image, Flags, Size)
+  Redraw(*g)
 EndProcedure

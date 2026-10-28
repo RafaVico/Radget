@@ -31,6 +31,9 @@ Prototype   ProtoSetItemAttribute(*g, Item, Attribute, Value, Column)
 Prototype.i ProtoGetItemAttribute(*g, Item, Attribute, Column)
 Prototype.i ProtoAddColumn(*g, Position, Title$, Width)
 Prototype   ProtoRemoveColumn(*g, Column)
+Prototype   ProtoSetItemImage(*g, Item, ImageID)
+Prototype   ProtoSetItemColor(*g, Item, ColorType, Color, Column)
+Prototype.i ProtoGetItemColor(*g, Item, ColorType, Column)
 Prototype.i ProtoOpenList(*g, Item)                 ; contenedores: canvas cuya lista abrir
 Prototype.i ProtoFilter(*g, EventType)              ; opcional: traduce el EventType del canvas
                                                     ; al del gadget estándar (o #RadEventType_Ignored)
@@ -60,9 +63,25 @@ Enumeration RadType
   #RadType_ScrollArea
   #RadType_ScrollInner
   #RadType_Splitter
+  #RadType_Segment
+  #RadType_Number
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
+Declare ProcessIconTints()          ; core/Draw.pbi
+
+; Icono de un gadget o de un elemento (ver RadSetGadgetIcon y DrawIcon)
+Structure RadIcon
+  ID.i                ; ImageID (0 = sin icono)
+  W.d                 ; tamaño de la imagen en píxeles (0 = desconocido)
+  H.d
+  Flags.i             ; #RadIcon_*
+  Size.d              ; tamaño lógico (0 = altura de línea)
+  TintImg.i           ; copia coloreada (#RadIcon_Tint) y su color
+  TintColor.i
+  WantColor.i
+EndStructure
+
 Structure RadGadget
   Gadget.i            ; número de gadget (el del canvas)
   Type.i              ; #RadType_*
@@ -76,6 +95,7 @@ Structure RadGadget
   Text$
   State.i
   Theme$              ; "" = tema global
+  Style$              ; estilos (separados por espacios) sobre el tema; "" = ninguno
   FontID.i            ; 0 = fuente del tema
   FrontColor.i        ; -1 = color del tema
   BackColor.i         ; -1 = color del tema
@@ -130,6 +150,10 @@ Structure RadGadget
   AddColumn.ProtoAddColumn
   RemoveColumn.ProtoRemoveColumn
   OpenList.ProtoOpenList
+  SetItemColor.ProtoSetItemColor
+  SetItemImage.ProtoSetItemImage
+  GetItemColor.ProtoGetItemColor
+  Icon.RadIcon
 EndStructure
 
 Global NewMap Gadgets.i()       ; Str(número de gadget) -> *RadGadget
@@ -159,6 +183,7 @@ EndEnumeration
 
 Global DrawPass.i = #Pass_None
 Global DrawOffX.d, DrawOffY.d   ; desplazamiento del texto (partes de gadgets compuestos)
+Global DrawBorderStyle.i        ; #RadBorder_* del gadget que se dibuja (DrawRoundBox)
 Global CurrentFontID.i
 Global NewList Tape.d()         ; cinta de medidas de texto
 
@@ -176,17 +201,56 @@ EndProcedure
 
 ; Tema de un gadget: el suyo, el de su dueño (partes) o el del contenedor Radget
 ; más cercano que tenga uno; si no, el global.
+; Los estilos son los del propio gadget (o los de su dueño, en las partes).
 Procedure.i ThemeOf(*g.RadGadget)
-  Protected *t = 0
+  Protected *t = 0, *s.RadGadget = *g
+  If *s = 0 : ProcedureReturn GlobalTheme() : EndIf
+  If *s\Owner And *s\Style$ = "" : *s = *s\Owner : EndIf
   While *g
     If *g\Owner : *g = *g\Owner : EndIf
     If *g\Theme$ <> ""
       *t = ThemePtr(*g\Theme$)
-      If *t : ProcedureReturn *t : EndIf
+      If *t : Break : EndIf
     EndIf
     *g = *g\Parent
   Wend
-  ProcedureReturn GlobalTheme()
+  If *t = 0 : *t = GlobalTheme() : EndIf
+  If *s\Style$ <> "" : ProcedureReturn ResolvedTheme(*t, *s\Style$) : EndIf
+  ProcedureReturn *t
+EndProcedure
+
+;--- Fondos heredados ----------------------------------------------------------
+; ParentBack(): color que queda detrás del gadget (esquinas, gadgets sin fondo).
+; ContentBack(): color sobre el que están los gadgets de un contenedor.
+Declare.i ContentBack(*c.RadGadget)
+
+Procedure.i ParentBack(*g.RadGadget)
+  Protected *o.RadGadget = *g, *t.RadTheme
+  If *g = 0 : ProcedureReturn 0 : EndIf
+  If *g\Type = #RadType_PanelTab And *g\Owner : ProcedureReturn ContentBack(*g\Owner) : EndIf
+  If *o\Owner : *o = *o\Owner : EndIf
+  ; un gadget con tema propio conserva el fondo de su tema (como hasta ahora)
+  If *o\Parent And *o\Theme$ = "" : ProcedureReturn ContentBack(*o\Parent) : EndIf
+  *t = ThemeOf(*o)
+  ProcedureReturn *t\Color[#RadColor_WindowBack]
+EndProcedure
+
+Procedure.i ContentBack(*c.RadGadget)
+  Protected *t.RadTheme
+  If *c = 0 : ProcedureReturn 0 : EndIf
+  If *c\BackColor <> -1 : ProcedureReturn *c\BackColor : EndIf
+  Select *c\Type
+    Case #RadType_PanelTab
+      If *c\Owner : ProcedureReturn ContentBack(*c\Owner) : EndIf
+    Case #RadType_Panel
+      *t = ThemeOf(*c) : ProcedureReturn *t\Color[#RadColor_Surface]
+    Case #RadType_Container
+      ; con borde, estilo o tema propio tiene fondo propio; si no, es transparente
+      If (*c\Flags & (#PB_Container_Flat | #PB_Container_Single | #PB_Container_Raised | #PB_Container_Double)) Or *c\Style$ <> "" Or *c\Theme$ <> ""
+        *t = ThemeOf(*c) : ProcedureReturn *t\Color[#RadColor_Surface]
+      EndIf
+  EndSelect
+  ProcedureReturn ParentBack(*c)
 EndProcedure
 
 ;--- Dibujo --------------------------------------------------------------------
@@ -194,13 +258,15 @@ EndProcedure
 ; Dibuja un solo canvas en tres pasadas: medida (2D), formas (vectorial) y
 ; texto (2D). Ver core/Draw.pbi.
 Procedure DrawOne(*g.RadGadget)
-  Protected w.d, h.d
+  Protected w.d, h.d, *t.RadTheme
   If *g = 0 Or *g\Draw = 0 Or IsGadget(*g\Gadget) = 0 : ProcedureReturn : EndIf
   w = GadgetWidth(*g\Gadget)
   h = GadgetHeight(*g\Gadget)
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   *g\Width  = w
   *g\Height = h
+  *t = ThemeOf(*g)
+  DrawBorderStyle = *t\Value[#RadValue_BorderStyle]
   
   ; 1. medida
   If StartDrawing(CanvasOutput(*g\Gadget))
@@ -213,6 +279,7 @@ Procedure DrawOne(*g.RadGadget)
     *g\Draw(*g, w, h)
     StopDrawing()
   EndIf
+  ProcessIconTints()                 ; iconos coloreados pedidos en la medida
   
   ; 2. formas
   If StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
@@ -235,6 +302,7 @@ Procedure DrawOne(*g.RadGadget)
   EndIf
   
   DrawPass = #Pass_None
+  DrawBorderStyle = #RadBorder_Solid
 EndProcedure
 
 ; Recoloca (si hace falta) y dibuja el gadget y todas sus partes
@@ -280,6 +348,7 @@ BindEvent(#RadEvent_Redraw, @PendingRedrawHandler())
 Procedure RefreshAll()
   ; copia: Redraw puede buscar en Gadgets() (GetRad) y mover el recorrido
   Protected NewList All.i()
+  InvalidateStyles()
   ForEach Gadgets()
     AddElement(All()) : All() = Gadgets()
   Next
@@ -667,6 +736,7 @@ Procedure ReleaseRad(*g.RadGadget)
   If *CaretGadget = *g : StopCaret() : EndIf
   If FindMapElement(PendingRedraw(), Str(*g\Gadget)) : DeleteMapElement(PendingRedraw()) : EndIf
   If *g\OnFree : *g\OnFree(*g) : EndIf
+  If *g\Icon\TintImg And IsImage(*g\Icon\TintImg) : FreeImage(*g\Icon\TintImg) : EndIf
   ; gadgets Radget que contiene (sus canvas los libera el sistema con el contenedor).
   ; Las partes de otros gadgets las libera su dueño.
   ForEach Gadgets()
@@ -1025,6 +1095,41 @@ Procedure.i RadGetGadgetItemData(Gadget, Item)
   ProcedureReturn GetGadgetItemData(Gadget, Item)
 EndProcedure
 
+; Como SetGadgetItemImage() (Panel, ListView, ListIcon)
+Procedure RadSetGadgetItemImage(Gadget, Item, ImageID)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    If *g\SetItemImage : *g\SetItemImage(*g, Item, ImageID) : RedrawLater(*g) : EndIf
+  Else
+    SetGadgetItemImage(Gadget, Item, ImageID)
+  EndIf
+EndProcedure
+
+; Como SetGadgetItemColor(): #PB_Gadget_FrontColor / #PB_Gadget_BackColor de un
+; elemento (#PB_Default vuelve al del tema)
+Procedure RadSetGadgetItemColor(Gadget, Item, ColorType, Color, Column = 0)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    If *g\SetItemColor
+      If Color <> #PB_Default : Color = ToRGBA(Color) : EndIf
+      *g\SetItemColor(*g, Item, ColorType, Color, Column)
+      RedrawLater(*g)
+    EndIf
+  Else
+    SetGadgetItemColor(Gadget, Item, ColorType, Color, Column)
+  EndIf
+EndProcedure
+
+Procedure.i RadGetGadgetItemColor(Gadget, Item, ColorType, Column = 0)
+  Protected *g.RadGadget = GetRad(Gadget), Color = -1
+  If *g
+    If *g\GetItemColor : Color = *g\GetItemColor(*g, Item, ColorType, Column) : EndIf
+    If Color <> -1 : Color = Color & $FFFFFF : EndIf
+    ProcedureReturn Color
+  EndIf
+  ProcedureReturn GetGadgetItemColor(Gadget, Item, ColorType, Column)
+EndProcedure
+
 Procedure RadSetGadgetState(Gadget, State)
   Protected *g.RadGadget = GetRad(Gadget)
   If *g
@@ -1174,7 +1279,11 @@ Procedure RadSetGadgetColor(Gadget, ColorType, Color)
       Case #PB_Gadget_FrontColor : *g\FrontColor = Color
       Case #PB_Gadget_BackColor  : *g\BackColor  = Color
     EndSelect
-    Redraw(*g)
+    If *g\IsContainer Or *g\NextPart
+      RefreshAll()                      ; el fondo pasa a lo que lleva dentro
+    Else
+      Redraw(*g)
+    EndIf
   Else
     SetGadgetColor(Gadget, ColorType, Color)
   EndIf
@@ -1257,6 +1366,25 @@ Procedure RadSetGadgetTheme(Gadget, Name$)
   EndIf
 EndProcedure
 
+; Estilos del gadget, separados por espacios ("" = ninguno): "Primary", "Chip Soft"...
+Procedure RadSetGadgetStyle(Gadget, Style$)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    *g\Style$ = Trim(Style$)
+    If *g\IsContainer Or *g\NextPart
+      RefreshAll()
+    Else
+      Redraw(*g)
+    EndIf
+  EndIf
+EndProcedure
+
+Procedure.s RadGetGadgetStyle(Gadget)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g : ProcedureReturn *g\Style$ : EndIf
+  ProcedureReturn ""
+EndProcedure
+
 Procedure.s RadGetGadgetTheme(Gadget)
   Protected *g.RadGadget = GetRad(Gadget)
   If *g
@@ -1268,9 +1396,10 @@ EndProcedure
 ;--- Utilidades de color comunes a los gadgets ---------------------------------------
 
 ; Fondo de un gadget "transparente" (casillas, textos...): BackColor o WindowBack
+; (BackColor propio, o el fondo del contenedor / ventana que tiene detrás)
 Procedure.i GadgetBackColor(*g.RadGadget, *t.RadTheme)
   If *g\BackColor <> -1 : ProcedureReturn *g\BackColor : EndIf
-  ProcedureReturn *t\Color[#RadColor_WindowBack]
+  ProcedureReturn ParentBack(*g)
 EndProcedure
 
 ; Color del texto: deshabilitado, FrontColor o el del tema

@@ -12,6 +12,8 @@
 ;   #RadString_ClearButton     botón × para borrar el contenido
 ;   #RadString_PasswordToggle  botón para ver/ocultar la contraseña
 ;   RadSetGadgetPlaceholder()  texto de sugerencia con el campo vacío
+;   RadSetGadgetIcon()         icono a la izquierda (con #RadIcon_Tint toma el
+;                              color del texto secundario)
 ; Atributos: #PB_String_MaximumLength
 ; Eventos: #PB_EventType_Change, #PB_EventType_Focus, #PB_EventType_LostFocus
 ; SetGadgetColor: FrontColor = texto, BackColor = fondo del campo
@@ -98,10 +100,10 @@ EndProcedure
 Procedure StringDraw(*g.RadString, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected bw.d = *t\Value[#RadValue_BorderWidth], BorderWidth.d = bw, r.d = *t\Value[#RadValue_Radius]
-  Protected PadX.d = *t\Value[#RadValue_PaddingX] * 0.7, Field, Border, x.d
+  Protected PadX.d = *t\Value[#RadValue_PaddingX] * 0.7, Field, Border, x.d, s.d, IconColor
   Protected BorderLess = Bool(*g\Flags & #PB_String_BorderLess)
 
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
 
   If *g\Disabled
     Field  = *t\Color[#RadColor_ControlDisabled]
@@ -131,8 +133,16 @@ Procedure StringDraw(*g.RadString, Width.d, Height.d)
   x = StringButtonX(*g, #StringPart_Reveal)
   If x > 0 : StringDrawButton(*g, *t, #StringPart_Reveal, x, Height) : EndIf
 
+  ; icono a la izquierda (lupa, etc.)
+  s = IconSize(*g, @*g\Icon, *t)
+  If s > 0
+    If *g\Disabled : IconColor = *t\Color[#RadColor_TextDisabled] : Else : IconColor = *t\Color[#RadColor_TextMuted] : EndIf
+    DrawIcon(@*g\Icon, PadX, (Height - s) / 2, s, IconColor, *g\Disabled)
+    PadX = PadX + s + 6
+  EndIf
+
   x = StringButtonX(*g, #StringPart_Text)
-  If x >= Width - 2 : x = Width - PadX : EndIf
+  If x >= Width - 2 : x = Width - *t\Value[#RadValue_PaddingX] * 0.7 : EndIf
   EditDraw(*g, @*g\EditData, *t, PadX, x, Height, GadgetTextColor(*g, *t))
 EndProcedure
 

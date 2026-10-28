@@ -14,6 +14,8 @@
 ; Estado: Get/SetGadgetState = pestaña activa.
 ; Elementos: Count/Remove/ClearGadgetItems, Get/SetGadgetItemText.
 ; Atributos (Get): #PB_Panel_ItemWidth, #PB_Panel_ItemHeight, #PB_Panel_TabHeight
+; Atributo propio (Set/Get): #RadPanel_TabStyle = #RadTabs_Classic (por defecto),
+;   #RadTabs_Pills (pastillas) o #RadTabs_Underline (subrayado)
 ; Teclado (con foco en las pestañas): Izquierda/Derecha, Inicio/Fin.
 ; Eventos: #PB_EventType_Change al cambiar de pestaña.
 ;
@@ -23,6 +25,7 @@
 
 Structure RadPanelTab
   Title$
+  Icon.RadIcon        ; imagen de AddGadgetItem / SetGadgetItemImage
   *Box.RadContainer
   X.d                 ; posición y ancho de la pestaña (del último dibujado)
   W.d
@@ -31,6 +34,7 @@ EndStructure
 Structure RadPanel Extends RadGadget
   List Tabs.RadPanelTab()
   HoverTab.i
+  TabStyle.i          ; #RadTabs_Classic / _Pills / _Underline
   OpenBox.i           ; contenedor de la pestaña cuya lista se abrió al añadirla
 EndStructure
 
@@ -45,7 +49,7 @@ EndProcedure
 
 Procedure PanelTabDraw(*g.RadContainer, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
-  If ShapePass() : DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height) : EndIf
+  If ShapePass() : DrawBackground(ContentBack(*g), Width, Height) : EndIf
 EndProcedure
 
 ; Coloca los contenedores de las pestañas y muestra solo la activa
@@ -70,17 +74,19 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected bw.d = MaxD(*t\Value[#RadValue_BorderWidth], 1), r.d = *t\Value[#RadValue_Radius]
   Protected th.d = PanelTabHeight(*g, *t), x.d, w.d, Total.d, Avail.d, k.d, i, Fill, Border, Color, Active
-  Protected PadX.d = 12
+  Protected PadX.d = 12, IconS.d, tw.d, ix.d
 
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
   If *g\Disabled : Border = *t\Color[#RadColor_BorderDisabled] : Else : Border = *t\Color[#RadColor_Border] : EndIf
   ; marco del contenido
-  DrawRoundBox(0, th - bw, Width, Height - th + bw, r, *t\Color[#RadColor_WindowBack], Border, bw)
+  DrawRoundBox(0, th - bw, Width, Height - th + bw, r, ContentBack(*g), Border, bw)
 
   ApplyFont(*g, *t)
+  IconS = Round(LineHeight(), #PB_Round_Nearest)
   ; anchos de las pestañas (se ajustan si no caben)
   ForEach *g\Tabs()
     *g\Tabs()\W = MaxD(TextW(*g\Tabs()\Title$) + 2 * PadX, 40)
+    If *g\Tabs()\Icon\ID : *g\Tabs()\W = *g\Tabs()\W + IconS + 6 : EndIf
     Total = Total + *g\Tabs()\W
   Next
   Avail = Width - 8
@@ -97,9 +103,43 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
   ForEach *g\Tabs()
     x = *g\Tabs()\X : w = *g\Tabs()\W
     Active = Bool(i = *g\State)
-    If ShapePass()
+    If ShapePass() And *g\TabStyle = #RadTabs_Pills
+      ; pastillas: la activa con un tono suave, las demás sin fondo
+      Fill = -1
       If Active
-        Fill = *t\Color[#RadColor_WindowBack]
+        Fill = MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 14)
+      ElseIf i = *g\HoverTab And *g\Disabled = #False
+        Fill = MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 7)
+      EndIf
+      If Fill <> -1
+        VectorSourceColor(Fill)
+        PathRoundBox(x + 2, 3, w - 4, th - 7, r)
+        FillPath()
+      EndIf
+      If Active And *g\Focused And *g\Disabled = #False
+        VectorSourceColor(*t\Color[#RadColor_FocusRing])
+        PathRoundBox(x + 2.5, 3.5, w - 5, th - 8, r)
+        StrokePath(1.5)
+      EndIf
+    ElseIf ShapePass() And *g\TabStyle = #RadTabs_Underline
+      ; subrayado: línea de acento bajo la activa
+      If Active Or (i = *g\HoverTab And *g\Disabled = #False)
+        If Active
+          If *g\Disabled : VectorSourceColor(Border) : Else : VectorSourceColor(*t\Color[#RadColor_Accent]) : EndIf
+        Else
+          VectorSourceColor(MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 25))
+        EndIf
+        PathRoundBox(x + 6, th - bw - 2.5, w - 12, 2.5, 1.25)
+        FillPath()
+      EndIf
+      If Active And *g\Focused And *g\Disabled = #False
+        VectorSourceColor(*t\Color[#RadColor_FocusRing])
+        PathRoundBox(x + 2.5, 2.5, w - 5, th - bw - 6, r)
+        StrokePath(1.5)
+      EndIf
+    ElseIf ShapePass()
+      If Active
+        Fill = ContentBack(*g)
       ElseIf i = *g\HoverTab And *g\Disabled = #False
         Fill = *t\Color[#RadColor_ControlHover]
       Else
@@ -117,7 +157,7 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
       StrokePath(bw)
       If Active
         ; une la pestaña activa con el contenido (tapa la línea del marco)
-        VectorSourceColor(*t\Color[#RadColor_WindowBack])
+        VectorSourceColor(ContentBack(*g))
         AddPathBox(x + bw, th - bw - 0.5, w - 2 * bw, bw + 1)
         FillPath()
         If *g\Focused And *g\Disabled = #False
@@ -128,7 +168,18 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
       EndIf
     EndIf
     Color = GadgetTextColor(*g, *t)
-    DrawTextBox(*g\Tabs()\Title$, x + 6, 2, w - 12, th - 2, #RadAlign_Center, Color)
+    If *g\TabStyle <> #RadTabs_Classic And Active = #False And *g\Disabled = #False
+      Color = *t\Color[#RadColor_TextMuted]
+    EndIf
+    If *g\Tabs()\Icon\ID
+      ; icono + texto centrados en la pestaña
+      tw = MinD(TextW(*g\Tabs()\Title$), MaxD(w - 12 - IconS - 6, 0))
+      ix = x + (w - (IconS + 6 + tw)) / 2
+      DrawIcon(@*g\Tabs()\Icon, ix, 2 + (th - 2 - IconS) / 2, IconS, Color, *g\Disabled)
+      DrawTextBox(*g\Tabs()\Title$, ix + IconS + 6, 2, tw + 1, th - 2, #RadAlign_Left, Color)
+    Else
+      DrawTextBox(*g\Tabs()\Title$, x + 6, 2, w - 12, th - 2, #RadAlign_Center, Color)
+    EndIf
     i + 1
   Next
 EndProcedure
@@ -215,12 +266,19 @@ Procedure.i PanelAddItem(*g.RadPanel, Position, Text$, ImageID, Flags)
   EndIf
   *g\Tabs()\Title$ = Text$
   *g\Tabs()\Box    = *box
+  If ImageID : IconSet(@*g\Tabs()\Icon, ImageID, 0, 0) : EndIf
   If *g\State < 0 : *g\State = 0 : EndIf
   *g\OpenBox = *box\Gadget       ; su lista queda abierta (como el estándar)
   ; ocultar ya las pestañas inactivas
   *box\Hidden = Bool(Index <> *g\State)
   HideGadget(*box\Gadget, *box\Hidden)
   ProcedureReturn Index
+EndProcedure
+
+Procedure PanelSetItemImage(*g.RadPanel, Item, ImageID)
+  If Item >= 0 And Item < ListSize(*g\Tabs()) And SelectElement(*g\Tabs(), Item)
+    If ImageID : IconSet(@*g\Tabs()\Icon, ImageID, 0, 0) : Else : IconSet(@*g\Tabs()\Icon, #PB_Default, 0, 0) : EndIf
+  EndIf
 EndProcedure
 
 Procedure PanelRemoveItem(*g.RadPanel, Item)
@@ -261,6 +319,10 @@ Procedure PanelSetState(*g.RadPanel, State)
   If State >= 0 And State < ListSize(*g\Tabs()) : *g\State = State : EndIf
 EndProcedure
 
+Procedure PanelSetAttribute(*g.RadPanel, Attribute, Value)
+  If Attribute = #RadPanel_TabStyle : *g\TabStyle = ClampI(Value, #RadTabs_Classic, #RadTabs_Underline) : EndIf
+EndProcedure
+
 Procedure.i PanelGetAttribute(*g.RadPanel, Attribute)
   Protected *t.RadTheme = ThemeOf(*g), m = PanelInset(*t)
   Protected th = Round(PanelTabHeight(*g, *t), #PB_Round_Up)
@@ -268,6 +330,7 @@ Procedure.i PanelGetAttribute(*g.RadPanel, Attribute)
     Case #PB_Panel_ItemWidth  : ProcedureReturn GadgetWidth(*g\Gadget) - 2 * m
     Case #PB_Panel_ItemHeight : ProcedureReturn GadgetHeight(*g\Gadget) - th - 2 * m + 1
     Case #PB_Panel_TabHeight  : ProcedureReturn th
+    Case #RadPanel_TabStyle   : ProcedureReturn *g\TabStyle
   EndSelect
   ProcedureReturn 0
 EndProcedure
@@ -295,6 +358,7 @@ Procedure.i RadPanelGadget(Gadget, x, y, Width, Height)
   *g\Filter       = @PanelFilter()
   *g\SetState     = @PanelSetState()
   *g\GetAttribute = @PanelGetAttribute()
+  *g\SetAttribute = @PanelSetAttribute()
   *g\AddItem      = @PanelAddItem()
   *g\RemoveItem   = @PanelRemoveItem()
   *g\ClearItems   = @PanelClearItems()
@@ -302,5 +366,6 @@ Procedure.i RadPanelGadget(Gadget, x, y, Width, Height)
   *g\SetItemText  = @PanelSetItemText()
   *g\GetItemText  = @PanelGetItemText()
   *g\OpenList     = @PanelOpenList()
+  *g\SetItemImage = @PanelSetItemImage()
   ProcedureReturn CreateRad(*g, Gadget, x, y, Width, Height)
 EndProcedure

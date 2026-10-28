@@ -28,21 +28,6 @@ Structure RadButton Extends RadGadget
   PressedH.d
 EndStructure
 
-; Busca el número de imagen que corresponde a un ImageID entre los números
-; estáticos (0 .. #MaxImageScan). Las imágenes creadas con #PB_Any no se
-; pueden recorrer, en ese caso devuelve -1.
-#MaxImageScan = 4095
-Procedure.i ImageNumberFromID(ID)
-  Protected i
-  If ID = 0 : ProcedureReturn -1 : EndIf
-  For i = 0 To #MaxImageScan
-    If IsImage(i) And ImageID(i) = ID
-      ProcedureReturn i
-    EndIf
-  Next
-  ProcedureReturn -1
-EndProcedure
-
 ; Interpreta Value como número de imagen o como ImageID
 Procedure ButtonSetImage(*g.RadButton, Value, Pressed)
   Protected ID, W.d, H.d, Num = -1
@@ -81,7 +66,7 @@ Procedure.i ButtonDrawFace(*g.RadButton, *t.RadTheme, Width.d, Height.d)
   Protected Fill, Border, Content
   Protected BorderWidth.d = *t\Value[#RadValue_BorderWidth]
 
-  DrawBackground(*t\Color[#RadColor_WindowBack], Width, Height)
+  DrawBackground(ParentBack(*g), Width, Height)
 
   If *g\Disabled
     Fill    = *t\Color[#RadColor_ControlDisabled]
@@ -135,7 +120,7 @@ EndProcedure
 
 Procedure ButtonDraw(*g.RadButton, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
-  Protected Content, Align
+  Protected Content, Align, s.d, Gap.d = 6, tw.d, Total.d, x.d, Avail.d
   Protected PadX.d = *t\Value[#RadValue_PaddingX], PadY.d = *t\Value[#RadValue_PaddingY]
   Protected NewList Lines.s()
 
@@ -150,7 +135,27 @@ Procedure ButtonDraw(*g.RadButton, Width.d, Height.d)
   EndIf
 
   ApplyFont(*g, *t)
-  If *g\Flags & #PB_Button_MultiLine
+  s = IconSize(*g, @*g\Icon, *t)
+  If s > 0
+    ; icono (+ texto): el conjunto se alinea como el texto
+    If *g\Text$ = "" : Gap = 0 : EndIf
+    Avail = Width - 2 * PadX
+    tw = MinD(TextW(*g\Text$), MaxD(Avail - s - Gap, 0))
+    Total = s + Gap + tw
+    Select Align
+      Case #RadAlign_Left  : x = PadX
+      Case #RadAlign_Right : x = Width - PadX - Total
+      Default              : x = (Width - Total) / 2
+    EndSelect
+    x = MaxD(x, PadX * 0.5)
+    If *g\Icon\Flags & #RadIcon_Right
+      DrawTextBox(*g\Text$, x, 0, tw + 1, Height, #RadAlign_Left, Content)
+      DrawIcon(@*g\Icon, x + tw + Gap, (Height - s) / 2, s, Content, *g\Disabled)
+    Else
+      DrawIcon(@*g\Icon, x, (Height - s) / 2, s, Content, *g\Disabled)
+      DrawTextBox(*g\Text$, x + s + Gap, 0, tw + 1, Height, #RadAlign_Left, Content)
+    EndIf
+  ElseIf *g\Flags & #PB_Button_MultiLine
     WrapText(*g\Text$, Width - 2 * PadX, Lines())
     DrawTextLines(Lines(), PadX, PadY, Width - 2 * PadX, Height - 2 * PadY, Align, Content, #True)
   Else
