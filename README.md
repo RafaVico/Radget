@@ -8,7 +8,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 6 (avanzados: Tree y Calendar hechos, Date en pruebas). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 6 (avanzados: Tree, Calendar y Date hechos; Editor en pruebas). Ver la hoja de ruta en el proyecto.
 
 | Radget | Equivale a |
 |---|---|
@@ -29,6 +29,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadListIconGadget` | `ListIconGadget` (modo informe) |
 | `RadCalendarGadget` | `CalendarGadget` (días marcados con `#RadCalendar_Marked`) |
 | `RadDateGadget` | `DateGadget` (edición por partes, calendario desplegable, UpDown, CheckBox) |
+| `RadEditorGadget` | `EditorGadget` (multilínea, ajuste de línea, deshacer) |
 | `RadTreeGadget` | `TreeGadget` (más insignias, iconos teñidos y selección suave) |
 | `RadContainerGadget` | `ContainerGadget` |
 | `RadPanelGadget` | `PanelGadget` |
@@ -182,6 +183,7 @@ examples/           programas de prueba
 - `RadSplitterGadget`: el gadget es el separador; los dos gadgets deben estar en la misma lista que el splitter y se colocan a sus lados (no se reparentan). Moverlo/ocultarlo con `RadResizeGadget()` / `RadHideGadget()` (o las macros). Sin `FirstFixed`/`SecondFixed`, al redimensionar se mantiene la proporción.
 - `RadTreeGadget`: como el estándar, el nivel de cada elemento es el último parámetro de `AddGadgetItem` y los índices cuentan también los elementos ocultos en nodos cerrados. `RemoveGadgetItem` quita también los hijos. Manda `Change` al cambiar la selección (ratón o teclado) o una casilla, y `LeftClick` / `LeftDoubleClick` / `RightClick` sobre un elemento. Mejoras: `RadSetGadgetItemBadge` (etiqueta a la derecha), `RadSetGadgetItemIcon` (con `#RadIcon_Tint` toma el color del texto del elemento) y el atributo `#RadList_SoftSelect`. En vez de las líneas clásicas dibuja guías de nivel (`#PB_Tree_NoLines` las quita).
 - `RadCalendarGadget` / `RadDateGadget`: textos en español por defecto y semana desde el lunes (`RadSetCalendarText`, `RadSetCalendarFirstDay`). PureBasic quitó `#PB_Calendar_Bold` en la 6.1x; para marcar días se usa `SetGadgetItemState(#Cal, Fecha, #RadCalendar_Marked)` (punto bajo el número). El calendario desplegable del Date es una ventana sin borde propia y usa los eventos `#PB_Event_FirstCustomValue + 60003` y `+ 60004`. Solo mandan `Change`.
+- `RadEditorGadget`: el texto se guarda con saltos `#LF$` (al escribir se aceptan `#CRLF$` y `#CR$`). Tab pasa al gadget siguiente en lugar de escribir un tabulador. Solo un estilo de texto (sin formato enriquecido). `#PB_Editor_ReadOnly` y `#PB_Editor_WordWrap` funcionan como flags y como atributos.
 - Las operaciones con elementos (`AddGadgetItem`, `RemoveGadgetItem`...) redibujan la lista una sola vez, cuando el programa vuelve a procesar eventos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 

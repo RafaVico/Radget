@@ -232,6 +232,9 @@ DeclareModule Radget
   ; Date: ver gadgets/Date.pbi
   Declare.i RadDateGadget(Gadget, x, y, Width, Height, Mask$ = "", Date = 0, Flags = 0)
 
+  ; Editor: ver gadgets/Editor.pbi
+  Declare.i RadEditorGadget(Gadget, x, y, Width, Height, Flags = 0)
+
   ; TrackBar: atributos propios (Set/GetGadgetAttribute, #True/#False)
   #RadTrackBar_ShowValue = $5AD2
   #RadTrackBar_Thin      = $5AD3
@@ -283,6 +286,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Tree.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Calendar.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Date.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Editor.pbi"
 
 EndModule
 

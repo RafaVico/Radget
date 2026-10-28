@@ -39,6 +39,7 @@ Structure RadEdit
   Numeric.i           ; 0 = no, 1 = solo dígitos, 2 = dígitos y signo menos inicial,
                       ; 3 = como 2 y un punto decimal (la coma se convierte en punto)
   CaseMode.i          ; 0 = normal, 1 = mayúsculas, 2 = minúsculas
+  MultiLine.i         ; EditorGadget: se conservan los saltos de línea (como #LF$)
   Dragging.i
   MouseFocus.i        ; el foco llega por un clic (no seleccionar todo)
   IBeam.i             ; cursor del ratón actual es el de texto
@@ -147,9 +148,14 @@ EndProcedure
 ; Aplica mayúsculas/minúsculas, solo dígitos y quita saltos de línea
 Procedure.s EditFilterText(*g.RadGadget, *e.RadEdit, s$, InsertPos)
   Protected Result$, c$, i, n
-  s$ = ReplaceString(s$, #CRLF$, " ")
-  s$ = ReplaceString(s$, #LF$, " ")
-  s$ = ReplaceString(s$, #CR$, " ")
+  If *e\MultiLine
+    s$ = ReplaceString(s$, #CRLF$, #LF$)
+    s$ = ReplaceString(s$, #CR$, #LF$)
+  Else
+    s$ = ReplaceString(s$, #CRLF$, " ")
+    s$ = ReplaceString(s$, #LF$, " ")
+    s$ = ReplaceString(s$, #CR$, " ")
+  EndIf
   Select *e\CaseMode
     Case 1 : s$ = UCase(s$)
     Case 2 : s$ = LCase(s$)
