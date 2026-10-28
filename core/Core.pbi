@@ -69,6 +69,7 @@ Enumeration RadType
   #RadType_Calendar
   #RadType_Date
   #RadType_Editor
+  #RadType_Image
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
@@ -158,6 +159,12 @@ Structure RadGadget
   SetItemImage.ProtoSetItemImage
   GetItemColor.ProtoGetItemColor
   Icon.RadIcon
+  ; doble clic: el sistema manda clic, doble clic y otro clic al soltar; los
+  ; gadgets que avisan del doble clic (DoubleAware) no pasan ese último clic
+  DoubleAware.i
+  SkipLeftTime.i
+  SkipRightTime.i
+  Suppressed.i        ; el evento actual no debe llegar al programa
 EndStructure
 
 Global NewMap Gadgets.i()       ; Str(número de gadget) -> *RadGadget
@@ -694,6 +701,19 @@ Procedure CanvasEventHandler()
   If IsRadPosted() : ProcedureReturn : EndIf     ; enviado por el propio Radget
 
   *g\Window = EventWindow()
+  *g\Suppressed = #False
+  If *g\DoubleAware
+    Select Type
+      Case #PB_EventType_LeftDoubleClick  : *g\SkipLeftTime = ElapsedMilliseconds()
+      Case #PB_EventType_RightDoubleClick : *g\SkipRightTime = ElapsedMilliseconds()
+      Case #PB_EventType_LeftClick
+        If *g\SkipLeftTime And ElapsedMilliseconds() - *g\SkipLeftTime < 600 : *g\Suppressed = #True : EndIf
+        *g\SkipLeftTime = 0
+      Case #PB_EventType_RightClick
+        If *g\SkipRightTime And ElapsedMilliseconds() - *g\SkipRightTime < 600 : *g\Suppressed = #True : EndIf
+        *g\SkipRightTime = 0
+    EndSelect
+  EndIf
   ; la rueda sobre un gadget que no la usa pasa al ScrollArea que lo contiene
   If Type = #PB_EventType_MouseWheel And WheelUser(*g) = #False
     *a = *g\Parent
@@ -926,6 +946,9 @@ Procedure.i RadEventType()
       ProcedureReturn #RadEventType_Ignored     ; partes de gadgets compuestos
     EndIf
     *g = GetRad(EventGadget())
+    If *g And *g\Suppressed And IsRadPosted() = #False
+      ProcedureReturn #RadEventType_Ignored     ; clic que sigue a un doble clic
+    EndIf
     If *g And *g\Filter
       ProcedureReturn *g\Filter(*g, Type)
     EndIf

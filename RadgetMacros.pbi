@@ -87,6 +87,14 @@ Macro EditorGadget(Gadget, x, y, Width, Height, Flags = 0)
   Radget::RadEditorGadget(Gadget, x, y, Width, Height, Flags)
 EndMacro
 
+Macro ImageGadget(Gadget, x, y, Width, Height, Image, Flags = 0)
+  Radget::RadImageGadget(Gadget, x, y, Width, Height, Image, Flags)
+EndMacro
+
+Macro GadgetToolTip(Gadget, Text)
+  Radget::RadGadgetToolTip(Gadget, Text)
+EndMacro
+
 Macro ListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags = 0)
   Radget::RadListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags)
 EndMacro

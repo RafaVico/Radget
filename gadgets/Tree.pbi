@@ -787,6 +787,7 @@ Procedure.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
   Protected *g.RadTree = AllocateStructure(RadTree), Result, Sb
   If *g = 0 : ProcedureReturn 0 : EndIf
   *g\Type             = #RadType_Tree
+  *g\DoubleAware = #True
   *g\Flags            = Flags
   *g\State            = -1
   *g\HoverRow         = -1

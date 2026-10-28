@@ -626,6 +626,7 @@ Procedure.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
   Protected *g.RadListView = AllocateStructure(RadListView), Result, Sb
   If *g = 0 : ProcedureReturn 0 : EndIf
   *g\Type         = #RadType_ListView
+  *g\DoubleAware = #True
   *g\Flags        = Flags
   *g\Focusable    = #True
   *g\Focus        = -1

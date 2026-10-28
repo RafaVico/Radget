@@ -235,6 +235,12 @@ DeclareModule Radget
   ; Editor: ver gadgets/Editor.pbi
   Declare.i RadEditorGadget(Gadget, x, y, Width, Height, Flags = 0)
 
+  ; Image: ver gadgets/Image.pbi
+  Declare.i RadImageGadget(Gadget, x, y, Width, Height, ImageID, Flags = 0)
+  #RadImage_Fit = $5AD5         ; atributo: ajustar la imagen al gadget
+  #RadListIcon_IconSize = $5AD6 ; atributo: tamaño de los iconos grandes del ListIcon
+  Declare   RadGadgetToolTip(Gadget, Text$)
+
   ; TrackBar: atributos propios (Set/GetGadgetAttribute, #True/#False)
   #RadTrackBar_ShowValue = $5AD2
   #RadTrackBar_Thin      = $5AD3
@@ -287,6 +293,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Calendar.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Date.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Editor.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Image.pbi"
 
 EndModule
 

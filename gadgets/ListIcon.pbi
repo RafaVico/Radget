@@ -1,5 +1,5 @@
 ﻿;==============================================================================
-; Radget - RadListIconGadget (modo informe)
+; Radget - RadListIconGadget
 ;------------------------------------------------------------------------------
 ; RadListIconGadget(#Gadget, x, y, Ancho, Alto, Título$, AnchoTítulo [, Flags])
 ;   #PB_ListIcon_CheckBoxes          casilla en la primera columna
@@ -9,6 +9,13 @@
 ;   #PB_ListIcon_GridLines           líneas de rejilla
 ;   #PB_ListIcon_AlwaysShowSelection (la selección se ve siempre en Radget)
 ;   #PB_ListIcon_HeaderDragDrop      (se acepta; pendiente)
+; Modo (Set/GetGadgetAttribute #PB_ListIcon_DisplayMode): #PB_ListIcon_Report
+;   (por defecto), #PB_ListIcon_LargeIcon (icono grande con el texto debajo),
+;   #PB_ListIcon_SmallIcon y #PB_ListIcon_List (icono pequeño y texto, en
+;   rejilla). En los modos de iconos se ve la primera columna, sin cabecera ni
+;   casillas; las flechas se mueven por la rejilla. SmallIcon llena por filas
+;   (desplazamiento vertical); List llena por columnas (desplazamiento horizontal).
+; Atributo propio #RadListIcon_IconSize: tamaño de los iconos grandes (32 por defecto).
 ; Columnas: AddGadgetColumn / RemoveGadgetColumn; ancho con
 ;   Set/GetGadgetItemAttribute(#G, 0, #PB_ListIcon_ColumnWidth, Ancho, Columna);
 ;   título con SetGadgetItemText(#G, -1, Título$, Columna).
@@ -68,17 +75,38 @@ Structure RadListIcon Extends RadGadget
   ResizeStartX.d
   ResizeStartW.i
   CursorMode.i
+  Mode.i              ; #PB_ListIcon_Report (por defecto) / _LargeIcon / _SmallIcon / _List
+  LargeSize.i         ; tamaño de los iconos grandes (#RadListIcon_IconSize)
 EndStructure
 
 #IconMinColumn = 20
 
 ;--- Geometría -----------------------------------------------------------------
 
+; Modos de iconos (rejilla): LargeIcon = icono grande con el texto debajo;
+; SmallIcon / List = icono pequeño con el texto al lado, en columnas
+Procedure.i IconGridMode(*g.RadListIcon)
+  ProcedureReturn Bool(*g\Mode <> #PB_ListIcon_Report)
+EndProcedure
+
+Procedure.i IconIsList(*g.RadListIcon)
+  ProcedureReturn Bool(*g\Mode = #PB_ListIcon_List)
+EndProcedure
+
+Procedure.d IconTileW(*g.RadListIcon, *t.RadTheme)
+  Protected lh.d = GadgetLineHeight(*g, *t)
+  If *g\Mode = #PB_ListIcon_LargeIcon : ProcedureReturn Round(MaxD(lh * 6, *g\LargeSize + 44), #PB_Round_Nearest) : EndIf
+  ProcedureReturn Round(MaxD(lh * 11, 140), #PB_Round_Nearest)
+EndProcedure
+
 Procedure.d IconRowHeight(*g.RadListIcon, *t.RadTheme)
-  ProcedureReturn Round(GadgetLineHeight(*g, *t) + 6, #PB_Round_Nearest)
+  Protected lh.d = GadgetLineHeight(*g, *t)
+  If *g\Mode = #PB_ListIcon_LargeIcon : ProcedureReturn Round(*g\LargeSize + 2 * lh + 20, #PB_Round_Nearest) : EndIf
+  ProcedureReturn Round(lh + 6, #PB_Round_Nearest)
 EndProcedure
 
 Procedure.d IconHeaderHeight(*g.RadListIcon, *t.RadTheme)
+  If IconGridMode(*g) : ProcedureReturn 0 : EndIf
   ProcedureReturn IconRowHeight(*g, *t) + 2
 EndProcedure
 
@@ -88,6 +116,7 @@ EndProcedure
 
 Procedure.i IconTotalWidth(*g.RadListIcon)
   Protected w
+  If IconGridMode(*g) : ProcedureReturn 0 : EndIf
   ForEach *g\Columns()
     w = w + *g\Columns()\Width
   Next
@@ -107,22 +136,53 @@ Procedure IconInner(*g.RadListIcon, *W.Double, *H.Double)
   If *g\HVisible : *H\d = *H\d - *g\ScrollW : EndIf
 EndProcedure
 
+; Elementos por "carril": en la rejilla (iconos grandes / pequeños) un carril es
+; una fila y esto es el número de columnas; en el modo Lista un carril es una
+; columna (se llena de arriba abajo y se desplaza en horizontal) y esto es el
+; número de filas. En informe, 1.
+Procedure.i IconGridCols(*g.RadListIcon)
+  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*t), W.d = GadgetWidth(*g\Gadget) - 2 * bw - 2
+  Protected H.d = GadgetHeight(*g\Gadget) - 2 * bw - 2
+  If IconGridMode(*g) = #False : ProcedureReturn 1 : EndIf
+  If IconIsList(*g)
+    If *g\HVisible : H = H - *g\ScrollW : EndIf
+    ProcedureReturn MaxI(Round(H / IconRowHeight(*g, *t), #PB_Round_Down), 1)
+  EndIf
+  If *g\VVisible : W = W - *g\ScrollW : EndIf
+  ProcedureReturn MaxI(Round(W / IconTileW(*g, *t), #PB_Round_Down), 1)
+EndProcedure
+
+Procedure.i IconRowsTotal(*g.RadListIcon)
+  Protected n = ListSize(*g\Items()), Cols = IconGridCols(*g)
+  If Cols <= 1 : ProcedureReturn n : EndIf
+  ProcedureReturn (n + Cols - 1) / Cols
+EndProcedure
+
+; Fila (de la rejilla o del informe) de un elemento
+Procedure.i IconRowOf(*g.RadListIcon, Item)
+  Protected Cols = IconGridCols(*g)
+  If Cols <= 1 : ProcedureReturn Item : EndIf
+  ProcedureReturn (Item - Item % Cols) / Cols
+EndProcedure
+
 Procedure.i IconVisibleRows(*g.RadListIcon)
   Protected W.d, H.d, *t.RadTheme = ThemeOf(*g)
   IconInner(*g, @W, @H)
+  If IconIsList(*g) : ProcedureReturn MaxI(Round(W / IconTileW(*g, *t), #PB_Round_Down), 1) : EndIf
   ProcedureReturn MaxI(Round(H / IconRowHeight(*g, *t), #PB_Round_Down), 1)
 EndProcedure
 
 Procedure IconClamp(*g.RadListIcon)
   Protected W.d, H.d
   IconInner(*g, @W, @H)
-  *g\Top     = ClampI(*g\Top, 0, MaxI(ListSize(*g\Items()) - IconVisibleRows(*g), 0))
+  *g\Top     = ClampI(*g\Top, 0, MaxI(IconRowsTotal(*g) - IconVisibleRows(*g), 0))
   *g\ScrollX = ClampI(*g\ScrollX, 0, MaxI(IconTotalWidth(*g) - Round(W, #PB_Round_Down), 0))
 EndProcedure
 
 Procedure IconEnsureVisible(*g.RadListIcon, Item)
   Protected Rows = IconVisibleRows(*g)
   If Item < 0 : ProcedureReturn : EndIf
+  Item = IconRowOf(*g, Item)
   If Item < *g\Top : *g\Top = Item : EndIf
   If Item >= *g\Top + Rows : *g\Top = Item - Rows + 1 : EndIf
   IconClamp(*g)
@@ -219,7 +279,8 @@ Procedure IconVNotify(*g.RadListIcon, State)
 EndProcedure
 
 Procedure IconHNotify(*g.RadListIcon, State)
-  *g\ScrollX = State : IconClamp(*g) : DrawOne(*g)
+  If IconIsList(*g) : *g\Top = State : Else : *g\ScrollX = State : EndIf
+  IconClamp(*g) : DrawOne(*g)
 EndProcedure
 
 Procedure IconSetBarHidden(*s.RadScrollBar, Hidden)
@@ -232,9 +293,23 @@ EndProcedure
 Procedure IconLayout(*g.RadListIcon)
   Protected *t.RadTheme = ThemeOf(*g), bw = Round(IconBorder(*t), #PB_Round_Up)
   Protected gx = GadgetX(*g\Gadget), gy = GadgetY(*g\Gadget), gw = GadgetWidth(*g\Gadget), gh = GadgetHeight(*g\Gadget)
-  Protected n = ListSize(*g\Items()), Total = IconTotalWidth(*g), RowH.d = IconRowHeight(*g, *t)
+  Protected n = IconRowsTotal(*g), Total = IconTotalWidth(*g), RowH.d = IconRowHeight(*g, *t)
   Protected HeadH.d = IconHeaderHeight(*g, *t), AvailW.d, AvailH.d, Rows, W.d, H.d, HB, VB
   If *g\VScroll = 0 Or *g\HScroll = 0 : ProcedureReturn : EndIf
+
+  ; modo Lista: columnas que se desplazan en horizontal
+  If IconIsList(*g)
+    *g\VVisible = #False
+    *g\HVisible = #False
+    *g\HVisible = Bool(IconRowsTotal(*g) > IconVisibleRows(*g))
+    IconClamp(*g)
+    IconSetBarHidden(*g\VScroll, #True)
+    *g\HScroll\Minimum = 0 : *g\HScroll\Maximum = MaxI(IconRowsTotal(*g) - 1, 0)
+    *g\HScroll\PageLength = IconVisibleRows(*g) : *g\HScroll\State = *g\Top
+    PlaceGadget(*g\HScroll\Gadget, gx + bw, gy + gh - bw - *g\ScrollW, gw - 2 * bw, *g\ScrollW)
+    IconSetBarHidden(*g\HScroll, Bool(*g\HVisible = #False Or *g\Hidden))
+    ProcedureReturn
+  EndIf
 
   ; ¿hacen falta las barras? (una puede provocar la otra)
   AvailW = gw - 2 * bw - 2
@@ -287,6 +362,145 @@ Procedure.d IconCheckSize(*g.RadListIcon, *t.RadTheme, RowH.d)
   ProcedureReturn MinD(RowH - 6, Round(GadgetLineHeight(*g, *t) * 0.85, #PB_Round_Nearest))
 EndProcedure
 
+; Rejilla de iconos (LargeIcon / SmallIcon / List)
+Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
+  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border
+  Protected x0.d, y0.d, x1.d, y1.d, Cols = IconGridCols(*g), tw.d, th.d = IconRowHeight(*g, *t), i, n, Col, RowN
+  Protected tx.d, ty.d, s.d, Fill, Color, TextColor, Active, Selected, Alpha = 255, k.d, iw.d, ih.d, Large, Line, lh.d, IsList
+  Protected NewList Lines.s()
+
+  DrawBackground(ParentBack(*g), Width, Height)
+  If *g\Disabled
+    Field = *t\Color[#RadColor_ControlDisabled] : Border = *t\Color[#RadColor_BorderDisabled]
+    TextColor = *t\Color[#RadColor_TextDisabled] : Alpha = 110
+  Else
+    Field = *t\Color[#RadColor_Field]
+    If *g\BackColor <> -1 : Field = *g\BackColor : EndIf
+    If *g\Focused : Border = *t\Color[#RadColor_FocusRing] : ElseIf *g\Hover : Border = *t\Color[#RadColor_BorderHover] : Else : Border = *t\Color[#RadColor_Border] : EndIf
+    TextColor = GadgetTextColor(*g, *t)
+  EndIf
+  DrawRoundBox(0, 0, Width, Height, r, Field, Border, bw)
+
+  x0 = bw + 1 : y0 = bw + 1 : x1 = Width - bw - 1 : y1 = Height - bw - 1
+  If *g\VVisible : x1 = x1 - *g\ScrollW : EndIf
+  If *g\HVisible : y1 = y1 - *g\ScrollW : EndIf
+  If x1 <= x0 Or y1 <= y0 : ProcedureReturn : EndIf
+  IsList = IconIsList(*g)
+  If IsList : tw = IconTileW(*g, *t) : Else : tw = (x1 - x0) / Cols : EndIf
+  Large = Bool(*g\Mode = #PB_ListIcon_LargeIcon)
+  Active = Bool(*g\Focused And *g\Disabled = #False)
+  IconClipBegin(x0, y0, x1, y1)
+  ApplyFont(*g, *t)
+  lh = LineHeight()
+  n = ListSize(*g\Items())
+  i = *g\Top * Cols
+  If i < n And SelectElement(*g\Items(), i)
+    Repeat
+      Col = i % Cols : RowN = (i - Col) / Cols - *g\Top
+      If IsList
+        ; carril = columna: RowN es la columna visible y Col la fila
+        tx = x0 + RowN * tw : ty = y0 + Col * th
+        If tx >= x1 : Break : EndIf
+      Else
+        tx = x0 + Col * tw : ty = y0 + RowN * th
+        If ty >= y1 : Break : EndIf
+      EndIf
+      Selected = *g\Items()\Selected
+      ; fondo
+      If ShapePass()
+        Fill = -1
+        If Selected
+          If Active : Fill = *t\Color[#RadColor_Accent] : Else : Fill = *t\Color[#RadColor_ControlPressed] : EndIf
+        ElseIf i = *g\HoverItem And *g\Disabled = #False
+          Fill = *t\Color[#RadColor_ControlHover]
+        ElseIf *g\Items()\Back <> -1
+          Fill = *g\Items()\Back
+          If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf
+        EndIf
+        If Fill <> -1
+          VectorSourceColor(Fill)
+          PathRoundBox(tx + 2, ty + 2, tw - 4, th - 4, MinD(r, 6))
+          FillPath()
+        EndIf
+        If *g\Focused And i = *g\Focus And IconMulti(*g) And *g\Disabled = #False
+          VectorSourceColor(*t\Color[#RadColor_Text])
+          PathRoundBox(tx + 2.5, ty + 2.5, tw - 5, th - 5, MinD(r, 6))
+          DashPath(1, 2)
+        EndIf
+      EndIf
+      Color = TextColor
+      If *g\Items()\Front <> -1 And *g\Disabled = #False : Color = *g\Items()\Front : EndIf
+      If Selected And Active : Color = *t\Color[#RadColor_AccentText] : EndIf
+      If Large
+        ; icono grande (se amplía si hace falta) y texto debajo en dos líneas como mucho
+        s = *g\LargeSize
+        If *g\Items()\ImageID And ShapePass()
+          iw = s : ih = s
+          If *g\Items()\ImageW > 0 And *g\Items()\ImageH > 0
+            k = MinD(s / *g\Items()\ImageW, s / *g\Items()\ImageH)
+            iw = *g\Items()\ImageW * k : ih = *g\Items()\ImageH * k
+          EndIf
+          MovePathCursor(tx + (tw - iw) / 2, ty + 8 + (s - ih) / 2)
+          DrawVectorImage(*g\Items()\ImageID, Alpha, iw, ih)
+        EndIf
+        ClearList(Lines())
+        WrapText(*g\Items()\Cols(0), tw - 10, Lines())
+        Line = 0
+        ForEach Lines()
+          If Line = 1 And ListSize(Lines()) > 2
+            DrawTextBox(FitText(Lines() + "…", tw - 10), tx + 5, ty + 12 + s + lh, tw - 10, lh, #RadAlign_Center, Color)
+          Else
+            DrawTextBox(Lines(), tx + 5, ty + 12 + s + Line * lh, tw - 10, lh, #RadAlign_Center, Color)
+          EndIf
+          Line + 1
+          If Line >= 2 : Break : EndIf
+        Next
+      Else
+        s = MinD(16, th - 4)
+        If *g\Items()\ImageID
+          DrawImageFit(*g\Items()\ImageID, *g\Items()\ImageW, *g\Items()\ImageH, tx + 6, ty + (th - s) / 2, s, s, Alpha)
+        EndIf
+        DrawTextBox(*g\Items()\Cols(0), tx + 6 + s + 6, ty, tw - s - 18, th, #RadAlign_Left, Color)
+      EndIf
+      i + 1
+    Until NextElement(*g\Items()) = 0
+  EndIf
+  IconClipEnd()
+EndProcedure
+
+Procedure.i IconGridItemAtMouse(*g.RadListIcon, Clamp)
+  Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*t), Cols = IconGridCols(*g), n = ListSize(*g\Items())
+  Protected x0.d = bw + 1, y0.d = bw + 1, x1.d = *g\Width - bw - 1, tw.d, th.d = IconRowHeight(*g, *t), c, r, Item
+  Protected mx.d = CanvasMouseX(*g), my.d = CanvasMouseY(*g)
+  If *g\VVisible : x1 = x1 - *g\ScrollW : EndIf
+  If IconIsList(*g)
+    ; columna (carril) y fila dentro de ella
+    tw = IconTileW(*g, *t)
+    r = Round((mx - x0) / tw, #PB_Round_Down) + *g\Top
+    c = Round((my - y0) / th, #PB_Round_Down)
+    If Clamp
+      c = ClampI(c, 0, Cols - 1)
+      ProcedureReturn ClampI(r * Cols + c, 0, n - 1)
+    EndIf
+    If MouseInside(*g) = #False Or mx < x0 Or my < y0 Or c < 0 Or c >= Cols : ProcedureReturn -1 : EndIf
+    If *g\HVisible And my >= *g\Height - bw - *g\ScrollW : ProcedureReturn -1 : EndIf
+    Item = r * Cols + c
+    If Item < 0 Or Item >= n : ProcedureReturn -1 : EndIf
+    ProcedureReturn Item
+  EndIf
+  tw = (x1 - x0) / Cols
+  c = Round((mx - x0) / tw, #PB_Round_Down)
+  r = Round((my - y0) / th, #PB_Round_Down) + *g\Top
+  If Clamp
+    c = ClampI(c, 0, Cols - 1)
+    ProcedureReturn ClampI(r * Cols + c, 0, n - 1)
+  EndIf
+  If MouseInside(*g) = #False Or mx < x0 Or mx >= x1 Or my < y0 Or c < 0 Or c >= Cols : ProcedureReturn -1 : EndIf
+  Item = r * Cols + c
+  If Item < 0 Or Item >= n : ProcedureReturn -1 : EndIf
+  ProcedureReturn Item
+EndProcedure
+
 Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g), IconAlpha = 255
   Protected bw.d = IconBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border
@@ -295,6 +509,7 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   Protected Item, c, Selected, Fill, Color, TextColor, Active, Full, cs.d, IconS.d, Total
   Protected Text$, Grid = Bool(*g\Flags & #PB_ListIcon_GridLines), Checks = Bool(*g\Flags & #PB_ListIcon_CheckBoxes)
 
+  If IconGridMode(*g) : IconGridDraw(*g, Width, Height) : ProcedureReturn : EndIf
   Full = Bool(*g\Flags & #PB_ListIcon_FullRowSelect)
   Active = Bool(*g\Focused And *g\Disabled = #False)
   Total = IconTotalWidth(*g)
@@ -496,8 +711,11 @@ Procedure.i IconInHeader(*g.RadListIcon)
 EndProcedure
 
 Procedure.i IconItemAtMouse(*g.RadListIcon, Clamp = #False)
-  Protected *t.RadTheme = ThemeOf(*g), y.d = CanvasMouseY(*g) - IconBorder(*t) - 1 - IconHeaderHeight(*g, *t)
-  Protected Item = *g\Top + Round(y / IconRowHeight(*g, *t), #PB_Round_Down), n = ListSize(*g\Items())
+  Protected *t.RadTheme, y.d, Item, n
+  If IconGridMode(*g) : ProcedureReturn IconGridItemAtMouse(*g, Clamp) : EndIf
+  *t = ThemeOf(*g)
+  y = CanvasMouseY(*g) - IconBorder(*t) - 1 - IconHeaderHeight(*g, *t)
+  Item = *g\Top + Round(y / IconRowHeight(*g, *t), #PB_Round_Down) : n = ListSize(*g\Items())
   If Clamp : ProcedureReturn ClampI(Item, 0, n - 1) : EndIf
   If y < 0 Or Item >= n Or MouseInside(*g) = #False : ProcedureReturn -1 : EndIf
   If *g\VVisible And CanvasMouseX(*g) >= *g\Width - IconBorder(*t) - *g\ScrollW : ProcedureReturn -1 : EndIf
@@ -508,7 +726,7 @@ EndProcedure
 ; ¿Está el ratón sobre la casilla del elemento?
 Procedure.i IconOnCheckBox(*g.RadListIcon)
   Protected *t.RadTheme = ThemeOf(*g), x.d, cs.d
-  If (*g\Flags & #PB_ListIcon_CheckBoxes) = 0 : ProcedureReturn #False : EndIf
+  If (*g\Flags & #PB_ListIcon_CheckBoxes) = 0 Or IconGridMode(*g) : ProcedureReturn #False : EndIf
   cs = IconCheckSize(*g, *t, IconRowHeight(*g, *t))
   x = CanvasMouseX(*g) - (IconBorder(*t) + 1 - *g\ScrollX + 6)
   ProcedureReturn Bool(x >= -2 And x <= cs + 2)
@@ -546,7 +764,7 @@ Procedure.i ListIconFilter(*g.RadListIcon, Type)
 EndProcedure
 
 Procedure ListIconEvent(*g.RadListIcon, Type)
-  Protected Item, Mods, Shift, Ctrl, Key, Rows, c, x.d, w
+  Protected Item, Mods, Shift, Ctrl, Key, Rows, c, x.d, w, Cols
   Mods  = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Modifiers)
   Shift = Bool(Mods & #PB_Canvas_Shift)
   CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
@@ -640,18 +858,33 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
     Case #PB_EventType_KeyDown
       Key  = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
       Rows = IconVisibleRows(*g)
+      Cols = IconGridCols(*g)
       Item = -2
       Select Key
-        Case #PB_Shortcut_Up       : Item = *g\Focus - 1
-        Case #PB_Shortcut_Down     : Item = *g\Focus + 1
-        Case #PB_Shortcut_PageUp   : Item = *g\Focus - Rows + 1
-        Case #PB_Shortcut_PageDown : Item = *g\Focus + Rows - 1
+        Case #PB_Shortcut_Up
+          If IconIsList(*g) : Item = *g\Focus - 1 : Else : Item = *g\Focus - Cols : EndIf
+        Case #PB_Shortcut_Down
+          If IconIsList(*g) : Item = *g\Focus + 1 : Else : Item = *g\Focus + Cols : EndIf
+        Case #PB_Shortcut_PageUp   : Item = *g\Focus - (Rows - 1) * Cols
+        Case #PB_Shortcut_PageDown : Item = *g\Focus + (Rows - 1) * Cols
         Case #PB_Shortcut_Home     : Item = 0
         Case #PB_Shortcut_End      : Item = ListSize(*g\Items()) - 1
         Case #PB_Shortcut_Left
-          *g\ScrollX = *g\ScrollX - 40 : IconClamp(*g) : Redraw(*g)
+          If IconIsList(*g)
+            Item = *g\Focus - Cols
+          ElseIf IconGridMode(*g)
+            Item = *g\Focus - 1
+          Else
+            *g\ScrollX = *g\ScrollX - 40 : IconClamp(*g) : Redraw(*g)
+          EndIf
         Case #PB_Shortcut_Right
-          *g\ScrollX = *g\ScrollX + 40 : IconClamp(*g) : Redraw(*g)
+          If IconIsList(*g)
+            Item = *g\Focus + Cols
+          ElseIf IconGridMode(*g)
+            Item = *g\Focus + 1
+          Else
+            *g\ScrollX = *g\ScrollX + 40 : IconClamp(*g) : Redraw(*g)
+          EndIf
         Case #PB_Shortcut_Space
           If *g\Flags & #PB_ListIcon_CheckBoxes
             IconToggleCheck(*g, *g\Focus)
@@ -830,7 +1063,21 @@ EndProcedure
 
 Procedure.i ListIconGetAttribute(*g.RadListIcon, Attribute)
   If Attribute = #PB_ListIcon_ColumnCount : ProcedureReturn IconColumnCount(*g) : EndIf
+  If Attribute = #PB_ListIcon_DisplayMode : ProcedureReturn *g\Mode : EndIf
+  If Attribute = #RadListIcon_IconSize : ProcedureReturn *g\LargeSize : EndIf
   ProcedureReturn 0
+EndProcedure
+
+; #PB_ListIcon_DisplayMode: #PB_ListIcon_Report, _LargeIcon, _SmallIcon, _List
+Procedure ListIconSetAttribute(*g.RadListIcon, Attribute, Value)
+  If Attribute = #PB_ListIcon_DisplayMode
+    Select Value
+      Case #PB_ListIcon_LargeIcon, #PB_ListIcon_SmallIcon, #PB_ListIcon_List, #PB_ListIcon_Report
+        If Value <> *g\Mode : *g\Mode = Value : *g\Top = 0 : *g\ScrollX = 0 : *g\VVisible = #False : *g\HVisible = #False : EndIf
+    EndSelect
+  ElseIf Attribute = #RadListIcon_IconSize
+    *g\LargeSize = ClampI(Value, 16, 256)
+  EndIf
 EndProcedure
 
 Procedure.i ListIconAddColumn(*g.RadListIcon, Position, Title$, Width)
@@ -922,6 +1169,7 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
   Protected *g.RadListIcon = AllocateStructure(RadListIcon), Result, Sb
   If *g = 0 : ProcedureReturn 0 : EndIf
   *g\Type          = #RadType_ListIcon
+  *g\DoubleAware = #True
   *g\Flags         = Flags
   *g\Focusable     = #True
   *g\Focus         = -1
@@ -931,6 +1179,8 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
   *g\ResizeCol     = -1
   *g\ClickedColumn = -1
   *g\ScrollW       = 14
+  *g\Mode          = #PB_ListIcon_Report
+  *g\LargeSize     = 32
   AddElement(*g\Columns())
   *g\Columns()\Title$ = Title$
   *g\Columns()\Width  = TitleWidth
@@ -941,6 +1191,7 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
   *g\SetState         = @ListIconSetState()
   *g\GetState         = @ListIconGetState()
   *g\GetAttribute     = @ListIconGetAttribute()
+  *g\SetAttribute     = @ListIconSetAttribute()
   *g\AddItem          = @ListIconAddItem()
   *g\RemoveItem       = @ListIconRemoveItem()
   *g\ClearItems       = @ListIconClearItems()
