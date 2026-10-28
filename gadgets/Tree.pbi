@@ -59,6 +59,7 @@ Structure RadTree Extends RadGadget
   VisDirty.i          ; hay que rehacer las filas visibles (abrir / cerrar)
   Top.i               ; primera fila visible
   HoverRow.i
+  Fade.RadFade        ; resaltado bajo el ratón (aparece y se desvanece)
   ClickPart.i
   DoubleValid.i
   SoftSelect.i
@@ -266,7 +267,8 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
   Protected bw.d = TreeBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border, BorderWidth.d
   Protected RowH.d = TreeRowHeight(*g, *t), x0.d, y0.d, x1.d, y1.d, y.d, Row, *it.RadTreeItem
   Protected x.d, k, Fill, Color, TextColor, Selected, Active, cs.d, IconS.d, tx.d, Avail.d
-  Protected bwid.d, bx.d, BadgeColor, Guide, Accent
+  Protected bwid.d, bx.d, BadgeColor, Guide, Accent, ha.d
+  If *g\Disabled : AnimFade(*g, @*g\Fade, -1) : Else : AnimFade(*g, @*g\Fade, *g\HoverRow) : EndIf
 
   TreeEnsure(*g)
   DrawBackground(ParentBack(*g), Width, Height)
@@ -327,11 +329,16 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
         Else
           Fill = *t\Color[#RadColor_ControlPressed]
         EndIf
-      ElseIf Row = *g\HoverRow And *g\Disabled = #False
-        Fill = *t\Color[#RadColor_ControlHover]
       ElseIf *it\Back <> -1
         Fill = *it\Back
         If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf
+      EndIf
+      ha = 0
+      If Selected = #False
+        ha = AnimFadeOf(@*g\Fade, Row)
+        If ha > 0.01
+          If Fill = -1 : Fill = FadeColor(*t\Color[#RadColor_ControlHover], ha) : Else : Fill = ColorLerp(Fill, *t\Color[#RadColor_ControlHover], ha) : EndIf
+        EndIf
       EndIf
       If Fill <> -1
         VectorSourceColor(Fill)
@@ -794,6 +801,8 @@ Procedure.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\Focusable        = #True
   *g\Dirty            = #True
   *g\Draw             = @TreeDraw()
+  *g\Animated         = #True
+  *g\AnimOwn         = #True
   *g\OnEvent          = @TreeEvent()
   *g\Layout           = @TreeLayout()
   *g\Filter           = @TreeFilter()

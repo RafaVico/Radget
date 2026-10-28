@@ -53,11 +53,6 @@ Procedure IndicatorColors(*g.RadGadget, *t.RadTheme, On, *Fill.Integer, *Border.
   EndIf
 EndProcedure
 
-; Color con la opacidad multiplicada por f (0..1)
-Procedure.i FadeColor(Color, f.d)
-  ProcedureReturn RGBA(Red(Color), Green(Color), Blue(Color), Alpha(Color) * ClampD(f, 0, 1))
-EndProcedure
-
 ; Alineación del texto según los flags de CheckBox
 Procedure.i CheckBoxAlign(Flags)
   If Flags & #PB_CheckBox_Right  : ProcedureReturn #RadAlign_Right  : EndIf

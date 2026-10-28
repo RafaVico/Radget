@@ -60,6 +60,7 @@ Structure RadListIcon Extends RadGadget
   Focus.i
   Anchor.i
   HoverItem.i
+  Fade.RadFade        ; resaltado bajo el ratón (aparece y se desvanece)
   HoverCol.i          ; columna de la cabecera bajo el ratón
   PressCol.i          ; columna de la cabecera pulsada
   ClickedColumn.i
@@ -366,7 +367,7 @@ EndProcedure
 Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g), bw.d = IconBorder(*t), r.d = *t\Value[#RadValue_Radius], Field, Border
   Protected x0.d, y0.d, x1.d, y1.d, Cols = IconGridCols(*g), tw.d, th.d = IconRowHeight(*g, *t), i, n, Col, RowN
-  Protected tx.d, ty.d, s.d, Fill, Color, TextColor, Active, Selected, Alpha = 255, k.d, iw.d, ih.d, Large, Line, lh.d, IsList
+  Protected tx.d, ty.d, s.d, Fill, Color, TextColor, Active, Selected, Alpha = 255, k.d, iw.d, ih.d, Large, Line, lh.d, IsList, ha.d
   Protected NewList Lines.s()
 
   DrawBackground(ParentBack(*g), Width, Height)
@@ -411,11 +412,16 @@ Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
         Fill = -1
         If Selected
           If Active : Fill = *t\Color[#RadColor_Accent] : Else : Fill = *t\Color[#RadColor_ControlPressed] : EndIf
-        ElseIf i = *g\HoverItem And *g\Disabled = #False
-          Fill = *t\Color[#RadColor_ControlHover]
         ElseIf *g\Items()\Back <> -1
           Fill = *g\Items()\Back
           If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf
+        EndIf
+        ha = 0
+        If Selected = #False
+          ha = AnimFadeOf(@*g\Fade, i)
+          If ha > 0.01
+            If Fill = -1 : Fill = FadeColor(*t\Color[#RadColor_ControlHover], ha) : Else : Fill = ColorLerp(Fill, *t\Color[#RadColor_ControlHover], ha) : EndIf
+          EndIf
         EndIf
         If Fill <> -1
           VectorSourceColor(Fill)
@@ -507,7 +513,8 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   Protected RowH.d = IconRowHeight(*g, *t), HeadH.d = IconHeaderHeight(*g, *t)
   Protected x0.d, y0.d, x1.d, y1.d, ry0.d, cx.d, cw.d, y.d, tx.d, Pad.d = 6
   Protected Item, c, Selected, Fill, Color, TextColor, Active, Full, cs.d, IconS.d, Total
-  Protected Text$, Grid = Bool(*g\Flags & #PB_ListIcon_GridLines), Checks = Bool(*g\Flags & #PB_ListIcon_CheckBoxes)
+  Protected Text$, Grid = Bool(*g\Flags & #PB_ListIcon_GridLines), Checks = Bool(*g\Flags & #PB_ListIcon_CheckBoxes), ha.d
+  If *g\Disabled : AnimFade(*g, @*g\Fade, -1) : Else : AnimFade(*g, @*g\Fade, *g\HoverItem) : EndIf
 
   If IconGridMode(*g) : IconGridDraw(*g, Width, Height) : ProcedureReturn : EndIf
   Full = Bool(*g\Flags & #PB_ListIcon_FullRowSelect)
@@ -602,15 +609,20 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
         Fill = -1
         If Selected
           If Active : Fill = *t\Color[#RadColor_Accent] : Else : Fill = *t\Color[#RadColor_ControlPressed] : EndIf
-        ElseIf Item = *g\HoverItem And *g\Disabled = #False
-          Fill = *t\Color[#RadColor_ControlHover]
         ElseIf *g\Items()\Back <> -1
           Fill = *g\Items()\Back
           If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf   ; atenuado
         EndIf
+        ha = 0
+        If Selected = #False
+          ha = AnimFadeOf(@*g\Fade, Item)
+          If ha > 0.01
+            If Fill = -1 : Fill = FadeColor(*t\Color[#RadColor_ControlHover], ha) : Else : Fill = ColorLerp(Fill, *t\Color[#RadColor_ControlHover], ha) : EndIf
+          EndIf
+        EndIf
         If Fill <> -1
           VectorSourceColor(Fill)
-          If Full Or IconColumnCount(*g) = 0 Or (Selected = #False And Item <> *g\HoverItem)
+          If Full Or IconColumnCount(*g) = 0 Or (Selected = #False And ha <= 0.01)
             AddPathBox(x0, y, MaxD(Total - *g\ScrollX, x1 - x0), RowH)
           Else
             FirstElement(*g\Columns())
@@ -1185,6 +1197,8 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
   *g\Columns()\Title$ = Title$
   *g\Columns()\Width  = TitleWidth
   *g\Draw             = @ListIconDraw()
+  *g\Animated         = #True
+  *g\AnimOwn         = #True
   *g\OnEvent          = @ListIconEvent()
   *g\Layout           = @IconLayout()
   *g\Filter           = @ListIconFilter()

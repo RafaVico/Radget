@@ -147,7 +147,7 @@ RadSetGadgetAttribute(#Vel, #RadTrackBar_ShowValue, #True)       ; valor a la de
 
 ### Animaciones
 
-Botones, casillas, opciones, interruptores y barras de progreso cambian con transiciones suaves (ratón encima, pulsado, marcado, valor). El interruptor desliza su botón, la marca de la casilla aparece y se desvanece y el punto de la opción crece. `SetGadgetState(#Barra, #PB_ProgressBar_Unknown)` pone la barra en estado indeterminado, como el estándar.
+Botones, casillas, opciones, interruptores y barras de progreso cambian con transiciones suaves (ratón encima, pulsado, marcado, valor). El interruptor desliza su botón, la marca de la casilla aparece y se desvanece y el punto de la opción crece. En los segmentos y las pestañas (Pills / Underline) el elegido se desliza hasta el nuevo, y en listas, árboles, segmentos y pestañas el resaltado bajo el ratón aparece y se desvanece. `SetGadgetState(#Barra, #PB_ProgressBar_Unknown)` pone la barra en estado indeterminado, como el estándar.
 
 ```purebasic
 RadSetAnimations(#False)        ; todo al instante (el estado indeterminado sigue moviéndose)

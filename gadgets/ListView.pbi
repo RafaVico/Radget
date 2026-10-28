@@ -43,6 +43,7 @@ Structure RadListView Extends RadGadget
   Focus.i             ; elemento activo (cursor de teclado)
   Anchor.i            ; inicio de la selección con Mayús
   HoverItem.i
+  Fade.RadFade        ; resaltado bajo el ratón (aparece y se desvanece)
   Dragging.i
   DoubleValid.i
   *Scroll.RadScrollBar
@@ -175,7 +176,8 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected bw.d = ListBorder(*t), r.d = *t\Value[#RadValue_Radius], Border, Field, BorderWidth.d
   Protected RowH.d = ListRowHeight(*g, *t), x0.d, y0.d, x1.d, y1.d, y.d, Item, Fill, Color
-  Protected PadX.d = *t\Value[#RadValue_PaddingX] * 0.6, tx.d, IconS.d, Selected, IconAlpha = 255
+  Protected PadX.d = *t\Value[#RadValue_PaddingX] * 0.6, tx.d, IconS.d, Selected, IconAlpha = 255, ha.d
+  If *g\Disabled : AnimFade(*g, @*g\Fade, -1) : Else : AnimFade(*g, @*g\Fade, *g\HoverItem) : EndIf
 
   BorderWidth = bw
   If *g\Disabled : IconAlpha = 110 : EndIf
@@ -228,11 +230,16 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
           Else
             Fill = *t\Color[#RadColor_ControlPressed]
           EndIf
-        ElseIf Item = *g\HoverItem And *g\Disabled = #False
-          Fill = *t\Color[#RadColor_ControlHover]
         ElseIf *g\Items()\Back <> -1
           Fill = *g\Items()\Back
           If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf   ; atenuado
+        EndIf
+        ha = 0
+        If Selected = #False
+          ha = AnimFadeOf(@*g\Fade, Item)
+          If ha > 0.01
+            If Fill = -1 : Fill = FadeColor(*t\Color[#RadColor_ControlHover], ha) : Else : Fill = ColorLerp(Fill, *t\Color[#RadColor_ControlHover], ha) : EndIf
+          EndIf
         EndIf
         If Fill <> -1
           VectorSourceColor(Fill)
@@ -632,6 +639,8 @@ Procedure.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\Focus        = -1
   *g\HoverItem    = -1
   *g\Draw         = @ListViewDraw()
+  *g\Animated     = #True
+  *g\AnimOwn     = #True
   *g\OnEvent      = @ListViewEvent()
   *g\Layout       = @ListLayout()
   *g\Filter       = @ListViewFilter()

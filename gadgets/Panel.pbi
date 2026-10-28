@@ -36,6 +36,8 @@ Structure RadPanel Extends RadGadget
   HoverTab.i
   TabStyle.i          ; #RadTabs_Classic / _Pills / _Underline
   OpenBox.i           ; contenedor de la pestaña cuya lista se abrió al añadirla
+  Slide.RadSlide      ; indicador de la activa (Pills / Underline), deslizante
+  Fade.RadFade        ; resaltado de la pestaña bajo el ratón
 EndStructure
 
 Procedure.d PanelTabHeight(*g.RadPanel, *t.RadTheme)
@@ -74,7 +76,7 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected bw.d = MaxD(*t\Value[#RadValue_BorderWidth], 1), r.d = *t\Value[#RadValue_Radius]
   Protected th.d = PanelTabHeight(*g, *t), x.d, w.d, Total.d, Avail.d, k.d, i, Fill, Border, Color, Active
-  Protected PadX.d = 12, IconS.d, tw.d, ix.d
+  Protected PadX.d = 12, IconS.d, tw.d, ix.d, Hot, a.d, o.d
 
   DrawBackground(ParentBack(*g), Width, Height)
   If *g\Disabled : Border = *t\Color[#RadColor_BorderDisabled] : Else : Border = *t\Color[#RadColor_Border] : EndIf
@@ -99,51 +101,41 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
     x = x + *g\Tabs()\W
   Next
 
+  ; pestaña activa (indicador deslizante) y resaltado bajo el ratón
+  If *g\State >= 0 And *g\State < ListSize(*g\Tabs())
+    SelectElement(*g\Tabs(), *g\State)
+    AnimSlide(*g, @*g\Slide, *g\State, *g\Tabs()\X, *g\Tabs()\W)
+  Else
+    AnimSlide(*g, @*g\Slide, -1, 0, 0)
+  EndIf
+  Hot = *g\HoverTab
+  If *g\Disabled : Hot = -1 : EndIf
+  AnimFade(*g, @*g\Fade, Hot)
+
   i = 0
   ForEach *g\Tabs()
     x = *g\Tabs()\X : w = *g\Tabs()\W
     Active = Bool(i = *g\State)
+    a = AnimFadeOf(@*g\Fade, i)
     If ShapePass() And *g\TabStyle = #RadTabs_Pills
-      ; pastillas: la activa con un tono suave, las demás sin fondo
-      Fill = -1
-      If Active
-        Fill = MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 14)
-      ElseIf i = *g\HoverTab And *g\Disabled = #False
-        Fill = MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 7)
-      EndIf
-      If Fill <> -1
-        VectorSourceColor(Fill)
+      ; pastillas: resaltado suave bajo el ratón (la activa se dibuja después)
+      If a > 0.01 And Active = #False
+        VectorSourceColor(FadeColor(MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 7), a))
         PathRoundBox(x + 2, 3, w - 4, th - 7, r)
         FillPath()
       EndIf
-      If Active And *g\Focused And *g\Disabled = #False
-        VectorSourceColor(*t\Color[#RadColor_FocusRing])
-        PathRoundBox(x + 2.5, 3.5, w - 5, th - 8, r)
-        StrokePath(1.5)
-      EndIf
     ElseIf ShapePass() And *g\TabStyle = #RadTabs_Underline
-      ; subrayado: línea de acento bajo la activa
-      If Active Or (i = *g\HoverTab And *g\Disabled = #False)
-        If Active
-          If *g\Disabled : VectorSourceColor(Border) : Else : VectorSourceColor(*t\Color[#RadColor_Accent]) : EndIf
-        Else
-          VectorSourceColor(MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 25))
-        EndIf
+      ; subrayado tenue bajo el ratón (el de la activa se dibuja después)
+      If a > 0.01 And Active = #False
+        VectorSourceColor(FadeColor(MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 25), a))
         PathRoundBox(x + 6, th - bw - 2.5, w - 12, 2.5, 1.25)
         FillPath()
-      EndIf
-      If Active And *g\Focused And *g\Disabled = #False
-        VectorSourceColor(*t\Color[#RadColor_FocusRing])
-        PathRoundBox(x + 2.5, 2.5, w - 5, th - bw - 6, r)
-        StrokePath(1.5)
       EndIf
     ElseIf ShapePass()
       If Active
         Fill = ContentBack(*g)
-      ElseIf i = *g\HoverTab And *g\Disabled = #False
-        Fill = *t\Color[#RadColor_ControlHover]
       Else
-        Fill = *t\Color[#RadColor_Control]
+        Fill = ColorLerp(*t\Color[#RadColor_Control], *t\Color[#RadColor_ControlHover], a)
       EndIf
       ; pestaña con las esquinas superiores redondeadas
       MovePathCursor(x + bw / 2, th)
@@ -168,8 +160,14 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
       EndIf
     EndIf
     Color = GadgetTextColor(*g, *t)
-    If *g\TabStyle <> #RadTabs_Classic And Active = #False And *g\Disabled = #False
-      Color = *t\Color[#RadColor_TextMuted]
+    If *g\TabStyle <> #RadTabs_Classic And *g\Disabled = #False
+      ; atenuado fuera de la activa; mientras el indicador se desliza, según
+      ; cuánto cubre la pestaña
+      o = 0
+      If *g\Slide\Key <> -1 And w > 0
+        o = ClampD((MinD(x + w, *g\Slide\CurX + *g\Slide\CurW) - MaxD(x, *g\Slide\CurX)) / w, 0, 1)
+      EndIf
+      Color = ColorLerp(*t\Color[#RadColor_TextMuted], Color, o)
     EndIf
     If *g\Tabs()\Icon\ID
       ; icono + texto centrados en la pestaña
@@ -182,6 +180,30 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
     EndIf
     i + 1
   Next
+
+  ; indicador de la pestaña activa (deslizante)
+  If ShapePass() And *g\TabStyle <> #RadTabs_Classic And *g\Slide\Key <> -1 And *g\Slide\CurW > 0
+    x = *g\Slide\CurX : w = *g\Slide\CurW
+    If *g\TabStyle = #RadTabs_Pills
+      VectorSourceColor(MixColors(*t\Color[#RadColor_Text], ParentBack(*g), 14))
+      PathRoundBox(x + 2, 3, w - 4, th - 7, r)
+      FillPath()
+      If *g\Focused And *g\Disabled = #False
+        VectorSourceColor(*t\Color[#RadColor_FocusRing])
+        PathRoundBox(x + 2.5, 3.5, w - 5, th - 8, r)
+        StrokePath(1.5)
+      EndIf
+    Else
+      If *g\Disabled : VectorSourceColor(Border) : Else : VectorSourceColor(*t\Color[#RadColor_Accent]) : EndIf
+      PathRoundBox(x + 6, th - bw - 2.5, w - 12, 2.5, 1.25)
+      FillPath()
+      If *g\Focused And *g\Disabled = #False
+        VectorSourceColor(*t\Color[#RadColor_FocusRing])
+        PathRoundBox(x + 2.5, 2.5, w - 5, th - bw - 6, r)
+        StrokePath(1.5)
+      EndIf
+    EndIf
+  EndIf
 EndProcedure
 
 Procedure.i PanelTabAtMouse(*g.RadPanel)
@@ -353,6 +375,8 @@ Procedure.i RadPanelGadget(Gadget, x, y, Width, Height)
   *g\OpenBox      = -1
   *g\Focusable    = #True
   *g\Draw         = @PanelDraw()
+  *g\Animated     = #True
+  *g\AnimOwn     = #True
   *g\Layout       = @PanelLayout()
   *g\OnEvent      = @PanelEvent()
   *g\Filter       = @PanelFilter()

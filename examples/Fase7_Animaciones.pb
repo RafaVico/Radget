@@ -14,7 +14,12 @@
 ;  3. "Animaciones" las desactiva (RadSetAnimations): todo cambia al instante,
 ;     salvo el estado indeterminado. El deslizador cambia la duración
 ;     (RadSetAnimationTime); con 600 ms se ven bien las transiciones.
-;  4. Cambiar de tema y deshabilitar no deja nada a medias.
+;  4. Segmentos y pestañas (Pills / Underline): el elegido se desliza hasta
+;     el nuevo y el texto cambia de color según lo cubre; el resaltado bajo el
+;     ratón aparece y se desvanece (también en las pestañas clásicas).
+;  5. Listas (ListView, ListIcon, Tree): el resaltado de la fila bajo el ratón
+;     aparece y se desvanece al moverlo; al salir de la lista se apaga.
+;  6. Cambiar de tema y deshabilitar no deja nada a medias.
 ;==============================================================================
 
 EnableExplicit
@@ -49,6 +54,14 @@ Enumeration Gadgets
   #Anim
   #LblTime
   #Time
+  #Seg
+  #SegSubtle
+  #Pills
+  #Underline
+  #Classic
+  #List
+  #Icons
+  #Tree
   #Dark
   #Disable
 EndEnumeration
@@ -57,7 +70,7 @@ EndEnumeration
 
 Define Event, i, Dark
 
-OpenWindow(#Win, 0, 0, 640, 420, "Radget " + #Radget_Version$ + " - Animaciones", #PB_Window_SystemMenu | #PB_Window_ScreenCentered)
+OpenWindow(#Win, 0, 0, 1060, 600, "Radget " + #Radget_Version$ + " - Animaciones", #PB_Window_SystemMenu | #PB_Window_ScreenCentered)
 RadApplyThemeToWindow(#Win)
 
 RadButtonGadget(#Btn1, 16, 16, 140, 34, "Normal")
@@ -101,6 +114,44 @@ RadTrackBarGadget(#Time, 356, 288, 180, 30, 0, 600)
 RadSetGadgetAttribute(#Time, #RadTrackBar_ShowValue, #True)
 RadSetGadgetState(#Time, 140)
 
+; segmentos y pestañas
+RadSegmentGadget(#Seg, 660, 16, 384, 30)
+RadSegmentGadget(#SegSubtle, 660, 54, 384, 30, #RadSegment_Fit | #RadSegment_Subtle)
+For i = 0 To 3
+  RadAddGadgetItem(#Seg, -1, StringField("Mover,Rotar,Escalar,Seleccionar", i + 1, ","))
+  RadAddGadgetItem(#SegSubtle, -1, StringField("Mundo,Local,Vista,Cursor 3D", i + 1, ","))
+Next
+RadSetGadgetState(#Seg, 0)
+RadSetGadgetState(#SegSubtle, 0)
+
+RadPanelGadget(#Pills, 660, 96, 384, 90)
+RadSetGadgetAttribute(#Pills, #RadPanel_TabStyle, #RadTabs_Pills)
+For i = 0 To 3 : RadAddGadgetItem(#Pills, -1, StringField("Escena,Recursos,Consola,Ajustes", i + 1, ",")) : Next
+RadCloseGadgetList()
+RadPanelGadget(#Underline, 660, 196, 384, 90)
+RadSetGadgetAttribute(#Underline, #RadPanel_TabStyle, #RadTabs_Underline)
+For i = 0 To 3 : RadAddGadgetItem(#Underline, -1, StringField("General,Material,Física,Scripts", i + 1, ",")) : Next
+RadCloseGadgetList()
+RadPanelGadget(#Classic, 660, 296, 384, 90)
+For i = 0 To 2 : RadAddGadgetItem(#Classic, -1, StringField("Uno,Dos,Tres", i + 1, ",")) : Next
+RadCloseGadgetList()
+
+; listas
+RadListViewGadget(#List, 16, 410, 240, 176)
+RadListIconGadget(#Icons, 266, 410, 380, 176, "Nombre", 200, #PB_ListIcon_FullRowSelect)
+RadAddGadgetColumn(#Icons, 1, "Tipo", 120)
+RadTreeGadget(#Tree, 660, 396, 384, 190)
+For i = 1 To 30
+  RadAddGadgetItem(#List, -1, "Elemento " + Str(i))
+  RadAddGadgetItem(#Icons, -1, "Recurso " + Str(i) + #LF$ + "textura")
+Next
+RadSetGadgetItemColor(#List, 3, #PB_Gadget_BackColor, RGB(250, 225, 160))
+For i = 0 To 5
+  RadAddGadgetItem(#Tree, -1, "Grupo " + Str(i + 1), 0, 0)
+  RadAddGadgetItem(#Tree, -1, "Malla", 0, 1)
+  RadAddGadgetItem(#Tree, -1, "Luz", 0, 1)
+Next
+
 RadButtonGadget(#Dark, 16, 360, 160, 34, "Tema oscuro", #PB_Button_Toggle)
 RadButtonGadget(#Disable, 186, 360, 160, 34, "Deshabilitar", #PB_Button_Toggle)
 
@@ -143,7 +194,7 @@ Repeat
         Case #Dark
           If RadGetGadgetState(#Dark) : RadSetGlobalTheme("Dark") : Else : RadSetGlobalTheme("Light") : EndIf
         Case #Disable
-          For i = #Btn1 To #BarVUnknown : RadDisableGadget(i, RadGetGadgetState(#Disable)) : Next
+          For i = #Btn1 To #Tree : If i < #Plus Or i > #Time : RadDisableGadget(i, RadGetGadgetState(#Disable)) : EndIf : Next
       EndSelect
     Case #PB_Event_CloseWindow
       Break

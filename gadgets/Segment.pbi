@@ -29,6 +29,8 @@ Structure RadSegment Extends RadGadget
   List Items.RadSegItem()
   HoverItem.i
   PressItem.i
+  Slide.RadSlide      ; el elegido se desliza al cambiar
+  Fade.RadFade        ; resaltado del botón bajo el ratón
 EndStructure
 
 Procedure.i SegCount(*g.RadSegment)
@@ -39,7 +41,8 @@ Procedure SegmentDraw(*g.RadSegment, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected bw.d = *t\Value[#RadValue_BorderWidth], r.d = *t\Value[#RadValue_Radius], BorderWidth.d
   Protected Field, Border, Fill, Color, Text, i, n = SegCount(*g), x.d, w.d, Total.d, k.d, In.d = 2
-  Protected s.d, tw.d, cx.d, Gap.d, PadX.d = *t\Value[#RadValue_PaddingX] * 0.8, Selected, ri.d
+  Protected s.d, tw.d, cx.d, Gap.d, PadX.d = *t\Value[#RadValue_PaddingX] * 0.8, ri.d
+  Protected Hot, SelFill, a.d, o.d
 
   DrawBackground(ParentBack(*g), Width, Height)
   BorderWidth = bw
@@ -83,39 +86,62 @@ Procedure SegmentDraw(*g.RadSegment, Width.d, Height.d)
   Next
 
   ri = MaxD(r - In, 0)
+  ; elegido (deslizante) y resaltado bajo el ratón (se desvanece)
+  If *g\State >= 0 And *g\State < n
+    SelectElement(*g\Items(), *g\State)
+    AnimSlide(*g, @*g\Slide, *g\State, *g\Items()\X, *g\Items()\W)
+  Else
+    AnimSlide(*g, @*g\Slide, -1, 0, 0)
+  EndIf
+  Hot = *g\HoverItem
+  If Hot = -1 : Hot = *g\PressItem : EndIf
+  If *g\Disabled : Hot = -1 : EndIf
+  AnimFade(*g, @*g\Fade, Hot)
+
+  If *g\Disabled
+    SelFill = *t\Color[#RadColor_BorderDisabled]
+  ElseIf *g\Flags & #RadSegment_Subtle
+    SelFill = MixColors(*t\Color[#RadColor_Text], Field, 16)
+  Else
+    SelFill = *t\Color[#RadColor_Accent]
+  EndIf
+
+  If ShapePass()
+    i = 0
+    ForEach *g\Items()
+      x = *g\Items()\X : w = *g\Items()\W
+      ; resaltado del ratón
+      a = AnimFadeOf(@*g\Fade, i)
+      If a > 0.01 And i <> *g\State
+        VectorSourceColor(FadeColor(MixColors(*t\Color[#RadColor_Text], Field, 7), a))
+        PathRoundBox(x, In, w, Height - 2 * In, ri)
+        FillPath()
+      EndIf
+      ; separador entre botones no elegidos
+      If i > 0 And i <> *g\State And i - 1 <> *g\State
+        VectorSourceColor(MixColors(Border, Field, 50))
+        MovePathCursor(Snap(x) + 0.5, Height * 0.28) : AddPathLine(Snap(x) + 0.5, Height * 0.72)
+        StrokePath(1)
+      EndIf
+      i + 1
+    Next
+    ; botón elegido
+    If *g\Slide\Key <> -1 And *g\Slide\CurW > 0
+      VectorSourceColor(SelFill)
+      PathRoundBox(*g\Slide\CurX, In, *g\Slide\CurW, Height - 2 * In, ri)
+      FillPath()
+    EndIf
+  EndIf
+
   i = 0
   ForEach *g\Items()
     x = *g\Items()\X : w = *g\Items()\W
-    Selected = Bool(i = *g\State)
-    ; fondo del botón
-    Fill = -1
-    If Selected
-      If *g\Disabled
-        Fill = *t\Color[#RadColor_BorderDisabled]
-      ElseIf *g\Flags & #RadSegment_Subtle
-        Fill = MixColors(*t\Color[#RadColor_Text], Field, 16)
-      Else
-        Fill = *t\Color[#RadColor_Accent]
-      EndIf
-    ElseIf (i = *g\HoverItem Or i = *g\PressItem) And *g\Disabled = #False
-      Fill = MixColors(*t\Color[#RadColor_Text], Field, 7)
-    EndIf
-    If Fill <> -1 And ShapePass()
-      VectorSourceColor(Fill)
-      PathRoundBox(x, In, w, Height - 2 * In, ri)
-      FillPath()
-    EndIf
-    ; separador entre botones no elegidos
-    If i > 0 And Selected = #False And i - 1 <> *g\State And ShapePass()
-      VectorSourceColor(MixColors(Border, Field, 50))
-      MovePathCursor(Snap(x) + 0.5, Height * 0.28) : AddPathLine(Snap(x) + 0.5, Height * 0.72)
-      StrokePath(1)
-    EndIf
-    ; contenido: icono + texto, centrados
-    If Selected And (*g\Flags & #RadSegment_Subtle) = 0 And *g\Disabled = #False
-      Color = *t\Color[#RadColor_AccentText]
-    Else
-      Color = Text
+    ; contenido: icono + texto, centrados. Su color sigue al botón elegido
+    ; según cuánto lo cubre mientras se desliza.
+    Color = Text
+    If (*g\Flags & #RadSegment_Subtle) = 0 And *g\Disabled = #False And *g\Slide\Key <> -1 And w > 0
+      o = (MinD(x + w, *g\Slide\CurX + *g\Slide\CurW) - MaxD(x, *g\Slide\CurX)) / w
+      Color = ColorLerp(Text, *t\Color[#RadColor_AccentText], ClampD(o, 0, 1))
     EndIf
     s = IconSize(*g, @*g\Items()\Icon, *t)
     Gap = 0
@@ -269,6 +295,8 @@ Procedure.i RadSegmentGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\PressItem   = -1
   *g\Focusable   = #True
   *g\Draw        = @SegmentDraw()
+  *g\Animated    = #True
+  *g\AnimOwn    = #True
   *g\OnEvent     = @SegmentEvent()
   *g\Filter      = @SegmentFilter()
   *g\SetState    = @SegmentSetState()

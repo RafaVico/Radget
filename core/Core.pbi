@@ -175,9 +175,35 @@ Structure RadGadget
   AnimContinuous.i    ; animación continua (p. ej. ProgressBar indeterminada)
   AnimPhase.d         ; segundos transcurridos en la animación continua
   AnimValue.ProtoAnimValue
+  AnimOwn.i           ; solo usa AnimSlide / AnimFade (no los valores Anim[])
+  AnimSnap.i          ; en este dibujado no se anima (saltar al objetivo)
+  AnimBusy.i          ; algo sigue moviéndose tras este dibujado
 EndStructure
 
 Declare AnimPrepare(*g.RadGadget)   ; animaciones (más abajo)
+Declare AnimFinish(*g.RadGadget)
+
+; Animación de un indicador que se desliza entre elementos (pestaña o segmento
+; elegido). Ver AnimSlide.
+Structure RadSlide
+  Key.i               ; elemento al que va (-1 = ninguno)
+  Init.i
+  T.d                 ; progreso 0..1
+  FromX.d             ; posición y ancho de partida
+  FromW.d
+  CurX.d              ; posición y ancho para dibujar
+  CurW.d
+EndStructure
+
+; Resaltado de un elemento (fila o pestaña bajo el ratón) que aparece y se
+; desvanece. Ver AnimFade.
+Structure RadFade
+  Cur.i               ; elemento resaltado (-1 = ninguno) y su opacidad
+  CurA.d
+  Old.i               ; el anterior, que se desvanece
+  OldA.d
+  Init.i
+EndStructure
 
 Global NewMap Gadgets.i()       ; Str(número de gadget) -> *RadGadget
 ; Pila de listas de gadgets abiertas por contenedores Radget. UseGadgetList(0)
@@ -327,6 +353,7 @@ Procedure DrawOne(*g.RadGadget)
   
   DrawPass = #Pass_None
   DrawBorderStyle = #RadBorder_Solid
+  If *g\Animated : AnimFinish(*g) : EndIf
 EndProcedure
 
 ; Recoloca (si hace falta) y dibuja el gadget y todas sus partes
@@ -553,6 +580,11 @@ Procedure.i ColorLerp(A, B, t.d)
   ProcedureReturn RGBA(Red(A) + (Red(B) - Red(A)) * t, Green(A) + (Green(B) - Green(A)) * t, Blue(A) + (Blue(B) - Blue(A)) * t, Alpha(A) + (Alpha(B) - Alpha(A)) * t)
 EndProcedure
 
+; Color con la opacidad multiplicada por f (0..1)
+Procedure.i FadeColor(Color, f.d)
+  ProcedureReturn RGBA(Red(Color), Green(Color), Blue(Color), Alpha(Color) * ClampD(f, 0, 1))
+EndProcedure
+
 ; Ventana de un gadget que aún no ha recibido eventos: la de otro gadget de la
 ; misma lista de gadgets (misma ventana) que ya la conozca
 Procedure.i FindWindowOf(*g.RadGadget)
@@ -598,7 +630,8 @@ Procedure AnimPrepare(*g.RadGadget)
   *g\AnimTo[#Anim_Down]  = Bool(((*g\Pressed And *g\Hover) Or *g\KeyPressed) And *g\Disabled = #False)
   *g\AnimTo[#Anim_On]    = Bool(*g\State)
   If *g\AnimValue : *g\AnimTo[#Anim_Value] = *g\AnimValue(*g) : EndIf
-  If AnimEnabled = #False Or AnimTime <= 0 Or *g\AnimReady = #False Or *g\Hidden
+  *g\AnimSnap = Bool(AnimEnabled = #False Or AnimTime <= 0 Or *g\AnimReady = #False Or *g\Hidden)
+  If *g\AnimSnap Or *g\AnimOwn
     For i = 0 To 3 : *g\Anim[i] = *g\AnimTo[i] : Next
   Else
     For i = 0 To 3
@@ -606,11 +639,96 @@ Procedure AnimPrepare(*g.RadGadget)
     Next
   EndIf
   *g\AnimReady = #True
-  If Moving Or *g\AnimContinuous
+  *g\AnimBusy  = Moving          ; AnimSlide / AnimFade pueden ponerlo al dibujar
+EndProcedure
+
+; Tras dibujar: sigue en la lista de animación si algo se mueve
+Procedure AnimFinish(*g.RadGadget)
+  If *g\AnimBusy Or *g\AnimContinuous
     AnimStart(*g)
-  ElseIf *g\AnimContinuous = #False
+  Else
     AnimStop(*g)
   EndIf
+EndProcedure
+
+; Milisegundos que avanza la animación en el dibujado actual (solo los
+; redibujados del temporizador avanzan; los de eventos solo fijan objetivos)
+Global AnimDt.d
+
+Procedure.d AnimStepOf(*g.RadGadget)
+  If AnimTime <= 0 : ProcedureReturn 1 : EndIf
+  ProcedureReturn AnimDt / AnimTime
+EndProcedure
+
+Procedure.i AnimNoMotion(*g.RadGadget)
+  ProcedureReturn Bool(*g\Animated = #False Or *g\AnimSnap)
+EndProcedure
+
+; Indicador deslizante: Key es el elemento elegido y (x, w) su posición y ancho
+; en este dibujado. Deja en *s\CurX / *s\CurW dónde dibujarlo. Llamar en todas
+; las pasadas (el progreso solo cambia en la de medida).
+Procedure AnimSlide(*g.RadGadget, *s.RadSlide, Key, x.d, w.d)
+  Protected e.d
+  If DrawPass = #Pass_Measure Or DrawPass = #Pass_None
+    If *s\Init = #False Or AnimNoMotion(*g) Or *s\Key = -1 Or Key = -1
+      *s\T = 1
+    ElseIf Key <> *s\Key
+      *s\FromX = *s\CurX : *s\FromW = *s\CurW : *s\T = 0
+    EndIf
+    *s\Init = #True
+    *s\Key  = Key
+    If *s\T < 1
+      *s\T = MinD(*s\T + AnimStepOf(*g) * 0.8, 1)    ; algo más lento que un cambio de color
+      If *s\T < 1 : *g\AnimBusy = #True : EndIf
+    EndIf
+  EndIf
+  e = 1 - Pow(1 - *s\T, 3)                              ; frena al llegar
+  *s\CurX = *s\FromX + (x - *s\FromX) * e
+  *s\CurW = *s\FromW + (w - *s\FromW) * e
+EndProcedure
+
+; Resaltado que aparece y se desvanece: Item es el elemento resaltado ahora
+Procedure AnimFade(*g.RadGadget, *f.RadFade, Item)
+  Protected tmp, a.d, Stp.d
+  If DrawPass <> #Pass_Measure And DrawPass <> #Pass_None : ProcedureReturn : EndIf
+  If *f\Init = #False Or AnimNoMotion(*g)
+    *f\Cur = Item : *f\CurA = Bool(Item <> -1) : *f\Old = -1 : *f\OldA = 0 : *f\Init = #True
+    ProcedureReturn
+  EndIf
+  If Item <> *f\Cur
+    If Item = *f\Old And Item <> -1
+      tmp = *f\Cur : a = *f\CurA                       ; vuelve al anterior: intercambiar
+      *f\Cur = *f\Old : *f\CurA = *f\OldA
+      *f\Old = tmp : *f\OldA = a
+    Else
+      ; el que se desvanece es el más visible de los dos (el otro desaparece)
+      If *f\Cur <> -1
+        If *f\Old = -1 Or *f\CurA >= *f\OldA
+          *f\Old = *f\Cur : *f\OldA = *f\CurA
+        EndIf
+      EndIf
+      *f\Cur = Item : *f\CurA = 0
+    EndIf
+  EndIf
+  Stp = AnimStepOf(*g)
+  If *f\Cur <> -1 And *f\CurA < 1 : *f\CurA = MinD(*f\CurA + Stp * 1.5, 1) : EndIf   ; entra rápido
+  If *f\OldA > 0 : *f\OldA = MaxD(*f\OldA - Stp, 0) : EndIf
+  If *f\OldA = 0 : *f\Old = -1 : EndIf
+  If (*f\Cur <> -1 And *f\CurA < 1) Or *f\Old <> -1 : *g\AnimBusy = #True : EndIf
+EndProcedure
+
+; Opacidad (0..1, suavizada) del resaltado de Item
+Procedure.d AnimFadeOf(*f.RadFade, Item)
+  Protected t.d
+  If Item = -1 : ProcedureReturn 0 : EndIf
+  If Item = *f\Cur
+    t = *f\CurA
+  ElseIf Item = *f\Old
+    t = *f\OldA
+  Else
+    ProcedureReturn 0
+  EndIf
+  ProcedureReturn t * t * (3 - 2 * t)
 EndProcedure
 
 ; Avanza los valores de un gadget dt milisegundos
@@ -648,7 +766,9 @@ Procedure AnimTick(Window)
     *g\AnimLast = Now
     AnimAdvance(*g, dt)
     If *g\Hidden = #False Or *g\AnimContinuous = #False
+      AnimDt = dt
       Redraw(*g)                                 ; recalcula objetivos (y se quita si ha llegado)
+      AnimDt = 0
     EndIf
   Next
   ForEach Animating()
