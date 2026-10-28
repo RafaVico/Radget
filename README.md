@@ -25,6 +25,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadSpinGadget` | `SpinGadget` |
 | `RadStringGadget` | `StringGadget` (más texto de sugerencia, botón borrar y ver contraseña) |
 | `RadListViewGadget` | `ListViewGadget` |
+| `RadComboBoxGadget` | `ComboBoxGadget` (editable o no, con iconos) |
 | `RadToggleGadget` | *(nuevo)* interruptor deslizante |
 
 ## Requisitos
@@ -103,10 +104,11 @@ examples/           programas de prueba
 - `RadHyperLinkGadget` recibe el foco con Tab y se activa con Espacio/Intro. Con `Color = #PB_Default` usa el color de acento del tema.
 - `RadScrollBarGadget` y `RadTrackBarGadget` mandan `#PB_EventType_Change`; `RadSpinGadget` manda `#PB_EventType_Up` / `#PB_EventType_Down`.
 - `RadTrackBarGadget` vertical tiene el mínimo abajo.
-- Radget usa temporizadores de ventana con los números `$5AD00001` (repetición al mantener pulsado) y `$5AD00002` (parpadeo del cursor). Sus eventos `#PB_Event_Timer` también llegan al bucle; basta con comprobar `EventTimer()`.
+- Radget usa temporizadores de ventana con los números `$5AD00001` (repetición al mantener pulsado), `$5AD00002` (parpadeo del cursor) y `$5AD00003` (comprobaciones aplazadas). Sus eventos `#PB_Event_Timer` también llegan al bucle; basta con comprobar `EventTimer()`.
 - El menú contextual de los campos de texto es nativo (`CreatePopupMenu`) y usa los identificadores de menú `$5AD0`–`$5AD5`; sus eventos `#PB_Event_Menu` también llegan al bucle. Los textos se cambian con `RadSetEditMenuText()`.
 - `RadStringGadget`: `#RadString_ClearButton`, `#RadString_PasswordToggle` y `RadSetGadgetPlaceholder()` son mejoras propias. Al entrar con Tab se selecciona todo el texto.
 - `RadListViewGadget` manda `LeftClick` / `LeftDoubleClick` / `RightClick` sobre un elemento y `Change` cuando la selección cambia con el teclado. Busca por la letra inicial al teclear. Con selección múltiple: Ctrl+flechas mueve el cursor y Espacio marca/desmarca (en ClickSelect basta con las flechas). La rueda avanza 1 línea por paso (`RadSetWheelLines()` lo cambia). Su barra de desplazamiento es un `RadScrollBarGadget` interno que se mueve, oculta y libera con la lista (usar las funciones `Rad*` o las macros para moverla).
+- `RadComboBoxGadget`: la lista desplegable es una ventana sin borde propia (con el tema). Manda `Change` (y `Focus`/`LostFocus` si es editable). Abre con clic, Alt+Abajo o F4 (y Espacio si no es editable); con el combo cerrado, las flechas cambian la selección. Usa también los eventos propios `#PB_Event_FirstCustomValue + 60001` y `+ 60002`.
 - Las operaciones con elementos (`AddGadgetItem`, `RemoveGadgetItem`...) redibujan la lista una sola vez, cuando el programa vuelve a procesar eventos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 

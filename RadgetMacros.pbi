@@ -67,6 +67,10 @@ Macro ListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
   Radget::RadListViewGadget(Gadget, x, y, Width, Height, Flags)
 EndMacro
 
+Macro ComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Radget::RadComboBoxGadget(Gadget, x, y, Width, Height, Flags)
+EndMacro
+
 ;--- Eventos -------------------------------------------------------------------
 
 Macro EventType()

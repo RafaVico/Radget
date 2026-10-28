@@ -33,6 +33,8 @@ Structure RadListItem
   Selected.i
 EndStructure
 
+Prototype ProtoListPick(*owner, Item)    ; modo desplegable: elemento elegido
+
 Structure RadListView Extends RadGadget
   List Items.RadListItem()
   Top.i               ; primer elemento visible
@@ -44,6 +46,9 @@ Structure RadListView Extends RadGadget
   *Scroll.RadScrollBar
   ScrollW.i           ; ancho de la barra de desplazamiento
   ScrollVisible.i
+  PopupMode.i         ; lista dentro de un desplegable (ComboBox): la selección
+                      ; sigue al ratón y al soltar se elige el elemento
+  Pick.ProtoListPick
 EndStructure
 
 ;--- Utilidades ----------------------------------------------------------------
@@ -179,7 +184,7 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
   Else
     Field = *t\Color[#RadColor_Field]
     If *g\BackColor <> -1 : Field = *g\BackColor : EndIf
-    If *g\Focused
+    If *g\Focused And *g\PopupMode = #False
       Border = *t\Color[#RadColor_FocusRing]
     ElseIf *g\Hover
       Border = *t\Color[#RadColor_BorderHover]
@@ -216,7 +221,7 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
       If ShapePass()
         Fill = -1
         If Selected
-          If *g\Focused And *g\Disabled = #False
+          If (*g\Focused Or *g\PopupMode) And *g\Disabled = #False
             Fill = *t\Color[#RadColor_Accent]
           Else
             Fill = *t\Color[#RadColor_ControlPressed]
@@ -247,7 +252,7 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
       ; texto
       If *g\Disabled
         Color = *t\Color[#RadColor_TextDisabled]
-      ElseIf Selected And *g\Focused
+      ElseIf Selected And (*g\Focused Or *g\PopupMode)
         Color = *t\Color[#RadColor_AccentText]
       Else
         Color = GadgetTextColor(*g, *t)
@@ -378,7 +383,12 @@ Procedure ListViewEvent(*g.RadListView, Type)
       *g\Hover = #False : *g\HoverItem = -1 : Redraw(*g)
 
     Case #PB_EventType_MouseMove
-      If *g\Dragging
+      If *g\PopupMode
+        Item = ListItemAtMouse(*g)
+        If Item <> -1 And Item <> *g\Focus
+          ListClick(*g, Item, #False, #False, #False)
+        EndIf
+      ElseIf *g\Dragging
         Item = ListItemAtMouse(*g, #True)
         If CanvasMouseY(*g) < 0 And *g\Top > 0 : Item = *g\Top - 1 : EndIf
         If Item <> *g\Focus And Item >= 0
@@ -390,7 +400,8 @@ Procedure ListViewEvent(*g.RadListView, Type)
       EndIf
 
     Case #PB_EventType_LeftButtonDown
-      If *g\Focused = #False : SetActiveGadget(*g\Gadget) : EndIf
+      ; en un desplegable el foco se queda en el combo
+      If *g\Focused = #False And *g\PopupMode = #False : SetActiveGadget(*g\Gadget) : EndIf
       Item = ListItemAtMouse(*g)
       *g\ClickValid = Bool(Item <> -1)
       If Item <> -1
@@ -400,6 +411,10 @@ Procedure ListViewEvent(*g.RadListView, Type)
 
     Case #PB_EventType_LeftButtonUp
       *g\Dragging = #False
+      If *g\PopupMode And *g\Pick And *g\Owner
+        Item = ListItemAtMouse(*g)
+        If Item <> -1 : *g\Pick(*g\Owner, Item) : EndIf
+      EndIf
 
     Case #PB_EventType_LeftDoubleClick
       *g\DoubleValid = Bool(ListItemAtMouse(*g) <> -1)
@@ -457,8 +472,23 @@ EndProcedure
 
 ;--- Métodos ------------------------------------------------------------------------
 
+; Imagen de un elemento: acepta ImageID o número de imagen
+Procedure ListItemSetImage(*it.RadListItem, ImageID)
+  Protected Num = -1
+  *it\ImageID = 0 : *it\ImageW = 0 : *it\ImageH = 0
+  If ImageID = 0 : ProcedureReturn : EndIf
+  If IsImage(ImageID) : Num = ImageID : Else : Num = ImageNumberFromID(ImageID) : EndIf
+  If Num <> -1
+    *it\ImageID = ImageID(Num)
+    *it\ImageW  = ImageWidth(Num)
+    *it\ImageH  = ImageHeight(Num)
+  Else
+    *it\ImageID = ImageID
+  EndIf
+EndProcedure
+
 Procedure.i ListViewAddItem(*g.RadListView, Position, Text$, ImageID, Flags)
-  Protected n = ListCount(*g), Num = -1, Index
+  Protected n = ListCount(*g), Index
   If Position < 0 Or Position >= n
     LastElement(*g\Items())
     AddElement(*g\Items())
@@ -472,16 +502,7 @@ Procedure.i ListViewAddItem(*g.RadListView, Position, Text$, ImageID, Flags)
     If *g\Anchor >= Position : *g\Anchor = *g\Anchor + 1 : EndIf
   EndIf
   *g\Items()\Text$ = Text$
-  If ImageID
-    If IsImage(ImageID) : Num = ImageID : Else : Num = ImageNumberFromID(ImageID) : EndIf
-    If Num <> -1
-      *g\Items()\ImageID = ImageID(Num)
-      *g\Items()\ImageW  = ImageWidth(Num)
-      *g\Items()\ImageH  = ImageHeight(Num)
-    Else
-      *g\Items()\ImageID = ImageID
-    EndIf
-  EndIf
+  ListItemSetImage(@*g\Items(), ImageID)
   ProcedureReturn Index
 EndProcedure
 

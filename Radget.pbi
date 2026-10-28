@@ -139,6 +139,7 @@ DeclareModule Radget
   Declare.i RadSpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
   Declare.i RadStringGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   Declare.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Declare.i RadComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
 
 EndDeclareModule
 
@@ -165,6 +166,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Spin.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/String.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ListView.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/ComboBox.pbi"
 
 EndModule
 

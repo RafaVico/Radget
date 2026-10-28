@@ -47,6 +47,7 @@ Enumeration RadType
   #RadType_Spin
   #RadType_String
   #RadType_ListView
+  #RadType_ComboBox
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
@@ -273,10 +274,19 @@ EndProcedure
 
 ;--- Emisión de eventos al programa del usuario --------------------------------
 
+; Los eventos que envía Radget llevan esta marca en EventData(), para que el
+; propio gadget no los vuelva a procesar y los filtros los distingan de los del canvas.
+#RadEventTag = $5AD0E000
+
 Procedure PostGadgetEvent(*g.RadGadget, EventType)
   If *g\Window <> -1
-    PostEvent(#PB_Event_Gadget, *g\Window, *g\Gadget, EventType)
+    PostEvent(#PB_Event_Gadget, *g\Window, *g\Gadget, EventType, #RadEventTag)
   EndIf
+EndProcedure
+
+; El evento actual lo ha enviado Radget (no el canvas)
+Procedure.i IsRadPosted()
+  ProcedureReturn Bool(EventData() = #RadEventTag)
 EndProcedure
 
 ;--- Repetición al mantener pulsado (flechas de ScrollBar, Spin...) --------------
@@ -345,6 +355,26 @@ Procedure ResetCaretBlink(*g.RadGadget)
   EndIf
 EndProcedure
 
+;--- Llamada aplazada (un único hueco) ---------------------------------------------
+; Llama a Proc(*g) pasados Ms milisegundos, con un temporizador de la ventana
+; del gadget. Una nueva llamada sustituye a la pendiente.
+
+#RadTimer_Delay = $5AD00003
+
+Prototype ProtoDelayed(*g)
+Global DelayedGadget.i = -1, DelayedWindow.i = -1, DelayedProc.ProtoDelayed
+
+Procedure CallLater(*g.RadGadget, Proc, Ms)
+  If *g = 0 Or *g\Window = -1 Or IsWindow(*g\Window) = 0 : ProcedureReturn : EndIf
+  If DelayedWindow <> -1 And IsWindow(DelayedWindow)
+    RemoveWindowTimer(DelayedWindow, #RadTimer_Delay)
+  EndIf
+  DelayedGadget = *g\Gadget
+  DelayedWindow = *g\Window
+  DelayedProc   = Proc
+  AddWindowTimer(DelayedWindow, #RadTimer_Delay, Ms)
+EndProcedure
+
 Procedure RadTimerHandler()
   Protected *g.RadGadget
   Select EventTimer()
@@ -363,6 +393,12 @@ Procedure RadTimerHandler()
         *g\CaretOn = Bool(*g\CaretOn = 0)
         Redraw(*g)
       EndIf
+    Case #RadTimer_Delay
+      If IsWindow(DelayedWindow) : RemoveWindowTimer(DelayedWindow, #RadTimer_Delay) : EndIf
+      DelayedWindow = -1
+      *g = GetRad(DelayedGadget)
+      DelayedGadget = -1
+      If *g And DelayedProc : DelayedProc(*g) : EndIf
   EndSelect
 EndProcedure
 
@@ -522,6 +558,7 @@ Procedure CanvasEventHandler()
   Protected *g.RadGadget = GetRad(EventGadget())
   Protected Type = EventType()
   If *g = 0 : ProcedureReturn : EndIf
+  If IsRadPosted() : ProcedureReturn : EndIf     ; enviado por el propio Radget
 
   *g\Window = EventWindow()
   If *g\Disabled : ProcedureReturn : EndIf
