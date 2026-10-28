@@ -71,6 +71,10 @@ Macro ComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
   Radget::RadComboBoxGadget(Gadget, x, y, Width, Height, Flags)
 EndMacro
 
+Macro ListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags = 0)
+  Radget::RadListIconGadget(Gadget, x, y, Width, Height, Title, TitleWidth, Flags)
+EndMacro
+
 ;--- Eventos -------------------------------------------------------------------
 
 Macro EventType()
@@ -141,6 +145,22 @@ EndMacro
 
 Macro GetGadgetItemData(Gadget, Item)
   Radget::RadGetGadgetItemData(Gadget, Item)
+EndMacro
+
+Macro SetGadgetItemAttribute(Gadget, Item, Attribute, Value, Column = 0)
+  Radget::RadSetGadgetItemAttribute(Gadget, Item, Attribute, Value, Column)
+EndMacro
+
+Macro GetGadgetItemAttribute(Gadget, Item, Attribute, Column = 0)
+  Radget::RadGetGadgetItemAttribute(Gadget, Item, Attribute, Column)
+EndMacro
+
+Macro AddGadgetColumn(Gadget, Position, Title, Width)
+  Radget::RadAddGadgetColumn(Gadget, Position, Title, Width)
+EndMacro
+
+Macro RemoveGadgetColumn(Gadget, Column)
+  Radget::RadRemoveGadgetColumn(Gadget, Column)
 EndMacro
 
 Macro DisableGadget(Gadget, State)

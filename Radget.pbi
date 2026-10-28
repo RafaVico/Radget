@@ -100,6 +100,10 @@ DeclareModule Radget
   Declare.i RadGetGadgetItemState(Gadget, Item)
   Declare   RadSetGadgetItemData(Gadget, Item, Value)
   Declare.i RadGetGadgetItemData(Gadget, Item)
+  Declare   RadSetGadgetItemAttribute(Gadget, Item, Attribute, Value, Column = 0)
+  Declare.i RadGetGadgetItemAttribute(Gadget, Item, Attribute, Column = 0)
+  Declare.i RadAddGadgetColumn(Gadget, Position, Title$, Width)
+  Declare   RadRemoveGadgetColumn(Gadget, Column)
   Declare.i RadGetGadgetAttribute(Gadget, Attribute)
   Declare   RadDisableGadget(Gadget, State)
   Declare   RadHideGadget(Gadget, State)
@@ -140,6 +144,18 @@ DeclareModule Radget
   Declare.i RadStringGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   Declare.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
   Declare.i RadComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Declare.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, Flags = 0)
+  
+  ; ListIcon: clic en la cabecera y flecha de orden
+  #RadEventType_ColumnClick = #PB_EventType_FirstCustomValue + 60001
+  Enumeration RadSort
+    #RadSort_None
+    #RadSort_Ascending
+    #RadSort_Descending
+  EndEnumeration
+  Declare   RadSetColumnSort(Gadget, Column, Direction)
+  Declare.i RadGetColumnSort(Gadget, Column)
+  Declare.i RadGetGadgetClickedColumn(Gadget)
 
 EndDeclareModule
 
@@ -167,6 +183,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/String.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ListView.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/ComboBox.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/ListIcon.pbi"
 
 EndModule
 

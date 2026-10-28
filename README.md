@@ -26,6 +26,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadStringGadget` | `StringGadget` (más texto de sugerencia, botón borrar y ver contraseña) |
 | `RadListViewGadget` | `ListViewGadget` |
 | `RadComboBoxGadget` | `ComboBoxGadget` (editable o no, con iconos) |
+| `RadListIconGadget` | `ListIconGadget` (modo informe) |
 | `RadToggleGadget` | *(nuevo)* interruptor deslizante |
 
 ## Requisitos
@@ -109,6 +110,7 @@ examples/           programas de prueba
 - `RadStringGadget`: `#RadString_ClearButton`, `#RadString_PasswordToggle` y `RadSetGadgetPlaceholder()` son mejoras propias. Al entrar con Tab se selecciona todo el texto.
 - `RadListViewGadget` manda `LeftClick` / `LeftDoubleClick` / `RightClick` sobre un elemento y `Change` cuando la selección cambia con el teclado. Busca por la letra inicial al teclear. Con selección múltiple: Ctrl+flechas mueve el cursor y Espacio marca/desmarca (en ClickSelect basta con las flechas). La rueda avanza 1 línea por paso (`RadSetWheelLines()` lo cambia). Su barra de desplazamiento es un `RadScrollBarGadget` interno que se mueve, oculta y libera con la lista (usar las funciones `Rad*` o las macros para moverla).
 - `RadComboBoxGadget`: la lista desplegable es una ventana sin borde propia (con el tema). Manda `Change` (y `Focus`/`LostFocus` si es editable). Abre con clic, Alt+Abajo o F4 (y Espacio si no es editable); con el combo cerrado, las flechas cambian la selección. Usa también los eventos propios `#PB_Event_FirstCustomValue + 60001` y `+ 60002`.
+- `RadListIconGadget`: solo modo informe. Un clic en la cabecera manda `#RadEventType_ColumnClick` (la columna la da `RadGetGadgetClickedColumn()`); la flecha de orden se pone con `RadSetColumnSort(Gadget, Columna, #RadSort_Ascending / _Descending / _None)` y **el programa ordena los datos**. Las columnas se redimensionan arrastrando el borde en la cabecera. `Change` al cambiar la selección con el teclado o una casilla. Mayús+rueda desplaza en horizontal.
 - Las operaciones con elementos (`AddGadgetItem`, `RemoveGadgetItem`...) redibujan la lista una sola vez, cuando el programa vuelve a procesar eventos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 

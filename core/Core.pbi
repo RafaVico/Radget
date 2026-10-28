@@ -27,6 +27,10 @@ Prototype   ProtoSetItemState(*g, Item, State)
 Prototype.i ProtoGetItemState(*g, Item)
 Prototype   ProtoSetItemData(*g, Item, Value)
 Prototype.i ProtoGetItemData(*g, Item)
+Prototype   ProtoSetItemAttribute(*g, Item, Attribute, Value, Column)
+Prototype.i ProtoGetItemAttribute(*g, Item, Attribute, Column)
+Prototype.i ProtoAddColumn(*g, Position, Title$, Width)
+Prototype   ProtoRemoveColumn(*g, Column)
 Prototype.i ProtoFilter(*g, EventType)              ; opcional: traduce el EventType del canvas
                                                     ; al del gadget estándar (o #RadEventType_Ignored)
 
@@ -48,6 +52,7 @@ Enumeration RadType
   #RadType_String
   #RadType_ListView
   #RadType_ComboBox
+  #RadType_ListIcon
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
@@ -109,6 +114,10 @@ Structure RadGadget
   GetItemState.ProtoGetItemState
   SetItemData.ProtoSetItemData
   GetItemData.ProtoGetItemData
+  SetItemAttribute.ProtoSetItemAttribute
+  GetItemAttribute.ProtoGetItemAttribute
+  AddColumn.ProtoAddColumn
+  RemoveColumn.ProtoRemoveColumn
 EndStructure
 
 Global NewMap Gadgets.i()       ; Str(número de gadget) -> *RadGadget
@@ -838,6 +847,42 @@ Procedure RadSetGadgetItemData(Gadget, Item, Value)
     If *g\SetItemData : *g\SetItemData(*g, Item, Value) : EndIf
   Else
     SetGadgetItemData(Gadget, Item, Value)
+  EndIf
+EndProcedure
+
+Procedure RadSetGadgetItemAttribute(Gadget, Item, Attribute, Value, Column = 0)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    If *g\SetItemAttribute : *g\SetItemAttribute(*g, Item, Attribute, Value, Column) : RedrawLater(*g) : EndIf
+  Else
+    SetGadgetItemAttribute(Gadget, Item, Attribute, Value, Column)
+  EndIf
+EndProcedure
+
+Procedure.i RadGetGadgetItemAttribute(Gadget, Item, Attribute, Column = 0)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    If *g\GetItemAttribute : ProcedureReturn *g\GetItemAttribute(*g, Item, Attribute, Column) : EndIf
+    ProcedureReturn 0
+  EndIf
+  ProcedureReturn GetGadgetItemAttribute(Gadget, Item, Attribute, Column)
+EndProcedure
+
+Procedure.i RadAddGadgetColumn(Gadget, Position, Title$, Width)
+  Protected *g.RadGadget = GetRad(Gadget), Result
+  If *g
+    If *g\AddColumn : Result = *g\AddColumn(*g, Position, Title$, Width) : RedrawLater(*g) : EndIf
+    ProcedureReturn Result
+  EndIf
+  ProcedureReturn AddGadgetColumn(Gadget, Position, Title$, Width)
+EndProcedure
+
+Procedure RadRemoveGadgetColumn(Gadget, Column)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    If *g\RemoveColumn : *g\RemoveColumn(*g, Column) : RedrawLater(*g) : EndIf
+  Else
+    RemoveGadgetColumn(Gadget, Column)
   EndIf
 EndProcedure
 
