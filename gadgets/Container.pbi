@@ -48,6 +48,7 @@ Procedure.i RadContainerGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\Type   = #RadType_Container
   *g\Flags  = Flags
   *g\Draw   = @ContainerDraw()
+  *g\ShapesOnly = #True              ; sin texto: una sola pasada
   *g\Filter = @NoEventFilter()
   ProcedureReturn CreateRad(*g, Gadget, x, y, Width, Height, #PB_Canvas_Container, #False)
 EndProcedure

@@ -269,6 +269,7 @@ Procedure.i PanelAddItem(*g.RadPanel, Position, Text$, ImageID, Flags)
   If *box = 0 : ProcedureReturn -1 : EndIf
   *box\Type   = #RadType_PanelTab
   *box\Draw   = @PanelTabDraw()
+  *box\ShapesOnly = #True              ; sin texto: una sola pasada
   *box\Filter = @NoEventFilter()
   If CreateRad(*box, #PB_Any, GadgetX(*g\Gadget), GadgetY(*g\Gadget), 10, 10, #PB_Canvas_Container, #False) = 0
     ProcedureReturn -1

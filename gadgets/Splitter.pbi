@@ -197,6 +197,7 @@ Procedure.i RadSplitterGadget(Gadget, x, y, Width, Height, Gadget1, Gadget2, Fla
   *g\SX = x : *g\SY = y : *g\SW = Width : *g\SH = Height
   *g\Pos = (SplitterLength(*g) - #SplitterBar) / 2
   *g\Draw         = @SplitterDraw()
+  *g\ShapesOnly = #True              ; sin texto: una sola pasada
   *g\OnEvent      = @SplitterEvent()
   *g\Layout       = @SplitterLayout()
   *g\Resize       = @SplitterResize()

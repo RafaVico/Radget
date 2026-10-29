@@ -77,6 +77,7 @@ Procedure.i RadImageGadget(Gadget, x, y, Width, Height, ImageID, Flags = 0)
   *g\Type         = #RadType_Image
   *g\Flags        = Flags
   *g\Draw         = @ImageDraw()
+  *g\ShapesOnly = #True              ; sin texto: una sola pasada
   *g\DoubleAware = #True
   *g\OnEvent      = @ClickableEvent()
   *g\Filter       = @ImageFilter()

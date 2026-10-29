@@ -279,6 +279,7 @@ Procedure.i RadScrollBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Pa
   *g\PageLength   = PageLength
   *g\State        = Minimum
   *g\Draw         = @ScrollBarDraw()
+  *g\ShapesOnly = #True              ; sin texto: una sola pasada
   *g\OnEvent      = @ScrollBarEvent()
   *g\OnTimer      = @ScrollBarTimer()
   *g\SetState     = @ScrollBarSetState()

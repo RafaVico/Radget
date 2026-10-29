@@ -76,6 +76,21 @@ Procedure RunAll()
   ClearGadgetItems(#Results)
   AddGadgetItem(#Results, -1, "Radget " + #Radget_Version$ + " (" + Str(Int(DesktopResolutionX() * 100 + 0.5)) + " %)")
 
+  ;--- 0. Referencia: crear canvas nativos (lo que cuesta el sistema) ---
+  OpenBench("Referencia")
+  StartTest()
+  For i = 0 To 299
+    g = CanvasGadget(#PB_Any, 10 + (i % 10) * 98, 10 + (i / 10) * 22, 92, 20, #PB_Canvas_Keyboard)
+    If StartDrawing(CanvasOutput(g))
+      Box(0, 0, OutputWidth(), OutputHeight(), RGB(220, 220, 220))
+      DrawText(4, 2, "Canvas " + Str(i), 0, RGB(220, 220, 220))
+      StopDrawing()
+    EndIf
+  Next
+  EndTest("Referencia: 300 CanvasGadget nativos (sin Radget)")
+  CloseWindow(#Bench)
+  Pump()
+
   ;--- 1. Crear gadgets sencillos y configurarlos ---
   OpenBench("Gadgets sencillos")
   StartTest()
@@ -116,6 +131,21 @@ Procedure RunAll()
     ForEach Created() : RadRefreshGadget(Created()) : Next
   Next
   EndTest("Repintar 300 gadgets x5")
+  CloseBench()
+
+  ;--- 4b. Gadgets de solo formas (una pasada) ---
+  OpenBench("Solo formas")
+  For i = 0 To 99
+    Track(RadProgressBarGadget(#PB_Any, 10 + (i % 5) * 196, 10 + (i / 5) * 30, 186, 20, 0, 100))
+  Next
+  For i = 0 To 99
+    Track(RadScrollBarGadget(#PB_Any, 10 + (i % 5) * 196, 640 - 30 - (i / 5) * 18, 186, 14, 0, 100, 10))
+  Next
+  StartTest()
+  For i = 1 To 5
+    ForEach Created() : RadRefreshGadget(Created()) : Next
+  Next
+  EndTest("Repintar 100 ProgressBar + 100 ScrollBar x5")
   CloseBench()
 
   ;--- 5. ListView grande ---

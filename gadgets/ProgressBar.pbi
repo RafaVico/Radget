@@ -113,6 +113,7 @@ Procedure.i RadProgressBarGadget(Gadget, x, y, Width, Height, Minimum, Maximum, 
   *g\Maximum      = Maximum
   *g\State        = Minimum
   *g\Draw         = @ProgressBarDraw()
+  *g\ShapesOnly = #True              ; sin texto: una sola pasada
   *g\SetAttribute = @ProgressBarSetAttribute()
   *g\GetAttribute = @ProgressBarGetAttribute()
   *g\Filter       = @NoEventFilter()

@@ -198,6 +198,7 @@ Structure RadGadget
   AnchorCY.d
   AnchorPending.i     ; aún no se conoce la ventana: distancias por tomar
   GetRect.ProtoGetRect
+  ShapesOnly.i        ; su Draw solo dibuja formas: se dibuja en una sola pasada
 EndStructure
 
 Declare AnimPrepare(*g.RadGadget)   ; animaciones (más abajo)
@@ -347,6 +348,26 @@ Procedure DrawOne(*g.RadGadget)
   *t = ThemeOf(*g)
   DrawBorderStyle = *t\Value[#RadValue_BorderStyle]
   
+  ; sin texto ni medidas: solo la pasada vectorial (1 salida en lugar de 3)
+  If *g\ShapesOnly
+    If StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
+      *g\Scale = VectorOutputWidth() / w
+      If *g\Scale <= 0 : *g\Scale = 1.0 : EndIf
+      DrawScale = *g\Scale
+      DrawPass = #Pass_Shapes
+      DrawOffX = 0 : DrawOffY = 0
+      ClearList(Tape())
+      ScaleCoordinates(DrawScale, DrawScale)
+      *g\Draw(*g, w, h)
+      StopVectorDrawing()
+    EndIf
+    DrawPass = #Pass_None
+    DrawBorderStyle = #RadBorder_Solid
+    If *g\Animated : AnimFinish(*g) : EndIf
+    DrawTimeMs + (ElapsedMilliseconds() - Start)
+    ProcedureReturn
+  EndIf
+
   ; 1. medida
   If StartDrawing(CanvasOutput(*g\Gadget))
     *g\Scale = OutputWidth() / w

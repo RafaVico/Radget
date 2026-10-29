@@ -207,6 +207,7 @@ Procedure.i RadButtonImageGadget(Gadget, x, y, Width, Height, ImageID, Flags = 0
   Protected *g.RadButton = NewButton(#RadType_ButtonImage, "", Flags)
   If *g = 0 : ProcedureReturn 0 : EndIf
   *g\Draw         = @ButtonImageDraw()
+  *g\ShapesOnly = #True              ; sin texto: una sola pasada
   *g\SetAttribute = @ButtonImageSetAttribute()
   *g\GetAttribute = @ButtonImageGetAttribute()
   ButtonSetImage(*g, ImageID, #False)

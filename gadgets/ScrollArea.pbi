@@ -196,6 +196,7 @@ Procedure.i RadScrollAreaGadget(Gadget, x, y, Width, Height, InnerWidth, InnerHe
   *g\ScrollW      = 14
   *g\AX = x : *g\AY = y : *g\AW = Width : *g\AH = Height
   *g\Draw         = @ScrollAreaBackDraw()
+  *g\ShapesOnly = #True              ; sin texto: una sola pasada
   *g\OnEvent      = @ScrollAreaEvent()
   *g\Layout       = @ScrollAreaLayout()
   *g\Resize       = @ScrollAreaResize()
@@ -214,6 +215,7 @@ Procedure.i RadScrollAreaGadget(Gadget, x, y, Width, Height, InnerWidth, InnerHe
   If *in
     *in\Type    = #RadType_ScrollInner
     *in\Draw    = @ScrollAreaBackDraw()
+    *in\ShapesOnly = #True              ; sin texto: una sola pasada
     *in\OnEvent = @ScrollAreaEvent()
     *in\Filter  = @NoEventFilter()
     If CreateRad(*in, #PB_Any, 0, 0, MaxI(InnerWidth, 1), MaxI(InnerHeight, 1), #PB_Canvas_Container, #False)
