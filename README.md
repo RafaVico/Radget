@@ -150,6 +150,25 @@ RadSetGadgetAttribute(#Vel, #RadTrackBar_Thin, #True)            ; carril fino
 RadSetGadgetAttribute(#Vel, #RadTrackBar_ShowValue, #True)       ; valor a la derecha
 ```
 
+### Piezas para interfaces de editor
+
+```purebasic
+; pestañas de documento: botones sueltos, cada uno a su ancho, con punto de "sin guardar"
+RadSegmentGadget(#Docs, x, y, w, h, #RadSegment_Plain | #RadSegment_Fit | #RadSegment_Subtle)
+RadSetGadgetItemBadge(#Docs, 0, "")                        ; punto (acento); #RadBadge_None lo quita
+RadSetGadgetAttribute(#Docs, #RadSegment_Gap, 6)           ; separación
+Ancho = RadGetGadgetAttribute(#Docs, #RadSegment_ContentWidth)
+
+; árbol: icono con su propio color y texto normal
+RadSetGadgetItemIcon(#Arbol, Elemento, #Imagen, #RadIcon_Tint, RGB(245, 166, 35))
+
+; tecla de un atajo
+RadTextGadget(#Tecla, x, y, 56, 22, "Ctrl B", #PB_Text_Border | #PB_Text_Center)
+RadSetGadgetStyle(#Tecla, "Key")
+```
+
+Ver `examples/Fase7_Piezas.pb`.
+
 ### Animaciones
 
 Botones, casillas, opciones, interruptores y barras de progreso cambian con transiciones suaves (ratón encima, pulsado, marcado, valor). El interruptor desliza su botón, la marca de la casilla aparece y se desvanece y el punto de la opción crece. En los segmentos y las pestañas (Pills / Underline) el elegido se desliza hasta el nuevo, y en listas, árboles, segmentos, pestañas y cabeceras del ListIcon el resaltado bajo el ratón aparece y se desvanece. En el ComboBox la flecha se voltea al abrir y cerrar. `SetGadgetState(#Barra, #PB_ProgressBar_Unknown)` pone la barra en estado indeterminado, como el estándar.

@@ -8,6 +8,15 @@
 ;   #RadSegment_Fit     ancho de cada botón según su contenido (por defecto, iguales)
 ;   #RadSegment_Subtle  el elegido se marca con un tono suave (por defecto, acento)
 ;   #RadSegment_Tint    colorea los iconos con el color del texto (#RadIcon_Tint)
+;   #RadSegment_Plain   sin caja de grupo ni separadores: botones sueltos sobre el
+;                       fondo (pestañas de documento, barras de herramientas)
+; Atributos (Set/GetGadgetAttribute):
+;   #RadSegment_Gap           separación entre botones (por defecto 0; con Plain, 4)
+;   #RadSegment_ContentWidth  (solo lectura) ancho que ocupan los botones, para
+;                             colocar algo justo detrás (con Fit; tras dibujarse)
+; RadSetGadgetItemBadge(#G, Elemento, Texto$ [, Color]): insignia tras el texto;
+;   Texto$ = "" pone un punto de color (p. ej. "sin guardar"); sin color, el acento.
+;   Para quitarla, Color = #RadBadge_None.
 ; Elementos: AddGadgetItem(#G, Posición, Texto$ [, ImageID]) (texto "" = solo
 ;   icono), Remove/ClearGadgetItems, CountGadgetItems, Set/GetGadgetItemText,
 ;   SetGadgetItemImage, Set/GetGadgetItemData.
@@ -23,6 +32,9 @@ Structure RadSegItem
   Data.i
   X.d                 ; posición y ancho del último dibujado
   W.d
+  HasBadge.i          ; insignia tras el texto (Badge$ = "" -> punto)
+  Badge$
+  BadgeColor.i        ; -1 = acento
 EndStructure
 
 Structure RadSegment Extends RadGadget
@@ -31,7 +43,25 @@ Structure RadSegment Extends RadGadget
   PressItem.i
   Slide.RadSlide      ; el elegido se desliza al cambiar
   Fade.RadFade        ; resaltado del botón bajo el ratón
+  Gap.i               ; #RadSegment_Gap (-1 = automático)
+  ContentW.d          ; ancho ocupado por los botones (último dibujado)
 EndStructure
+
+#SegDot = 6           ; diámetro del punto de una insignia sin texto
+
+; Ancho de la insignia de un elemento (con su separación del texto)
+Procedure.d SegBadgeW(*it.RadSegItem)
+  If *it\HasBadge = #False : ProcedureReturn 0 : EndIf
+  If *it\Badge$ = "" : ProcedureReturn #SegDot + 6 : EndIf
+  ProcedureReturn TextW(*it\Badge$) + 12 + 6
+EndProcedure
+
+Procedure.d SegGap(*g)
+  Protected *s.RadSegment = *g
+  If *s\Gap >= 0 : ProcedureReturn *s\Gap : EndIf
+  If *s\Flags & #RadSegment_Plain : ProcedureReturn 4 : EndIf
+  ProcedureReturn 0
+EndProcedure
 
 Procedure.i SegCount(*g.RadSegment)
   ProcedureReturn ListSize(*g\Items())
@@ -42,7 +72,8 @@ Procedure SegmentDraw(*g.RadSegment, Width.d, Height.d)
   Protected bw.d = *t\Value[#RadValue_BorderWidth], r.d = *t\Value[#RadValue_Radius], BorderWidth.d
   Protected Field, Border, Fill, Color, Text, i, n = SegCount(*g), x.d, w.d, Total.d, k.d, In.d = 2
   Protected s.d, tw.d, cx.d, Gap.d, PadX.d = *t\Value[#RadValue_PaddingX] * 0.8, ri.d
-  Protected Hot, SelFill, a.d, o.d
+  Protected Hot, SelFill, a.d, o.d, Plain = Bool(*g\Flags & #RadSegment_Plain), Sep.d = SegGap(*g)
+  Protected bwd.d, bc, bx.d
 
   DrawBackground(ParentBack(*g), Width, Height)
   BorderWidth = bw
@@ -61,29 +92,42 @@ Procedure SegmentDraw(*g.RadSegment, Width.d, Height.d)
       Border = *t\Color[#RadColor_Border]
     EndIf
   EndIf
-  DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
-  If n = 0 : ProcedureReturn : EndIf
+  If Plain
+    ; sin caja: los botones van sobre el fondo de detrás
+    In = 0
+    If *g\BackColor <> -1 : Field = *g\BackColor : Else : Field = ParentBack(*g) : EndIf
+    If *g\BackColor <> -1 : DrawBackground(Field, Width, Height) : EndIf
+  Else
+    DrawRoundBox(0, 0, Width, Height, r, Field, Border, BorderWidth)
+  EndIf
+  If n = 0 : *g\ContentW = 0 : ProcedureReturn : EndIf
 
   ApplyFont(*g, *t)
   ; anchos
   ForEach *g\Items()
     s = IconSize(*g, @*g\Items()\Icon, *t)
     If *g\Flags & #RadSegment_Fit
-      w = TextW(*g\Items()\Text$) + 2 * PadX
+      w = TextW(*g\Items()\Text$) + 2 * PadX + SegBadgeW(@*g\Items())
       If s > 0 : w = w + s : If *g\Items()\Text$ <> "" : w = w + 6 : EndIf : EndIf
     Else
+      SegBadgeW(@*g\Items())          ; misma secuencia de medidas en las tres pasadas
       w = 1
     EndIf
     *g\Items()\W = w
     Total = Total + w
   Next
-  k = (Width - 2 * In) / Total
+  If (*g\Flags & #RadSegment_Fit) And Plain
+    k = MinD(1, (Width - 2 * In - Sep * (n - 1)) / Total)      ; sin caja: lo justo (encoger si no cabe)
+  Else
+    k = (Width - 2 * In - Sep * (n - 1)) / Total
+  EndIf
   x = In
   ForEach *g\Items()
     *g\Items()\X = x
     *g\Items()\W = *g\Items()\W * k
-    x = x + *g\Items()\W
+    x = x + *g\Items()\W + Sep
   Next
+  *g\ContentW = x - Sep + In
 
   ri = MaxD(r - In, 0)
   ; elegido (deslizante) y resaltado bajo el ratón (se desvanece)
@@ -117,8 +161,8 @@ Procedure SegmentDraw(*g.RadSegment, Width.d, Height.d)
         PathRoundBox(x, In, w, Height - 2 * In, ri)
         FillPath()
       EndIf
-      ; separador entre botones no elegidos
-      If i > 0 And i <> *g\State And i - 1 <> *g\State
+      ; separador entre botones no elegidos (solo con la caja y sin separación)
+      If Plain = #False And Sep = 0 And i > 0 And i <> *g\State And i - 1 <> *g\State
         VectorSourceColor(MixColors(Border, Field, 50))
         MovePathCursor(Snap(x) + 0.5, Height * 0.28) : AddPathLine(Snap(x) + 0.5, Height * 0.72)
         StrokePath(1)
@@ -130,14 +174,20 @@ Procedure SegmentDraw(*g.RadSegment, Width.d, Height.d)
       VectorSourceColor(SelFill)
       PathRoundBox(*g\Slide\CurX, In, *g\Slide\CurW, Height - 2 * In, ri)
       FillPath()
+      ; sin caja, el foco se marca alrededor del elegido
+      If Plain And *g\Focused And *g\Disabled = #False
+        VectorSourceColor(*t\Color[#RadColor_FocusRing])
+        PathRoundBox(*g\Slide\CurX + 1, In + 1, *g\Slide\CurW - 2, Height - 2 * In - 2, MaxD(ri - 1, 0))
+        StrokePath(MaxD(*t\Value[#RadValue_FocusWidth], 1))
+      EndIf
     EndIf
   EndIf
 
   i = 0
   ForEach *g\Items()
     x = *g\Items()\X : w = *g\Items()\W
-    ; contenido: icono + texto, centrados. Su color sigue al botón elegido
-    ; según cuánto lo cubre mientras se desliza.
+    ; contenido: icono + texto + insignia, centrados. Su color sigue al botón
+    ; elegido según cuánto lo cubre mientras se desliza.
     Color = Text
     If (*g\Flags & #RadSegment_Subtle) = 0 And *g\Disabled = #False And *g\Slide\Key <> -1 And w > 0
       o = (MinD(x + w, *g\Slide\CurX + *g\Slide\CurW) - MaxD(x, *g\Slide\CurX)) / w
@@ -146,10 +196,32 @@ Procedure SegmentDraw(*g.RadSegment, Width.d, Height.d)
     s = IconSize(*g, @*g\Items()\Icon, *t)
     Gap = 0
     If s > 0 And *g\Items()\Text$ <> "" : Gap = 6 : EndIf
-    tw = MinD(TextW(*g\Items()\Text$), MaxD(w - 8 - s - Gap, 0))
-    cx = x + (w - (s + Gap + tw)) / 2
+    bwd = SegBadgeW(@*g\Items())
+    tw = MinD(TextW(*g\Items()\Text$), MaxD(w - 8 - s - Gap - bwd, 0))
+    cx = x + (w - (s + Gap + tw + bwd)) / 2
     If s > 0 : DrawIcon(@*g\Items()\Icon, cx, (Height - s) / 2, s, Color, *g\Disabled) : EndIf
     DrawTextBox(*g\Items()\Text$, cx + s + Gap, 0, tw + 1, Height, #RadAlign_Left, Color)
+    ; insignia
+    If *g\Items()\HasBadge
+      If *g\Disabled
+        bc = *t\Color[#RadColor_TextDisabled]
+      ElseIf *g\Items()\BadgeColor <> -1
+        bc = *g\Items()\BadgeColor
+      Else
+        bc = *t\Color[#RadColor_Accent]
+      EndIf
+      bx = cx + s + Gap + tw + 6
+      If *g\Items()\Badge$ = ""
+        DrawCircle(bx + #SegDot / 2, Height / 2, #SegDot / 2, bc, bc, 0)
+      Else
+        If ShapePass()
+          VectorSourceColor(MixColors(bc, Field, 18))
+          PathRoundBox(bx, Height / 2 - LineHeight() / 2 - 1, bwd - 6, LineHeight() + 2, (LineHeight() + 2) / 2)
+          FillPath()
+        EndIf
+        DrawTextBox(*g\Items()\Badge$, bx, 0, bwd - 6, Height, #RadAlign_Center, bc)
+      EndIf
+    EndIf
     i + 1
   Next
 EndProcedure
@@ -277,6 +349,32 @@ Procedure SegmentSetState(*g.RadSegment, State)
   If State >= -1 And State < SegCount(*g) : *g\State = State : EndIf
 EndProcedure
 
+Procedure SegmentSetAttribute(*g.RadSegment, Attribute, Value)
+  If Attribute = #RadSegment_Gap : *g\Gap = MaxI(Value, 0) : EndIf
+EndProcedure
+
+Procedure.i SegmentGetAttribute(*g.RadSegment, Attribute)
+  Select Attribute
+    Case #RadSegment_Gap          : ProcedureReturn SegGap(*g)
+    Case #RadSegment_ContentWidth : ProcedureReturn Round(*g\ContentW, #PB_Round_Up)
+  EndSelect
+  ProcedureReturn 0
+EndProcedure
+
+; Insignia de un elemento (desde RadSetGadgetItemBadge). Texto$ = "" -> punto;
+; Color = #PB_Default -> acento; Color = #RadBadge_None (-2) quita la insignia.
+Procedure SegmentSetBadge(*g.RadSegment, Item, Text$, Color)
+  If Item < 0 Or Item >= SegCount(*g) Or SelectElement(*g\Items(), Item) = 0 : ProcedureReturn : EndIf
+  If Color = #RadBadge_None
+    *g\Items()\HasBadge = #False : *g\Items()\Badge$ = ""
+  Else
+    *g\Items()\HasBadge = #True
+    *g\Items()\Badge$ = Text$
+    If Color = #PB_Default : *g\Items()\BadgeColor = -1 : Else : *g\Items()\BadgeColor = ToRGBA(Color) : EndIf
+  EndIf
+  RedrawLater(*g)
+EndProcedure
+
 Procedure.s SegmentGetText(*g.RadSegment)
   ProcedureReturn SegmentGetItemText(*g, *g\State, 0)
 EndProcedure
@@ -293,6 +391,7 @@ Procedure.i RadSegmentGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\State       = -1
   *g\HoverItem   = -1
   *g\PressItem   = -1
+  *g\Gap         = -1
   *g\Focusable   = #True
   *g\Draw        = @SegmentDraw()
   *g\Animated    = #True
@@ -309,6 +408,8 @@ Procedure.i RadSegmentGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\GetItemText = @SegmentGetItemText()
   *g\SetItemImage = @SegmentSetItemImage()
   *g\SetItemData = @SegmentSetItemData()
+  *g\SetAttribute = @SegmentSetAttribute()
+  *g\GetAttribute = @SegmentGetAttribute()
   *g\GetItemData = @SegmentGetItemData()
   *g\OnFree      = @SegmentFree()
   ProcedureReturn CreateRad(*g, Gadget, x, y, Width, Height)

@@ -27,7 +27,8 @@
 ;   cambia la selección (ratón o teclado) o una casilla.
 ; Mejoras de Radget:
 ;   RadSetGadgetItemBadge(#G, Elemento, Texto$ [, Color])  etiqueta a la derecha
-;   RadSetGadgetItemIcon(#G, Elemento, Imagen [, Flags])    icono con #RadIcon_Tint
+;   RadSetGadgetItemIcon(#G, Elemento, Imagen [, Flags [, Color]])  icono; con #RadIcon_Tint
+;     se tiñe con Color (o, sin él, con el color del texto del elemento)
 ;     (toma el color del texto del elemento)
 ;   Atributo #RadList_SoftSelect: selección con tono suave y borde de acento.
 ; SetGadgetColor: FrontColor = texto, BackColor = fondo
@@ -44,6 +45,7 @@ Structure RadTreeItem
   Back.i
   Badge$
   BadgeColor.i        ; -1 = texto secundario
+  IconColor.i         ; color del icono teñido (-1 = el del texto)
   Index.i             ; posición (se recalcula)
   Row.i               ; fila visible (-1 = oculto)
   HasKids.i
@@ -407,9 +409,13 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
       x = x + cs + 6
     EndIf
 
-    ; icono
+    ; icono (con color propio, salvo deshabilitado o sobre la selección de acento)
     If *it\Icon\ID
-      DrawIcon(@*it\Icon, x, y + (RowH - IconS) / 2, IconS, Color, *g\Disabled)
+      If *it\IconColor <> -1 And *g\Disabled = #False And (Selected = #False Or Active = #False Or *g\SoftSelect)
+        DrawIcon(@*it\Icon, x, y + (RowH - IconS) / 2, IconS, *it\IconColor, *g\Disabled)
+      Else
+        DrawIcon(@*it\Icon, x, y + (RowH - IconS) / 2, IconS, Color, *g\Disabled)
+      EndIf
       x = x + IconS + 6
     EndIf
 
@@ -614,6 +620,7 @@ Procedure.i TreeAddItem(*g.RadTree, Position, Text$, ImageID, Flags)
   *g\Items()\Front      = -1
   *g\Items()\Back       = -1
   *g\Items()\BadgeColor = -1
+  *g\Items()\IconColor  = -1
   If ImageID : IconSet(@*g\Items()\Icon, ImageID, 0, 0) : EndIf
   *g\Dirty = #True
   ProcedureReturn Index
@@ -778,6 +785,7 @@ EndProcedure
 
 Procedure RadSetGadgetItemBadge(Gadget, Item, Text$, Color = #PB_Default)
   Protected *g.RadTree = GetRad(Gadget), *it.RadTreeItem
+  If *g And *g\Type = #RadType_Segment : SegmentSetBadge(*g, Item, Text$, Color) : ProcedureReturn : EndIf
   If *g = 0 Or *g\Type <> #RadType_Tree : ProcedureReturn : EndIf
   *it = TreeItem(*g, Item)
   If *it
@@ -787,12 +795,13 @@ Procedure RadSetGadgetItemBadge(Gadget, Item, Text$, Color = #PB_Default)
   EndIf
 EndProcedure
 
-Procedure RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0)
+Procedure RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0, Color = #PB_Default)
   Protected *g.RadTree = GetRad(Gadget), *it.RadTreeItem
   If *g = 0 Or *g\Type <> #RadType_Tree : ProcedureReturn : EndIf
   *it = TreeItem(*g, Item)
   If *it
     IconSet(@*it\Icon, Image, Flags, 0)
+    If Color = #PB_Default : *it\IconColor = -1 : Else : *it\IconColor = ToRGBA(Color) : EndIf
     RedrawLater(*g)
   EndIf
 EndProcedure

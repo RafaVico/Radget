@@ -236,6 +236,7 @@ Procedure SetStyleNumber(Style$, ValueType, Value.d)
 EndProcedure
 
 Procedure InitStyles()
+  Protected *s.RadStyle
   ; Primary: botón con el color de acento
   SetStyleRef("Primary", #RadColor_Control,        #RadColor_Accent)
   SetStyleRef("Primary", #RadColor_ControlHover,   #RadColor_AccentHover)
@@ -264,6 +265,17 @@ Procedure InitStyles()
   SetStyleRef("Soft", #RadColor_Text, #RadColor_Accent)
   ; Caption: títulos de sección (texto secundario)
   SetStyleRef("Caption", #RadColor_Text, #RadColor_TextMuted)
+  ; Key: tecla de un atajo ("Ctrl B") en un RadTextGadget con #PB_Text_Border
+  ; (el Text la rellena con el color de los controles); fuente monoespaciada pequeña
+  SetStyleNumber("Key", #RadValue_Radius, 4)
+  SetStyleNumber("Key", #RadValue_FontSize, 9)
+  SetStyleRef("Key", #RadColor_Text, #RadColor_TextMuted)
+  *s = StyleEntry("Key", "")
+  CompilerSelect #PB_Compiler_OS
+    CompilerCase #PB_OS_Windows : *s\FontName$ = "Consolas"
+    CompilerCase #PB_OS_MacOS   : *s\FontName$ = "Menlo"
+    CompilerDefault             : *s\FontName$ = "Monospace"
+  CompilerEndSelect
   ; interno: campo que edita una celda del ListIcon (esquinas rectas)
   SetStyleNumber("RadCellEdit", #RadValue_Radius, 0)
 EndProcedure

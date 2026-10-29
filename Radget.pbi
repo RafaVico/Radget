@@ -95,7 +95,7 @@ DeclareModule Radget
   ; que sigue funcionando al cambiar de tema. Theme$ = "" vale para todos los
   ; temas; con un nombre de tema, solo para ese (y tiene prioridad).
   ; Un gadget puede llevar varios estilos separados por espacios: "Chip Soft".
-  ; Predefinidos: Primary, Flat, Chip, Card, Dashed, Muted, Soft, Caption
+  ; Predefinidos: Primary, Flat, Chip, Card, Dashed, Muted, Soft, Caption, Key
   Declare   RadStyleSetColor(Style$, ColorType, Color, Theme$ = "")
   Declare   RadStyleSetColorRef(Style$, ColorType, FromColorType, Theme$ = "")
   Declare   RadStyleSetColorMix(Style$, ColorType, ColorTypeA, ColorTypeB, PercentA.d, Theme$ = "")
@@ -229,6 +229,10 @@ DeclareModule Radget
   #RadSegment_Fit    = 1        ; ancho según el contenido
   #RadSegment_Subtle = 2        ; elegido con un tono suave (no el acento)
   #RadSegment_Tint   = 4        ; iconos con el color del texto
+  #RadSegment_Plain  = 8        ; sin caja de grupo: botones sueltos (pestañas de documento)
+  #RadSegment_Gap          = $5ADA  ; atributo: separación entre botones
+  #RadSegment_ContentWidth = $5ADB  ; atributo (lectura): ancho ocupado por los botones
+  #RadBadge_None = -2               ; RadSetGadgetItemBadge: quitar la insignia (Segment)
   Declare.i RadSegmentGadget(Gadget, x, y, Width, Height, Flags = 0)
 
   ; Campo numérico con decimales y etiqueta arrastrable: ver gadgets/Number.pbi
@@ -249,7 +253,7 @@ DeclareModule Radget
   ; Tree: ver gadgets/Tree.pbi
   Declare.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
   Declare   RadSetGadgetItemBadge(Gadget, Item, Text$, Color = #PB_Default)
-  Declare   RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0)
+  Declare   RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0, Color = #PB_Default)
   #RadList_SoftSelect = $5AD4     ; atributo: selección con tono suave y borde de acento
 
   ; Calendar: ver gadgets/Calendar.pbi
