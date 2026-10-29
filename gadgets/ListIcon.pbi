@@ -33,6 +33,18 @@
 ;   marca la casilla (con CheckBoxes) o la selección (MultiSelect).
 ; Eventos: LeftClick / LeftDoubleClick / RightClick sobre un elemento;
 ;   Change (selección por teclado o casilla cambiada); #RadEventType_ColumnClick.
+; Edición de celdas (mejora de Radget, solo en modo informe):
+;   SetGadgetAttribute(#G, #RadListIcon_Editable, #True) activa una celda activa
+;   (fila = estado, columna = atributo #RadListIcon_Column) que se mueve con las
+;   flechas y se edita con doble clic, F2, Intro o tecleando (lo tecleado sustituye
+;   el texto). Editando: Intro confirma y baja, Tab / Mayús+Tab confirma y pasa de
+;   columna, Arriba/Abajo confirma y cambia de fila, Esc cancela; al perder el foco
+;   se confirma. Supr vacía la celda; Ctrl+C / Ctrl+V copian y pegan su texto.
+;   Por columna: SetGadgetItemAttribute(#G, 0, #RadListIcon_CellEdit, Modo, Columna)
+;   con #RadCell_Text (por defecto), #RadCell_Numeric o #RadCell_ReadOnly.
+;   Al cambiar el texto de una celda se manda #RadEventType_CellChanged;
+;   RadGetEditedItem() / RadGetEditedColumn() dicen cuál. RadEditGadgetCell()
+;   empieza a editar una celda desde el programa.
 ;==============================================================================
 
 Structure RadIconItem
@@ -51,6 +63,7 @@ Structure RadIconColumn
   Title$
   Width.i
   Sort.i              ; #RadSort_*
+  CellEdit.i          ; #RadCell_* (edición de celdas)
 EndStructure
 
 Structure RadListIcon Extends RadGadget
@@ -80,7 +93,18 @@ Structure RadListIcon Extends RadGadget
   CursorMode.i
   Mode.i              ; #PB_ListIcon_Report (por defecto) / _LargeIcon / _SmallIcon / _List
   LargeSize.i         ; tamaño de los iconos grandes (#RadListIcon_IconSize)
+  ; edición de celdas (#RadListIcon_Editable)
+  Editable.i
+  FocusCol.i          ; columna de la celda activa (la fila es Focus)
+  *CellEdit.RadString ; campo que edita la celda (parte del gadget, oculto si no se edita)
+  Editing.i
+  EditItem.i
+  EditCol.i
+  EditedItem.i        ; última celda cambiada (#RadEventType_CellChanged)
+  EditedCol.i
 EndStructure
+
+Declare.d IconCheckSize(*g.RadListIcon, *t.RadTheme, RowH.d)
 
 #IconMinColumn = 20
 
@@ -276,13 +300,238 @@ Procedure IconToggleCheck(*g.RadListIcon, Item)
   EndIf
 EndProcedure
 
+;--- Edición de celdas ---------------------------------------------------------------
+; Con #RadListIcon_Editable (modo informe) hay una celda activa: fila Focus y
+; columna FocusCol. Su texto se edita con un RadStringGadget interno (*CellEdit,
+; parte del gadget) que IconLayout coloca encima de la celda. Sus eventos pasan
+; antes por IconEditHook (EventHook), que se queda con Intro, Tab, Esc y
+; Arriba/Abajo, y confirma al perder el foco.
+
+Procedure.i IconCanEdit(*g.RadListIcon)
+  ProcedureReturn Bool(*g\Editable And *g\CellEdit And IconGridMode(*g) = #False And *g\Disabled = #False)
+EndProcedure
+
+Procedure.i IconColumnMode(*g.RadListIcon, Col)
+  If Col >= 0 And Col < IconColumnCount(*g) And SelectElement(*g\Columns(), Col)
+    ProcedureReturn *g\Columns()\CellEdit
+  EndIf
+  ProcedureReturn #RadCell_ReadOnly
+EndProcedure
+
+; X (sin desplazamiento) donde empieza una columna
+Procedure.i IconColumnStart(*g.RadListIcon, Col)
+  Protected x, c
+  ForEach *g\Columns()
+    If c = Col : Break : EndIf
+    x = x + *g\Columns()\Width
+    c + 1
+  Next
+  ProcedureReturn x
+EndProcedure
+
+; Desplaza en horizontal para que se vea la columna (entera, si cabe)
+Procedure IconEnsureColumn(*g.RadListIcon, Col)
+  Protected W.d, H.d, a, b
+  If Col < 0 Or Col >= IconColumnCount(*g) : ProcedureReturn : EndIf
+  IconInner(*g, @W, @H)
+  a = IconColumnStart(*g, Col)
+  If SelectElement(*g\Columns(), Col) : b = a + *g\Columns()\Width : EndIf
+  If a < *g\ScrollX
+    *g\ScrollX = a
+  ElseIf b > *g\ScrollX + W
+    *g\ScrollX = MinI(a, b - Round(W, #PB_Round_Down))
+  EndIf
+  IconClamp(*g)
+EndProcedure
+
+Procedure.s IconCellText(*g.RadListIcon, Item, Col)
+  If IconValid(*g, Item) And SelectElement(*g\Items(), Item)
+    If Col >= 0 And Col <= ArraySize(*g\Items()\Cols()) : ProcedureReturn *g\Items()\Cols(Col) : EndIf
+  EndIf
+  ProcedureReturn ""
+EndProcedure
+
+; Cambia el texto de una celda; si es distinto manda #RadEventType_CellChanged
+Procedure IconCellSet(*g.RadListIcon, Item, Col, Text$)
+  If IconValid(*g, Item) And SelectElement(*g\Items(), Item)
+    If Col >= 0 And Col <= ArraySize(*g\Items()\Cols()) And *g\Items()\Cols(Col) <> Text$
+      *g\Items()\Cols(Col) = Text$
+      *g\EditedItem = Item : *g\EditedCol = Col
+      PostGadgetEvent(*g, #RadEventType_CellChanged)
+    EndIf
+  EndIf
+EndProcedure
+
+; Tab mientras se edita. En GTK el canvas no recibe Tab: el sistema la usa para
+; mover el foco al control siguiente por posición. Mientras se edita una celda se
+; pone un atajo de teclado en la ventana (Tab y Mayús+Tab), que llega antes; se
+; quita al terminar (si el programa tenía su propio atajo con Tab, se pierde).
+#IconMenu_Tab     = $5AD6
+#IconMenu_BackTab = $5AD7
+Global IconTabWindow.i = -1, IconTabGadget.i = -1     ; número del ListIcon (no puntero: puede liberarse)
+
+Procedure IconTabShortcuts(*g.RadListIcon, On)
+  Protected w
+  If IconTabWindow <> -1
+    If IsWindow(IconTabWindow)
+      RemoveKeyboardShortcut(IconTabWindow, #PB_Shortcut_Tab)
+      RemoveKeyboardShortcut(IconTabWindow, #PB_Shortcut_Tab | #PB_Shortcut_Shift)
+    EndIf
+    IconTabWindow = -1 : IconTabGadget = -1
+  EndIf
+  If On
+    w = FindWindowOf(*g)
+    If w <> -1 And IsWindow(w)
+      AddKeyboardShortcut(w, #PB_Shortcut_Tab, #IconMenu_Tab)
+      AddKeyboardShortcut(w, #PB_Shortcut_Tab | #PB_Shortcut_Shift, #IconMenu_BackTab)
+      IconTabWindow = w : IconTabGadget = *g\Gadget
+    EndIf
+  EndIf
+EndProcedure
+
+; Termina la edición. Commit: guardar el texto; Refocus: devolver el foco a la lista
+Procedure IconEditEnd(*g.RadListIcon, Commit, Refocus)
+  Protected *s.RadString = *g\CellEdit
+  If *g\Editing = #False Or *s = 0 : ProcedureReturn : EndIf
+  *g\Editing = #False
+  If IconTabGadget = *g\Gadget : IconTabShortcuts(*g, #False) : EndIf
+  If Commit : IconCellSet(*g, *g\EditItem, *g\EditCol, *s\Text$) : EndIf
+  If Refocus And *g\Disabled = #False : SetActiveGadget(*g\Gadget) : EndIf
+  Redraw(*g)                              ; IconLayout oculta el campo
+EndProcedure
+
+; Empieza a editar una celda. Replace = #True: el texto inicial es Text$ (lo
+; tecleado); si no, el de la celda, con el cursor al final.
+Procedure IconEditBegin(*g.RadListIcon, Item, Col, Replace = #False, Text$ = "")
+  Protected *s.RadString = *g\CellEdit, Mode
+  If IconCanEdit(*g) = #False Or IconValid(*g, Item) = #False : ProcedureReturn : EndIf
+  Mode = IconColumnMode(*g, Col)
+  If Mode = #RadCell_ReadOnly : ProcedureReturn : EndIf
+  If *g\Editing : IconEditEnd(*g, #True, #False) : EndIf
+  If Item <> *g\Focus
+    IconSelectNone(*g) : IconSetSelected(*g, Item, #True) : *g\Anchor = Item
+    *g\Focus = Item
+  EndIf
+  *g\FocusCol = Col
+  IconEnsureVisible(*g, Item)
+  IconEnsureColumn(*g, Col)
+  If Mode = #RadCell_Numeric : *s\EditData\Numeric = 3 : Else : *s\EditData\Numeric = 0 : EndIf
+  *s\Text$ = ""
+  If Replace
+    *s\Text$ = EditFilterText(*s, @*s\EditData, Text$, 0)
+  Else
+    *s\Text$ = IconCellText(*g, Item, Col)
+  EndIf
+  EditReset(*s, @*s\EditData, #True)    ; cursor al final, sin deshacer anterior
+  *s\EditData\MouseFocus = #True        ; al recibir el foco no seleccionar todo
+  *g\Editing = #True : *g\EditItem = Item : *g\EditCol = Col
+  Redraw(*g)                              ; IconLayout coloca y muestra el campo
+  SetActiveGadget(*s\Gadget)
+  IconTabShortcuts(*g, #True)
+EndProcedure
+
+; Mueve la celda activa (dx columnas, dy filas)
+Procedure IconCellMove(*g.RadListIcon, dx, dy)
+  If dx
+    *g\FocusCol = ClampI(*g\FocusCol + dx, 0, MaxI(IconColumnCount(*g) - 1, 0))
+    IconEnsureColumn(*g, *g\FocusCol)
+  EndIf
+  If dy And IconValid(*g, *g\Focus + dy)
+    If IconMoveFocus(*g, *g\Focus + dy, #False, #False) : PostGadgetEvent(*g, #PB_EventType_Change) : EndIf
+  EndIf
+  Redraw(*g)
+EndProcedure
+
+Procedure IconTabMenu()
+  Protected *g.RadListIcon = GetRad(IconTabGadget)
+  If *g = 0 Or *g\Type <> #RadType_ListIcon Or EventWindow() <> IconTabWindow : ProcedureReturn : EndIf
+  If *g\Editing = #False : IconTabShortcuts(*g, #False) : ProcedureReturn : EndIf
+  Select EventMenu()
+    Case #IconMenu_Tab
+      IconEditEnd(*g, #True, #True) : IconCellMove(*g, 1, 0)
+    Case #IconMenu_BackTab
+      IconEditEnd(*g, #True, #True) : IconCellMove(*g, -1, 0)
+  EndSelect
+EndProcedure
+
+BindEvent(#PB_Event_Menu, @IconTabMenu())
+
+; Eventos del campo de edición (antes que el propio campo y que el Tab del núcleo)
+Procedure.i IconEditHook(*s.RadGadget, Type)
+  Protected *g.RadListIcon = *s\Owner, Key, Shift
+  If *g = 0 Or *g\Editing = #False : ProcedureReturn #False : EndIf
+  Select Type
+    Case #PB_EventType_KeyDown
+      Key   = GetGadgetAttribute(*s\Gadget, #PB_Canvas_Key)
+      Shift = Bool(GetGadgetAttribute(*s\Gadget, #PB_Canvas_Modifiers) & #PB_Canvas_Shift)
+      Select Key
+        Case #PB_Shortcut_Return
+          IconEditEnd(*g, #True, #True) : IconCellMove(*g, 0, 1)
+          ProcedureReturn #True
+        Case #PB_Shortcut_Escape
+          IconEditEnd(*g, #False, #True)
+          ProcedureReturn #True
+        Case #PB_Shortcut_Tab
+          ; el sistema puede haber pasado ya el foco al gadget siguiente:
+          ; devolverlo a la lista después de esos eventos
+          IconEditEnd(*g, #True, #False)
+          FocusLater(*g)
+          If Shift : IconCellMove(*g, -1, 0) : Else : IconCellMove(*g, 1, 0) : EndIf
+          ProcedureReturn #True
+        Case #PB_Shortcut_Up
+          IconEditEnd(*g, #True, #True) : IconCellMove(*g, 0, -1)
+          ProcedureReturn #True
+        Case #PB_Shortcut_Down
+          IconEditEnd(*g, #True, #True) : IconCellMove(*g, 0, 1)
+          ProcedureReturn #True
+      EndSelect
+    Case #PB_EventType_LostFocus
+      IconEditEnd(*g, #True, #False)      ; clic fuera: confirmar (el núcleo sigue)
+  EndSelect
+  ProcedureReturn #False
+EndProcedure
+
+; Coloca el campo de edición sobre la celda (o lo oculta). Desde IconLayout.
+Procedure IconPlaceEditor(*g.RadListIcon, *t.RadTheme, bw, gx, gy, gw, HeadH.d, RowH.d)
+  Protected *s.RadString = *g\CellEdit, Show, x.d, y.d, w.d, x0.d, x1.d, Off.d, Col = *g\EditCol
+  If *s = 0 : ProcedureReturn : EndIf
+  If *g\Editing And (*g\Disabled Or IconGridMode(*g) Or IconValid(*g, *g\EditItem) = #False Or Col >= IconColumnCount(*g))
+    *g\Editing = #False                   ; ya no se puede editar: cancelar
+    If IconTabGadget = *g\Gadget : IconTabShortcuts(*g, #False) : EndIf
+  EndIf
+  If *g\Editing And *g\Hidden = #False And *g\EditItem >= *g\Top And *g\EditItem < *g\Top + IconVisibleRows(*g)
+    x0 = bw + 1
+    x1 = gw - bw - 1
+    If *g\VVisible : x1 = x1 - *g\ScrollW : EndIf
+    If Col = 0
+      If *g\Flags & #PB_ListIcon_CheckBoxes : Off = Off + IconCheckSize(*g, *t, RowH) + 6 : EndIf
+      If SelectElement(*g\Items(), *g\EditItem) And *g\Items()\ImageID : Off = Off + MinD(16, RowH - 4) + 6 : EndIf
+    EndIf
+    x = x0 - *g\ScrollX + IconColumnStart(*g, Col) + Off
+    If SelectElement(*g\Columns(), Col) : w = *g\Columns()\Width - Off : EndIf
+    If x < x0 : w = w - (x0 - x) : x = x0 : EndIf
+    If x + w > x1 : w = x1 - x : EndIf
+    y = bw + 1 + HeadH + (*g\EditItem - *g\Top) * RowH
+    If w >= 8
+      PlaceGadget(*s\Gadget, gx + Round(x, #PB_Round_Nearest), gy + Round(y, #PB_Round_Nearest), Round(w, #PB_Round_Nearest), Round(RowH, #PB_Round_Nearest))
+      Show = #True
+    EndIf
+  EndIf
+  If *s\Hidden <> Bool(Show = #False)
+    *s\Hidden = Bool(Show = #False)
+    HideGadget(*s\Gadget, *s\Hidden)
+  EndIf
+EndProcedure
+
 ;--- Barras de desplazamiento -------------------------------------------------------
 
 Procedure IconVNotify(*g.RadListIcon, State)
+  If *g\Editing : IconEditEnd(*g, #True, #False) : EndIf
   *g\Top = State : IconClamp(*g) : DrawOne(*g)
 EndProcedure
 
 Procedure IconHNotify(*g.RadListIcon, State)
+  If *g\Editing : IconEditEnd(*g, #True, #False) : EndIf
   If IconIsList(*g) : *g\Top = State : Else : *g\ScrollX = State : EndIf
   IconClamp(*g) : DrawOne(*g)
 EndProcedure
@@ -313,6 +562,7 @@ Procedure IconLayout(*g.RadListIcon)
     Inset = BarInset(*g, *t, bw, gw, gh)
     PlaceGadget(*g\HScroll\Gadget, gx + bw + Inset, gy + gh - bw - *g\ScrollW, gw - 2 * bw - 2 * Inset, *g\ScrollW)
     IconSetBarHidden(*g\HScroll, Bool(*g\HVisible = #False Or *g\Hidden))
+    IconPlaceEditor(*g, *t, bw, gx, gy, gw, HeadH, RowH)
     ProcedureReturn
   EndIf
 
@@ -344,6 +594,7 @@ Procedure IconLayout(*g.RadListIcon)
   *g\HScroll\PageLength = MaxI(Round(W, #PB_Round_Down), 1) : *g\HScroll\State = *g\ScrollX
   PlaceGadget(*g\HScroll\Gadget, gx + bw + Inset, gy + gh - bw - *g\ScrollW, gw - 2 * bw - Inset - MaxI(VB, Inset), *g\ScrollW)
   IconSetBarHidden(*g\HScroll, Bool(*g\HVisible = #False Or *g\Hidden))
+  IconPlaceEditor(*g, *t, bw, gx, gy, gw, HeadH, RowH)
 EndProcedure
 
 ;--- Dibujo -------------------------------------------------------------------------
@@ -531,6 +782,7 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   Protected x0.d, y0.d, x1.d, y1.d, ry0.d, cx.d, cw.d, y.d, tx.d, Pad.d = 6
   Protected Item, c, Selected, Fill, Color, TextColor, Active, Full, cs.d, IconS.d, Total
   Protected Text$, Grid = Bool(*g\Flags & #PB_ListIcon_GridLines), Checks = Bool(*g\Flags & #PB_ListIcon_CheckBoxes), ha.d
+  Protected fx.d, fw.d
   If *g\Disabled : AnimFade(*g, @*g\Fade, -1) : Else : AnimFade(*g, @*g\Fade, *g\HoverItem) : EndIf
 
   If IconGridMode(*g) : IconGridDraw(*g, Width, Height) : ProcedureReturn : EndIf
@@ -675,8 +927,10 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
       ; celdas
       cx = x0 - *g\ScrollX
       c = 0
+      fw = 0
       ForEach *g\Columns()
         cw = *g\Columns()\Width
+        If c = *g\FocusCol : fx = cx : fw = cw : EndIf
         If cx + cw > x0 And cx < x1
           tx = cx + Pad
           If c = 0
@@ -715,6 +969,17 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
         cx = cx + cw
         c + 1
       Next
+
+      ; celda activa (edición de celdas)
+      If ShapePass() And *g\Editable And Item = *g\Focus And Active And *g\Editing = #False And fw > 2
+        If Selected And (Full Or *g\FocusCol = 0)
+          VectorSourceColor(*t\Color[#RadColor_AccentText])
+        Else
+          VectorSourceColor(*t\Color[#RadColor_Accent])
+        EndIf
+        AddPathBox(fx + 1, y + 1, fw - 2, RowH - 2)
+        StrokePath(2)
+      EndIf
 
       y = y + RowH
       Item + 1
@@ -790,7 +1055,7 @@ EndProcedure
 Procedure.i ListIconFilter(*g.RadListIcon, Type)
   If IsRadPosted()
     Select Type
-      Case #PB_EventType_Change, #RadEventType_ColumnClick : ProcedureReturn Type
+      Case #PB_EventType_Change, #RadEventType_ColumnClick, #RadEventType_CellChanged : ProcedureReturn Type
     EndSelect
     ProcedureReturn #RadEventType_Ignored
   EndIf
@@ -806,7 +1071,7 @@ Procedure.i ListIconFilter(*g.RadListIcon, Type)
 EndProcedure
 
 Procedure ListIconEvent(*g.RadListIcon, Type)
-  Protected Item, Mods, Shift, Ctrl, Key, Rows, c, x.d, w, Cols
+  Protected Item, Mods, Shift, Ctrl, Key, Rows, c, x.d, w, Cols, Text$
   Mods  = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Modifiers)
   Shift = Bool(Mods & #PB_Canvas_Shift)
   CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
@@ -845,6 +1110,7 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
       EndIf
 
     Case #PB_EventType_LeftButtonDown
+      If *g\Editing : IconEditEnd(*g, #True, #False) : EndIf
       If *g\Focused = #False : SetActiveGadget(*g\Gadget) : EndIf
       *g\ClickValid = #False
       x = CanvasMouseX(*g)
@@ -860,6 +1126,10 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
         Item = IconItemAtMouse(*g)
         If Item <> -1
           *g\ClickValid = #True
+          If *g\Editable And IconGridMode(*g) = #False
+            c = IconColumnAt(*g, x)
+            If c >= 0 : *g\FocusCol = c : EndIf
+          EndIf
           If IconOnCheckBox(*g)
             IconToggleCheck(*g, Item)
           Else
@@ -886,8 +1156,26 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
 
     Case #PB_EventType_LeftDoubleClick
       *g\DoubleValid = Bool(IconItemAtMouse(*g) <> -1 And IconOnCheckBox(*g) = #False)
+      ; doble clic en una celda editable: editarla (el programa no recibe el doble clic)
+      If *g\DoubleValid And IconCanEdit(*g)
+        c = IconColumnAt(*g, CanvasMouseX(*g))
+        If c >= 0 And IconColumnMode(*g, c) <> #RadCell_ReadOnly
+          *g\DoubleValid = #False
+          IconEditBegin(*g, IconItemAtMouse(*g), c)
+        EndIf
+      EndIf
+
+    Case #PB_EventType_Input
+      ; tecleando en la celda activa: empezar a editarla con lo tecleado
+      If IconCanEdit(*g) And IconValid(*g, *g\Focus) And (Ctrl = #False Or (Mods & #PB_Canvas_Alt))
+        Key = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Input)
+        If Key >= 32 And Key <> 127
+          IconEditBegin(*g, *g\Focus, *g\FocusCol, #True, Chr(Key))
+        EndIf
+      EndIf
 
     Case #PB_EventType_MouseWheel
+      If *g\Editing : IconEditEnd(*g, #True, #True) : EndIf
       If Shift
         *g\ScrollX = *g\ScrollX - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * 40
       Else
@@ -902,6 +1190,36 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
       Rows = IconVisibleRows(*g)
       Cols = IconGridCols(*g)
       Item = -2
+      ; edición de celdas: la celda activa
+      If IconCanEdit(*g)
+        Select Key
+          Case #PB_Shortcut_Left  : IconCellMove(*g, -1, 0) : ProcedureReturn
+          Case #PB_Shortcut_Right : IconCellMove(*g, 1, 0) : ProcedureReturn
+          Case #PB_Shortcut_Return, #PB_Shortcut_F2
+            IconEditBegin(*g, *g\Focus, *g\FocusCol)
+            ProcedureReturn
+          Case #PB_Shortcut_Delete
+            If IconColumnMode(*g, *g\FocusCol) <> #RadCell_ReadOnly
+              IconCellSet(*g, *g\Focus, *g\FocusCol, "") : Redraw(*g)
+            EndIf
+            ProcedureReturn
+          Case #PB_Shortcut_C
+            If Ctrl And IconValid(*g, *g\Focus)
+              SetClipboardText(IconCellText(*g, *g\Focus, *g\FocusCol))
+              ProcedureReturn
+            EndIf
+          Case #PB_Shortcut_V
+            If Ctrl And IconColumnMode(*g, *g\FocusCol) <> #RadCell_ReadOnly
+              Text$ = ReplaceString(ReplaceString(GetClipboardText(), #CRLF$, " "), #LF$, " ")
+              If IconColumnMode(*g, *g\FocusCol) = #RadCell_Numeric
+                *g\CellEdit\Text$ = "" : *g\CellEdit\EditData\Numeric = 3
+                Text$ = EditFilterText(*g\CellEdit, @*g\CellEdit\EditData, Text$, 0)
+              EndIf
+              IconCellSet(*g, *g\Focus, *g\FocusCol, Text$) : Redraw(*g)
+              ProcedureReturn
+            EndIf
+        EndSelect
+      EndIf
       Select Key
         Case #PB_Shortcut_Up
           If IconIsList(*g) : Item = *g\Focus - 1 : Else : Item = *g\Focus - Cols : EndIf
@@ -967,6 +1285,7 @@ Procedure.i ListIconAddItem(*g.RadListIcon, Position, Text$, ImageID, Flags)
   Else
     SelectElement(*g\Items(), Position) : InsertElement(*g\Items()) : Index = Position
     If *g\Focus >= Position : *g\Focus = *g\Focus + 1 : EndIf
+    If *g\Editing And *g\EditItem >= Position : *g\EditItem = *g\EditItem + 1 : EndIf
     If *g\Anchor >= Position : *g\Anchor = *g\Anchor + 1 : EndIf
   EndIf
   *it = @*g\Items()
@@ -980,6 +1299,7 @@ Procedure.i ListIconAddItem(*g.RadListIcon, Position, Text$, ImageID, Flags)
 EndProcedure
 
 Procedure ListIconRemoveItem(*g.RadListIcon, Item)
+  If *g\Editing : IconEditEnd(*g, #False, #False) : EndIf
   If IconValid(*g, Item) And SelectElement(*g\Items(), Item)
     DeleteElement(*g\Items())
     If *g\Focus > Item Or *g\Focus >= ListSize(*g\Items()) : *g\Focus = *g\Focus - 1 : EndIf
@@ -989,6 +1309,7 @@ Procedure ListIconRemoveItem(*g.RadListIcon, Item)
 EndProcedure
 
 Procedure ListIconClearItems(*g.RadListIcon)
+  If *g\Editing : IconEditEnd(*g, #False, #False) : EndIf
   ClearList(*g\Items())
   *g\Top = 0 : *g\Focus = -1 : *g\Anchor = 0 : *g\HoverItem = -1
 EndProcedure
@@ -1091,15 +1412,19 @@ Procedure.i ListIconGetItemData(*g.RadListIcon, Item)
 EndProcedure
 
 Procedure ListIconSetItemAttribute(*g.RadListIcon, Item, Attribute, Value, Column)
-  If Attribute = #PB_ListIcon_ColumnWidth And Column >= 0 And Column < IconColumnCount(*g)
-    If SelectElement(*g\Columns(), Column) : *g\Columns()\Width = MaxI(Value, 0) : EndIf
-  EndIf
+  If Column < 0 Or Column >= IconColumnCount(*g) Or SelectElement(*g\Columns(), Column) = 0 : ProcedureReturn : EndIf
+  Select Attribute
+    Case #PB_ListIcon_ColumnWidth : *g\Columns()\Width = MaxI(Value, 0)
+    Case #RadListIcon_CellEdit    : *g\Columns()\CellEdit = Value
+  EndSelect
 EndProcedure
 
 Procedure.i ListIconGetItemAttribute(*g.RadListIcon, Item, Attribute, Column)
-  If Attribute = #PB_ListIcon_ColumnWidth And Column >= 0 And Column < IconColumnCount(*g)
-    If SelectElement(*g\Columns(), Column) : ProcedureReturn *g\Columns()\Width : EndIf
-  EndIf
+  If Column < 0 Or Column >= IconColumnCount(*g) Or SelectElement(*g\Columns(), Column) = 0 : ProcedureReturn 0 : EndIf
+  Select Attribute
+    Case #PB_ListIcon_ColumnWidth : ProcedureReturn *g\Columns()\Width
+    Case #RadListIcon_CellEdit    : ProcedureReturn *g\Columns()\CellEdit
+  EndSelect
   ProcedureReturn 0
 EndProcedure
 
@@ -1107,6 +1432,8 @@ Procedure.i ListIconGetAttribute(*g.RadListIcon, Attribute)
   If Attribute = #PB_ListIcon_ColumnCount : ProcedureReturn IconColumnCount(*g) : EndIf
   If Attribute = #PB_ListIcon_DisplayMode : ProcedureReturn *g\Mode : EndIf
   If Attribute = #RadListIcon_IconSize : ProcedureReturn *g\LargeSize : EndIf
+  If Attribute = #RadListIcon_Editable : ProcedureReturn *g\Editable : EndIf
+  If Attribute = #RadListIcon_Column : ProcedureReturn *g\FocusCol : EndIf
   ProcedureReturn 0
 EndProcedure
 
@@ -1115,10 +1442,18 @@ Procedure ListIconSetAttribute(*g.RadListIcon, Attribute, Value)
   If Attribute = #PB_ListIcon_DisplayMode
     Select Value
       Case #PB_ListIcon_LargeIcon, #PB_ListIcon_SmallIcon, #PB_ListIcon_List, #PB_ListIcon_Report
+        If *g\Editing : IconEditEnd(*g, #False, #False) : EndIf
         If Value <> *g\Mode : *g\Mode = Value : *g\Top = 0 : *g\ScrollX = 0 : *g\VVisible = #False : *g\HVisible = #False : EndIf
     EndSelect
   ElseIf Attribute = #RadListIcon_IconSize
     *g\LargeSize = ClampI(Value, 16, 256)
+  ElseIf Attribute = #RadListIcon_Editable
+    *g\Editable = Bool(Value)
+    If *g\Editable = #False And *g\Editing : IconEditEnd(*g, #False, #False) : EndIf
+  ElseIf Attribute = #RadListIcon_Column
+    If *g\Editing : IconEditEnd(*g, #True, #False) : EndIf
+    *g\FocusCol = ClampI(Value, 0, MaxI(IconColumnCount(*g) - 1, 0))
+    IconEnsureColumn(*g, *g\FocusCol)
   EndIf
 EndProcedure
 
@@ -1147,6 +1482,8 @@ EndProcedure
 Procedure ListIconRemoveColumn(*g.RadListIcon, Column)
   Protected n = IconColumnCount(*g), i
   If Column < 0 Or Column >= n : ProcedureReturn : EndIf
+  If *g\Editing : IconEditEnd(*g, #False, #False) : EndIf
+  If *g\FocusCol >= n - 1 : *g\FocusCol = MaxI(n - 2, 0) : EndIf
   If SelectElement(*g\Columns(), Column) : DeleteElement(*g\Columns()) : EndIf
   ForEach *g\Items()
     For i = Column To n - 2
@@ -1207,6 +1544,25 @@ Procedure.i RadGetGadgetClickedColumn(Gadget)
   ProcedureReturn -1
 EndProcedure
 
+; Celda de la última edición (#RadEventType_CellChanged)
+Procedure.i RadGetEditedItem(Gadget)
+  Protected *g.RadListIcon = GetRad(Gadget)
+  If *g And *g\Type = #RadType_ListIcon : ProcedureReturn *g\EditedItem : EndIf
+  ProcedureReturn -1
+EndProcedure
+
+Procedure.i RadGetEditedColumn(Gadget)
+  Protected *g.RadListIcon = GetRad(Gadget)
+  If *g And *g\Type = #RadType_ListIcon : ProcedureReturn *g\EditedCol : EndIf
+  ProcedureReturn -1
+EndProcedure
+
+; Empieza a editar una celda desde el programa (con #RadListIcon_Editable)
+Procedure RadEditGadgetCell(Gadget, Item, Column)
+  Protected *g.RadListIcon = GetRad(Gadget)
+  If *g And *g\Type = #RadType_ListIcon : IconEditBegin(*g, Item, Column) : EndIf
+EndProcedure
+
 Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, Flags = 0)
   Protected *g.RadListIcon = AllocateStructure(RadListIcon), Result, Sb
   If *g = 0 : ProcedureReturn 0 : EndIf
@@ -1223,6 +1579,8 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
   *g\ScrollW       = 14
   *g\Mode          = #PB_ListIcon_Report
   *g\LargeSize     = 32
+  *g\EditedItem    = -1
+  *g\EditedCol     = -1
   AddElement(*g\Columns())
   *g\Columns()\Title$ = Title$
   *g\Columns()\Width  = TitleWidth
@@ -1261,6 +1619,17 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
     Sb = RadScrollBarGadget(#PB_Any, x, y, Width, *g\ScrollW, 0, 0, 1)
     *g\HScroll = GetRad(Sb)
     If *g\HScroll : *g\HScroll\Notify = @IconHNotify() : AttachPart(*g, *g\HScroll) : EndIf
+    ; campo para editar celdas (oculto; encima de la lista y de las barras)
+    Sb = RadStringGadget(#PB_Any, x, y, 10, 10, "")
+    *g\CellEdit = GetRad(Sb)
+    If *g\CellEdit
+      *g\CellEdit\Focusable = #False
+      *g\CellEdit\EventHook = @IconEditHook()
+      *g\CellEdit\Style$    = "RadCellEdit"      ; esquinas rectas (core/Theme.pbi)
+      *g\CellEdit\Hidden    = #True
+      HideGadget(Sb, #True)
+      AttachPart(*g, *g\CellEdit)
+    EndIf
     Redraw(*g)
   EndIf
   ProcedureReturn Result

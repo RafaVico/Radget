@@ -264,6 +264,8 @@ Procedure InitStyles()
   SetStyleRef("Soft", #RadColor_Text, #RadColor_Accent)
   ; Caption: títulos de sección (texto secundario)
   SetStyleRef("Caption", #RadColor_Text, #RadColor_TextMuted)
+  ; interno: campo que edita una celda del ListIcon (esquinas rectas)
+  SetStyleNumber("RadCellEdit", #RadValue_Radius, 0)
 EndProcedure
 
 InitStyles()

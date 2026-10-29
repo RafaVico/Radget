@@ -200,8 +200,8 @@ Repeat
       Break
   EndSelect
 ForEver
-; IDE Options = PureBasic 6.50 beta 4 - C Backend (MacOS X - arm64)
+; IDE Options = PureBasic 6.50 beta 4 (Linux - x64)
+; FirstLine = 52
 ; Folding = -
 ; EnableXP
 ; DPIAware
-; Compiler = PureBasic 6.50 beta 4 - C Backend (MacOS X - arm64)

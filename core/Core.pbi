@@ -199,6 +199,8 @@ Structure RadGadget
   AnchorPending.i     ; aún no se conoce la ventana: distancias por tomar
   GetRect.ProtoGetRect
   ShapesOnly.i        ; su Draw solo dibuja formas: se dibuja en una sola pasada
+  EventHook.ProtoFilter ; opcional: ve los eventos del canvas antes que nadie (también
+                        ; Tab); #True = consumido (p. ej. el campo que edita una celda)
 EndStructure
 
 Declare AnimPrepare(*g.RadGadget)   ; animaciones (más abajo)
@@ -421,7 +423,9 @@ Procedure Redraw(*g.RadGadget)
   DrawOne(*g)
   *p = *g\NextPart
   While *p
-    DrawOne(*p)
+    ; las partes ocultas no se dibujan (Layout acaba de decidir cuáles se ven y
+    ; las que se muestran después pasan otra vez por aquí)
+    If *p\Hidden = #False : DrawOne(*p) : EndIf
     *p = *p\NextPart
   Wend
 EndProcedure
@@ -682,6 +686,44 @@ Procedure CallLater(*g.RadGadget, Proc, Ms)
   DelayedWindow = *g\Window
   DelayedProc   = Proc
   AddWindowTimer(DelayedWindow, #RadTimer_Delay, Ms)
+EndProcedure
+
+;--- Foco aplazado ----------------------------------------------------------------
+; Con Tab, GTK mueve el foco por su cuenta al control siguiente según su posición
+; en pantalla, después de que Radget haya procesado la tecla. Un SetActiveGadget
+; inmediato queda deshecho; FocusLater lo repite tras los eventos encolados
+; (evento propio) y otra vez con un temporizador corto, cuando GTK ya ha terminado.
+
+#RadEvent_Focus = #PB_Event_FirstCustomValue + 60005
+#RadTimer_Focus = $5AD00005
+
+Global FocusLaterGadget.i = -1, FocusLaterWindow.i = -1
+
+Procedure FocusLaterApply()
+  If FocusLaterGadget <> -1 And IsGadget(FocusLaterGadget)
+    SetActiveGadget(FocusLaterGadget)
+  EndIf
+EndProcedure
+
+Procedure FocusLaterHandler()
+  FocusLaterApply()
+EndProcedure
+
+BindEvent(#RadEvent_Focus, @FocusLaterHandler())
+
+Declare.i FindWindowOf(*g.RadGadget)
+
+Procedure FocusLater(*g.RadGadget)
+  Protected w = FindWindowOf(*g)
+  SetActiveGadget(*g\Gadget)
+  If w = -1 Or IsWindow(w) = 0 : ProcedureReturn : EndIf
+  If FocusLaterWindow <> -1 And IsWindow(FocusLaterWindow)
+    RemoveWindowTimer(FocusLaterWindow, #RadTimer_Focus)
+  EndIf
+  FocusLaterGadget = *g\Gadget
+  FocusLaterWindow = w
+  PostEvent(#RadEvent_Focus, w, *g\Gadget)
+  AddWindowTimer(w, #RadTimer_Focus, 30)
 EndProcedure
 
 ;--- Animaciones -------------------------------------------------------------------
@@ -997,6 +1039,10 @@ Procedure RadTimerHandler()
       If *g And DelayedProc : DelayedProc(*g) : EndIf
     Case #RadTimer_Anim
       AnimTick(EventWindow())
+    Case #RadTimer_Focus
+      If IsWindow(FocusLaterWindow) : RemoveWindowTimer(FocusLaterWindow, #RadTimer_Focus) : EndIf
+      FocusLaterApply()
+      FocusLaterGadget = -1 : FocusLaterWindow = -1
   EndSelect
 EndProcedure
 
@@ -1205,6 +1251,9 @@ Procedure CanvasEventHandler()
     Wend
   EndIf
   If *g\Disabled : ProcedureReturn : EndIf
+  If *g\EventHook
+    If *g\EventHook(*g, Type) : ProcedureReturn : EndIf
+  EndIf
 
   Select Type
     Case #PB_EventType_Focus

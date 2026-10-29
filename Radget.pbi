@@ -281,6 +281,20 @@ DeclareModule Radget
   Declare.i RadGetColumnSort(Gadget, Column)
   Declare.i RadGetGadgetClickedColumn(Gadget)
 
+  ; ListIcon: edición de celdas (modo informe). Ver gadgets/ListIcon.pbi
+  #RadListIcon_Editable = $5AD7   ; atributo: #True = celdas editables
+  #RadListIcon_CellEdit = $5AD8   ; atributo de columna (Set/GetGadgetItemAttribute): #RadCell_*
+  #RadListIcon_Column   = $5AD9   ; atributo: columna de la celda activa
+  Enumeration RadCell
+    #RadCell_Text                 ; texto (por defecto)
+    #RadCell_ReadOnly             ; no se edita
+    #RadCell_Numeric              ; dígitos, signo y punto decimal
+  EndEnumeration
+  #RadEventType_CellChanged = #PB_EventType_FirstCustomValue + 60002
+  Declare.i RadGetEditedItem(Gadget)
+  Declare.i RadGetEditedColumn(Gadget)
+  Declare   RadEditGadgetCell(Gadget, Item, Column)
+
 EndDeclareModule
 
 Module Radget
