@@ -114,10 +114,53 @@ Procedure.d TapeValue(v.d)
   ProcedureReturn 0
 EndProcedure
 
+; Caché de medidas por fuente y escala: medir un texto con el motor del sistema
+; (Pango en GTK) es lo más caro del dibujado, y los mismos textos se miden en cada
+; repintado. W: ancho de un texto; Fit: texto recortado con "…" para un ancho.
+Structure RadMeasureCache
+  Map W.d()
+  Map Fit.s()
+EndStructure
+
+Global NewMap MeasureCaches.RadMeasureCache()   ; Str(FontID) + "|" + escala
+Global *MCache.RadMeasureCache, MCacheFont.i = -1, MCacheScale.d = -1
+#MeasureCacheLimit = 20000
+
+; Caché de la fuente actual (0 si no hay fuente fijada con ApplyFont)
+Procedure.i MeasureCache()
+  If CurrentFontID = 0 : ProcedureReturn 0 : EndIf
+  If CurrentFontID <> MCacheFont Or DrawScale <> MCacheScale Or *MCache = 0
+    MCacheFont = CurrentFontID : MCacheScale = DrawScale
+    *MCache = FindMapElement(MeasureCaches(), Str(MCacheFont) + "|" + StrD(MCacheScale, 3))
+    If *MCache = 0
+      *MCache = AddMapElement(MeasureCaches(), Str(MCacheFont) + "|" + StrD(MCacheScale, 3))
+    EndIf
+  EndIf
+  ProcedureReturn *MCache
+EndProcedure
+
+; Al empezar a dibujar un canvas (nunca entre pasadas): vaciar las cachés grandes
+Procedure TrimMeasureCaches()
+  ForEach MeasureCaches()
+    If MapSize(MeasureCaches()\W()) > #MeasureCacheLimit : ClearMap(MeasureCaches()\W()) : EndIf
+    If MapSize(MeasureCaches()\Fit()) > #MeasureCacheLimit : ClearMap(MeasureCaches()\Fit()) : EndIf
+  Next
+EndProcedure
+
+; Ancho lógico medido ahora con la fuente actual, con caché (pasada de medida)
+Procedure.d CachedWidth(Text$)
+  Protected *c.RadMeasureCache = MeasureCache(), w.d
+  If *c = 0 : ProcedureReturn TextWidth(Text$) / DrawScale : EndIf
+  If FindMapElement(*c\W(), Text$) : ProcedureReturn *c\W() : EndIf
+  w = TextWidth(Text$) / DrawScale
+  *c\W(Text$) = w
+  ProcedureReturn w
+EndProcedure
+
 ; Ancho lógico de un texto con la fuente actual
 Procedure.d TextW(Text$)
   If DrawPass = #Pass_Measure
-    ProcedureReturn TapeValue(TextWidth(Text$) / DrawScale)
+    ProcedureReturn TapeValue(CachedWidth(Text$))
   EndIf
   ProcedureReturn TapeValue(0)
 EndProcedure
@@ -376,18 +419,51 @@ Procedure DrawTextAt(Text$, x.d, y.d, Color)
   DrawText(ToPixel(x - DrawOffX), ToPixel(y - DrawOffY), Text$, Color & $FFFFFF)
 EndProcedure
 
-; Recorta el texto con "…" para que quepa en MaxWidth
-Procedure.s FitText(Text$, MaxWidth.d)
-  Protected Ellipsis$ = Chr(8230), Length = Len(Text$)
-  If MaxWidth <= 0 : ProcedureReturn "" : EndIf
-  If TextW(Text$) <= MaxWidth : ProcedureReturn Text$ : EndIf
-  While Length > 0
-    Length - 1
-    If TextW(Left(Text$, Length) + Ellipsis$) <= MaxWidth
-      ProcedureReturn Left(Text$, Length) + Ellipsis$
+; Recorta el texto con "…" para que quepa en MaxWidth. Busca la longitud por
+; bisección (unas pocas medidas en lugar de una por carácter) y guarda el
+; resultado en la caché: los repintados siguientes no miden nada. No usa la
+; cinta: en las pasadas de formas y texto el resultado sale de la caché (no se
+; vacía entre pasadas, ver TrimMeasureCaches).
+Procedure.s FitTextMeasure(Text$, MaxWidth.d)
+  Protected Ellipsis$ = Chr(8230), Lo, Hi, m, Best = -1
+  If CachedWidth(Text$) <= MaxWidth : ProcedureReturn Text$ : EndIf
+  Lo = 0 : Hi = Len(Text$) - 1
+  While Lo <= Hi
+    m = (Lo + Hi) / 2
+    If TextWidth(Left(Text$, m) + Ellipsis$) / DrawScale <= MaxWidth
+      Best = m : Lo = m + 1
+    Else
+      Hi = m - 1
     EndIf
   Wend
-  ProcedureReturn ""
+  If Best = -1 : ProcedureReturn "" : EndIf
+  ProcedureReturn Left(Text$, Best) + Ellipsis$
+EndProcedure
+
+Procedure.s FitText(Text$, MaxWidth.d)
+  Protected *c.RadMeasureCache, Key$, r$
+  If MaxWidth <= 0 Or Text$ = "" : ProcedureReturn "" : EndIf
+  *c = MeasureCache()
+  If *c = 0
+    ; sin fuente fijada con ApplyFont: sin caché, el resultado va por la cinta
+    ; (-1 = entero, -2 = nada, n = n caracteres + "…")
+    If DrawPass = #Pass_Measure
+      r$ = FitTextMeasure(Text$, MaxWidth)
+      If r$ = Text$ : TapeValue(-1) : ElseIf r$ = "" : TapeValue(-2) : Else : TapeValue(Len(r$) - 1) : EndIf
+      ProcedureReturn r$
+    EndIf
+    Select TapeValue(0)
+      Case -1 : ProcedureReturn Text$
+      Case -2 : ProcedureReturn ""
+    EndSelect
+    ProcedureReturn Left(Text$, Tape()) + Chr(8230)
+  EndIf
+  Key$ = StrD(MaxWidth, 2) + "|" + Text$
+  If FindMapElement(*c\Fit(), Key$) : ProcedureReturn *c\Fit() : EndIf
+  If DrawPass <> #Pass_Measure : ProcedureReturn Text$ : EndIf    ; no debería pasar
+  r$ = FitTextMeasure(Text$, MaxWidth)
+  *c\Fit(Key$) = r$
+  ProcedureReturn r$
 EndProcedure
 
 ; Posición X de un texto de ancho tw alineado dentro de (x, w)
@@ -416,7 +492,7 @@ EndProcedure
 ; corta por palabras y, si una palabra no cabe sola, por caracteres)
 Procedure WrapText(Text$, MaxWidth.d, List Lines.s())
   Protected Para$, Word$, Line$, Test$
-  Protected ParaCount, WordCount, i, j, k
+  Protected ParaCount, WordCount, i, j, k, Lo, Hi, m
   ClearList(Lines())
   Text$ = ReplaceString(Text$, #CRLF$, #LF$)
   Text$ = ReplaceString(Text$, #CR$, #LF$)
@@ -442,9 +518,15 @@ Procedure WrapText(Text$, MaxWidth.d, List Lines.s())
       EndIf
       ; palabra más larga que la línea: cortar por caracteres
       While Len(Line$) > 1 And TextW(Line$) > MaxWidth
-        k = Len(Line$) - 1
-        While k > 1 And TextW(Left(Line$, k)) > MaxWidth
-          k - 1
+        ; el trozo más largo (al menos 1 carácter) que cabe, por bisección
+        k = 1 : Lo = 2 : Hi = Len(Line$) - 1
+        While Lo <= Hi
+          m = (Lo + Hi) / 2
+          If TextW(Left(Line$, m)) <= MaxWidth
+            k = m : Lo = m + 1
+          Else
+            Hi = m - 1
+          EndIf
         Wend
         AddElement(Lines()) : Lines() = Left(Line$, k)
         Line$ = Mid(Line$, k + 1)
@@ -477,5 +559,5 @@ Procedure RadSetGadgetIcon(Gadget, Image, Flags = 0, Size = 0)
   Protected *g.RadGadget = GetRad(Gadget)
   If *g = 0 : ProcedureReturn : EndIf
   IconSet(@*g\Icon, Image, Flags, Size)
-  Redraw(*g)
+  RedrawLater(*g)
 EndProcedure

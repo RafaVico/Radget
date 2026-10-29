@@ -16,7 +16,8 @@ EndStructure
 Global NewMap Themes.RadTheme()
 Global GlobalThemeName$ = "Light"
 
-Declare RefreshAll()          ; definido en Core.pbi
+Declare RefreshAll()          ; definido en Core.pbi (aplazado)
+Declare RefreshAllNow()       ; definido en Core.pbi (inmediato)
 Declare ThemeLoadFont(*t.RadTheme)
 
 Procedure.i ThemePtr(Name$)
@@ -441,6 +442,7 @@ Procedure RadSetGlobalTheme(Name$)
     GlobalThemeName$ = Name$
     ReapplyWindowColors()
     RefreshAll()
+    RefreshAllNow()           ; ya, a la vez que el fondo de las ventanas
   EndIf
 EndProcedure
 

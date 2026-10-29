@@ -76,6 +76,7 @@ EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
 Declare ProcessIconTints()          ; core/Draw.pbi
+Declare TrimMeasureCaches()         ; core/Draw.pbi
 
 ; Icono de un gadget o de un elemento (ver RadSetGadgetIcon y DrawIcon)
 Structure RadIcon
@@ -328,12 +329,18 @@ EndProcedure
 
 ; Dibuja un solo canvas en tres pasadas: medida (2D), formas (vectorial) y
 ; texto (2D). Ver core/Draw.pbi.
+; Contadores de dibujado (ver RadGetDrawCount / RadGetDrawTime)
+Global DrawCount.i, DrawTimeMs.i
+
 Procedure DrawOne(*g.RadGadget)
-  Protected w.d, h.d, *t.RadTheme
+  Protected w.d, h.d, *t.RadTheme, Start
   If *g = 0 Or *g\Draw = 0 Or IsGadget(*g\Gadget) = 0 : ProcedureReturn : EndIf
   w = GadgetWidth(*g\Gadget)
   h = GadgetHeight(*g\Gadget)
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
+  Start = ElapsedMilliseconds()
+  DrawCount + 1
+  TrimMeasureCaches()
   *g\Width  = w
   *g\Height = h
   If *g\Animated : AnimPrepare(*g) : EndIf
@@ -347,6 +354,7 @@ Procedure DrawOne(*g.RadGadget)
     DrawScale = *g\Scale
     DrawPass  = #Pass_Measure
     DrawOffX = 0 : DrawOffY = 0
+    CurrentFontID = 0                 ; cada salida empieza con la fuente por defecto
     ClearList(Tape())
     *g\Draw(*g, w, h)
     StopDrawing()
@@ -357,6 +365,7 @@ Procedure DrawOne(*g.RadGadget)
   If StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
     DrawPass = #Pass_Shapes
     DrawOffX = 0 : DrawOffY = 0
+    CurrentFontID = 0                 ; cada salida empieza con la fuente por defecto
     ResetList(Tape())
     ScaleCoordinates(DrawScale, DrawScale)
     *g\Draw(*g, w, h)
@@ -367,6 +376,7 @@ Procedure DrawOne(*g.RadGadget)
   If StartDrawing(CanvasOutput(*g\Gadget))
     DrawPass = #Pass_Text
     DrawOffX = 0 : DrawOffY = 0
+    CurrentFontID = 0                 ; cada salida empieza con la fuente por defecto
     ResetList(Tape())
     DrawingMode(#PB_2DDrawing_Transparent)
     *g\Draw(*g, w, h)
@@ -376,12 +386,16 @@ Procedure DrawOne(*g.RadGadget)
   DrawPass = #Pass_None
   DrawBorderStyle = #RadBorder_Solid
   If *g\Animated : AnimFinish(*g) : EndIf
+  DrawTimeMs + (ElapsedMilliseconds() - Start)
 EndProcedure
 
 ; Recoloca (si hace falta) y dibuja el gadget y todas sus partes
+Declare RedrawDone(*g.RadGadget)
+
 Procedure Redraw(*g.RadGadget)
   Protected *p.RadGadget
   If *g = 0 : ProcedureReturn : EndIf
+  RedrawDone(*g)                     ; ya no hace falta el dibujado aplazado
   If *g\Layout : *g\Layout(*g) : EndIf
   DrawOne(*g)
   *p = *g\NextPart
@@ -391,22 +405,67 @@ Procedure Redraw(*g.RadGadget)
   Wend
 EndProcedure
 
+; Solo el canvas principal, sin recolocar ni dibujar las partes: para cambios
+; que no afectan a las partes (ratón encima, foco, cursor, pasos de animación).
+; En un gadget compuesto (lista + barras) ahorra repintar las barras.
+Procedure RedrawMain(*g.RadGadget)
+  DrawOne(*g)
+EndProcedure
+
 ; Redibujado aplazado: varias operaciones seguidas (p. ej. añadir 10 000
 ; elementos) se dibujan una sola vez cuando el programa vuelve a procesar eventos.
 #RadEvent_Redraw = #PB_Event_FirstCustomValue + 60000
 
+; RefreshAll() también se aplaza: cambiar 20 colores de un tema seguidos repinta
+; todo una sola vez.
+
 Global NewMap PendingRedraw.i()
+Global RedrawPosted.i               ; ya hay un #RadEvent_Redraw en la cola
+Global RefreshPending.i             ; hay que repintar todos los gadgets
+
+Procedure PostRedrawEvent()
+  If RedrawPosted = #False
+    RedrawPosted = #True
+    PostEvent(#RadEvent_Redraw)
+  EndIf
+EndProcedure
+
+; Se va a dibujar ahora: quitarlo de los pendientes (si estaba)
+Procedure RedrawDone(*g.RadGadget)
+  If MapSize(PendingRedraw()) And FindMapElement(PendingRedraw(), Str(*g\Gadget))
+    DeleteMapElement(PendingRedraw())
+  EndIf
+EndProcedure
 
 Procedure RedrawLater(*g.RadGadget)
   If *g = 0 : ProcedureReturn : EndIf
-  If MapSize(PendingRedraw()) = 0
-    PostEvent(#RadEvent_Redraw)
-  EndIf
   PendingRedraw(Str(*g\Gadget)) = *g
+  PostRedrawEvent()
+EndProcedure
+
+; Repinta ya todos los gadgets. Las partes que son gadgets Radget (barras de
+; las listas, pestañas de un Panel) las dibuja su dueño: no se repiten.
+Procedure RefreshAllNow()
+  ; copia: Redraw puede buscar en Gadgets() (GetRad) y mover el recorrido
+  Protected NewList All.i(), *o.RadGadget
+  RefreshPending = #False
+  ClearMap(PendingRedraw())
+  ForEach Gadgets()
+    *o = Gadgets()
+    If *o\Owner = 0 : AddElement(All()) : All() = *o : EndIf
+  Next
+  ForEach All()
+    Redraw(All())
+  Next
 EndProcedure
 
 Procedure PendingRedrawHandler()
   Protected NewMap Copy.i()
+  RedrawPosted = #False
+  If RefreshPending
+    RefreshAllNow()
+    ProcedureReturn
+  EndIf
   CopyMap(PendingRedraw(), Copy())
   ClearMap(PendingRedraw())
   ForEach Copy()
@@ -418,16 +477,12 @@ EndProcedure
 
 BindEvent(#RadEvent_Redraw, @PendingRedrawHandler())
 
+; Tema, estilos o colores cambiados: los temas resueltos se invalidan ya y el
+; repintado se hace al volver a procesar eventos
 Procedure RefreshAll()
-  ; copia: Redraw puede buscar en Gadgets() (GetRad) y mover el recorrido
-  Protected NewList All.i()
   InvalidateStyles()
-  ForEach Gadgets()
-    AddElement(All()) : All() = Gadgets()
-  Next
-  ForEach All()
-    Redraw(All())
-  Next
+  RefreshPending = #True
+  PostRedrawEvent()
 EndProcedure
 
 ; Mueve/redimensiona un gadget solo si cambia algo (evita parpadeos)
@@ -838,8 +893,8 @@ Procedure AnimTick(Window)
     AnimAdvance(*g, dt)
     If *g\Hidden = #False Or *g\AnimContinuous = #False
       AnimDt = dt
-      Redraw(*g)                                 ; recalcula objetivos (y se quita si ha llegado)
-      AnimDt = 0
+      RedrawMain(*g)                             ; recalcula objetivos (y se quita si ha llegado);
+      AnimDt = 0                                 ; las partes no cambian con la animación
     EndIf
   Next
   ForEach Animating()
@@ -911,7 +966,7 @@ Procedure RadTimerHandler()
       *g = *CaretGadget
       If *g
         *g\CaretOn = Bool(*g\CaretOn = 0)
-        Redraw(*g)
+        RedrawMain(*g)
       EndIf
     Case #RadTimer_Delay
       If IsWindow(DelayedWindow) : RemoveWindowTimer(DelayedWindow, #RadTimer_Delay) : EndIf
@@ -1133,13 +1188,13 @@ Procedure CanvasEventHandler()
   Select Type
     Case #PB_EventType_Focus
       *g\Focused = #True
-      Redraw(*g)
+      RedrawMain(*g)
     Case #PB_EventType_LostFocus
       *g\Focused = #False
       *g\KeyPressed = #False
       If *RepeatGadget = *g : StopRepeat() : EndIf
       If *CaretGadget = *g : StopCaret() : EndIf
-      Redraw(*g)
+      RedrawMain(*g)
     Case #PB_EventType_KeyDown
       If TabNavigation And GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key) = #PB_Shortcut_Tab
         FocusNext(*g, Bool(GetGadgetAttribute(*g\Gadget, #PB_Canvas_Modifiers) & #PB_Canvas_Shift))
@@ -1275,6 +1330,8 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
   *g\FrontColor = -1
   *g\BackColor  = -1
   *g\Scale      = DpiScale()
+  *g\Width      = GadgetWidth(Number)        ; antes del primer dibujado (aplazado)
+  *g\Height     = GadgetHeight(Number)
   If Keyboard = #False : *g\Focusable = #False : EndIf
 
   Gadgets(Str(Number)) = *g
@@ -1285,7 +1342,9 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
   *LastCreatedParent = *g\Parent
   LastCreatedGroup = 0
 
-  Redraw(*g)
+  ; primer dibujado aplazado: lo que el programa configure justo después
+  ; (texto, estado, estilo, icono...) se dibuja todo de una vez
+  RedrawLater(*g)
   ProcedureReturn Result
 EndProcedure
 
@@ -1383,7 +1442,7 @@ Procedure RadSetGadgetText(Gadget, Text$)
   If *g
     *g\Text$ = Text$
     If *g\SetText : *g\SetText(*g, Text$) : EndIf
-    Redraw(*g)
+    RedrawLater(*g)
   Else
     SetGadgetText(Gadget, Text$)
   EndIf
@@ -1572,7 +1631,7 @@ Procedure RadSetGadgetState(Gadget, State)
     Else
       *g\State = State
     EndIf
-    Redraw(*g)
+    RedrawLater(*g)
   Else
     SetGadgetState(Gadget, State)
   EndIf
@@ -1594,7 +1653,7 @@ Procedure RadSetGadgetAttribute(Gadget, Attribute, Value)
   If *g
     If *g\SetAttribute
       *g\SetAttribute(*g, Attribute, Value)
-      Redraw(*g)
+      RedrawLater(*g)
     EndIf
   Else
     SetGadgetAttribute(Gadget, Attribute, Value)
@@ -1859,7 +1918,7 @@ Procedure RadSetGadgetFont(Gadget, FontID)
   If *g
     If FontID = #PB_Default : FontID = 0 : EndIf
     *g\FontID = FontID
-    Redraw(*g)
+    RedrawLater(*g)
   Else
     SetGadgetFont(Gadget, FontID)
   EndIf
@@ -1887,7 +1946,7 @@ Procedure RadSetGadgetColor(Gadget, ColorType, Color)
     If *g\IsContainer Or *g\NextPart
       RefreshAll()                      ; el fondo pasa a lo que lleva dentro
     Else
-      Redraw(*g)
+      RedrawLater(*g)
     EndIf
   Else
     SetGadgetColor(Gadget, ColorType, Color)
@@ -1966,7 +2025,7 @@ Procedure RadSetGadgetTheme(Gadget, Name$)
     If *g\IsContainer Or *g\NextPart
       RefreshAll()                      ; contenedor: afecta a lo que lleva dentro
     Else
-      Redraw(*g)
+      RedrawLater(*g)
     EndIf
   EndIf
 EndProcedure
@@ -1979,7 +2038,7 @@ Procedure RadSetGadgetStyle(Gadget, Style$)
     If *g\IsContainer Or *g\NextPart
       RefreshAll()
     Else
-      Redraw(*g)
+      RedrawLater(*g)
     EndIf
   EndIf
 EndProcedure
@@ -2012,4 +2071,28 @@ Procedure.i GadgetTextColor(*g.RadGadget, *t.RadTheme)
   If *g\Disabled : ProcedureReturn *t\Color[#RadColor_TextDisabled] : EndIf
   If *g\FrontColor <> -1 : ProcedureReturn *g\FrontColor : EndIf
   ProcedureReturn *t\Color[#RadColor_Text]
+EndProcedure
+
+;--- API pública: medidas de rendimiento --------------------------------------------
+
+; Canvas dibujados desde el inicio (o desde RadResetDrawStats)
+Procedure.i RadGetDrawCount()
+  ProcedureReturn DrawCount
+EndProcedure
+
+; Milisegundos pasados dibujando (aproximado: suma de ElapsedMilliseconds)
+Procedure.i RadGetDrawTime()
+  ProcedureReturn DrawTimeMs
+EndProcedure
+
+Procedure RadResetDrawStats()
+  DrawCount = 0
+  DrawTimeMs = 0
+EndProcedure
+
+; Hace ya los dibujados pendientes (aplazados), sin esperar al bucle de eventos
+Procedure RadFlushRedraws()
+  If RefreshPending Or MapSize(PendingRedraw())
+    PendingRedrawHandler()
+  EndIf
 EndProcedure

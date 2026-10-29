@@ -817,12 +817,12 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
 
   Select Type
     Case #PB_EventType_MouseEnter
-      *g\Hover = #True : Redraw(*g)
+      *g\Hover = #True : RedrawMain(*g)
 
     Case #PB_EventType_MouseLeave
       *g\Hover = #False : *g\HoverItem = -1 : *g\HoverCol = -1
       IconSetCursor(*g, 0)
-      Redraw(*g)
+      RedrawMain(*g)
 
     Case #PB_EventType_MouseMove
       x = CanvasMouseX(*g)
@@ -837,11 +837,11 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
       ElseIf IconInHeader(*g)
         IconSetCursor(*g, Bool(IconResizeAt(*g, x) <> -1))
         c = IconColumnAt(*g, x)
-        If c <> *g\HoverCol Or *g\HoverItem <> -1 : *g\HoverCol = c : *g\HoverItem = -1 : Redraw(*g) : EndIf
+        If c <> *g\HoverCol Or *g\HoverItem <> -1 : *g\HoverCol = c : *g\HoverItem = -1 : RedrawMain(*g) : EndIf
       Else
         IconSetCursor(*g, 0)
         Item = IconItemAtMouse(*g)
-        If Item <> *g\HoverItem Or *g\HoverCol <> -1 : *g\HoverItem = Item : *g\HoverCol = -1 : Redraw(*g) : EndIf
+        If Item <> *g\HoverItem Or *g\HoverCol <> -1 : *g\HoverItem = Item : *g\HoverCol = -1 : RedrawMain(*g) : EndIf
       EndIf
 
     Case #PB_EventType_LeftButtonDown

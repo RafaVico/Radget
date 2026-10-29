@@ -233,9 +233,9 @@ Procedure PanelEvent(*g.RadPanel, Type)
   Select Type
     Case #PB_EventType_MouseMove
       Tab = PanelTabAtMouse(*g)
-      If Tab <> *g\HoverTab : *g\HoverTab = Tab : Redraw(*g) : EndIf
+      If Tab <> *g\HoverTab : *g\HoverTab = Tab : RedrawMain(*g) : EndIf
     Case #PB_EventType_MouseLeave
-      *g\HoverTab = -1 : Redraw(*g)
+      *g\HoverTab = -1 : RedrawMain(*g)
     Case #PB_EventType_LeftButtonDown
       Tab = PanelTabAtMouse(*g)
       If Tab <> -1

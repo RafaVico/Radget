@@ -398,10 +398,10 @@ Procedure ListViewEvent(*g.RadListView, Type)
 
   Select Type
     Case #PB_EventType_MouseEnter
-      *g\Hover = #True : Redraw(*g)
+      *g\Hover = #True : RedrawMain(*g)
 
     Case #PB_EventType_MouseLeave
-      *g\Hover = #False : *g\HoverItem = -1 : Redraw(*g)
+      *g\Hover = #False : *g\HoverItem = -1 : RedrawMain(*g)
 
     Case #PB_EventType_MouseMove
       If *g\PopupMode
@@ -417,7 +417,7 @@ Procedure ListViewEvent(*g.RadListView, Type)
         EndIf
       Else
         Item = ListItemAtMouse(*g)
-        If Item <> *g\HoverItem : *g\HoverItem = Item : Redraw(*g) : EndIf
+        If Item <> *g\HoverItem : *g\HoverItem = Item : RedrawMain(*g) : EndIf
       EndIf
 
     Case #PB_EventType_LeftButtonDown

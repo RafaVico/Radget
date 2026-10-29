@@ -1,7 +1,7 @@
 ﻿;==============================================================================
 ; Radget - Gadgets personalizables para PureBasic basados en CanvasGadget
 ;------------------------------------------------------------------------------
-; Versión : 0.7.0 (fase 7 - pulido)
+; Versión : 0.7.1 (fase 7 - pulido)
 ; Requiere: PureBasic 6.50 o superior
 ; Licencia: MIT (ver LICENSE)
 ;
@@ -20,7 +20,7 @@ CompilerEndIf
 DeclareModule Radget
   EnableExplicit
 
-  #Radget_Version$ = "0.7.0"
+  #Radget_Version$ = "0.7.1"
 
   ;--- Colores de un tema ------------------------------------------------------
   Enumeration RadColor
@@ -174,6 +174,12 @@ DeclareModule Radget
   Declare   RadSetAnimations(State)          ; transiciones suaves (#True por defecto)
   Declare.i RadGetAnimations()
   Declare   RadSetAnimationTime(Ms)          ; duración de una transición (140 ms)
+  ; Rendimiento: los cambios hechos desde el programa (texto, estado, tema...) se
+  ; dibujan al volver al bucle de eventos, una sola vez aunque se hagan varios.
+  Declare   RadFlushRedraws()                ; dibujar ya lo pendiente
+  Declare.i RadGetDrawCount()                ; canvas dibujados (para medir)
+  Declare.i RadGetDrawTime()                 ; ms dibujando (aproximado)
+  Declare   RadResetDrawStats()
 
   ;--- Gadgets -----------------------------------------------------------------
   

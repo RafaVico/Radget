@@ -185,6 +185,20 @@ Por defecto los temas usan la fuente del sistema, igual que los gadgets estánda
 
 Las formas se dibujan con la librería vectorial (antialiasing, esquinas redondeadas) y los textos con la librería 2D, que usa el motor de texto del sistema y queda tan nítido como en los gadgets nativos.
 
+### Rendimiento
+
+Solo se repinta lo que cambia: el ratón encima, el foco, el cursor y los pasos de las animaciones repintan solo el canvas del gadget, no sus barras ni sus pestañas; los cambios desde el programa se agrupan (ver *Diferencias conocidas*). Para medir:
+
+```purebasic
+RadResetDrawStats()
+; ... operaciones ...
+RadFlushRedraws()
+Debug RadGetDrawCount()         ; canvas dibujados
+Debug RadGetDrawTime()          ; ms dibujando (aproximado)
+```
+
+`examples/Fase7_Rendimiento.pb` mide los casos típicos (crear muchos gadgets, cambiar de tema, listas grandes, Editor).
+
 ## Estructura
 
 ```
@@ -219,7 +233,7 @@ examples/           programas de prueba
 - `RadEditorGadget`: el texto se guarda con saltos `#LF$` (al escribir se aceptan `#CRLF$` y `#CR$`). Tab pasa al gadget siguiente en lugar de escribir un tabulador. Solo un estilo de texto (sin formato enriquecido). `#PB_Editor_ReadOnly` y `#PB_Editor_WordWrap` funcionan como flags y como atributos.
 - `RadGadgetToolTip()` (o `GadgetToolTip()` con las macros) usa la ayuda nativa del sistema; en los gadgets de varias partes (Frame) la pone en todas.
 - `RadListIconGadget` en modos de iconos (`#PB_ListIcon_DisplayMode`): se ve la primera columna, sin cabecera ni casillas; las flechas se mueven por la rejilla.
-- Las operaciones con elementos (`AddGadgetItem`, `RemoveGadgetItem`...) redibujan la lista una sola vez, cuando el programa vuelve a procesar eventos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar.
+- Los cambios hechos desde el programa (crear un gadget, `SetGadgetText`, `SetGadgetState`, `SetGadgetAttribute`, fuente, colores, estilos, iconos, temas, `AddGadgetItem`, `RemoveGadgetItem`...) se dibujan una sola vez, cuando el programa vuelve a procesar eventos, aunque se hagan varios seguidos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar. `RadFlushRedraws()` dibuja ya lo pendiente (p. ej. dentro de un bucle largo que llama a `WindowEvent()` por su cuenta). `RadResizeGadget`, `RadHideGadget` y `RadSetGlobalTheme` siguen dibujando en el momento.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 
 ## Licencia

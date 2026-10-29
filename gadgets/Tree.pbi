@@ -506,14 +506,14 @@ Procedure TreeEvent(*g.RadTree, Type)
   TreeEnsure(*g)
   Select Type
     Case #PB_EventType_MouseEnter
-      *g\Hover = #True : Redraw(*g)
+      *g\Hover = #True : RedrawMain(*g)
 
     Case #PB_EventType_MouseLeave
-      *g\Hover = #False : *g\HoverRow = -1 : Redraw(*g)
+      *g\Hover = #False : *g\HoverRow = -1 : RedrawMain(*g)
 
     Case #PB_EventType_MouseMove
       TreeHit(*g, @Row)
-      If Row\i <> *g\HoverRow : *g\HoverRow = Row\i : Redraw(*g) : EndIf
+      If Row\i <> *g\HoverRow : *g\HoverRow = Row\i : RedrawMain(*g) : EndIf
 
     Case #PB_EventType_LeftButtonDown, #PB_EventType_RightButtonDown
       If *g\Focused = #False : SetActiveGadget(*g\Gadget) : EndIf

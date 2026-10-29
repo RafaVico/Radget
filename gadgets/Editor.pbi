@@ -24,13 +24,29 @@ Structure RadEdChars
   Array X.d(0)        ; X(i) = ancho de los primeros i caracteres
 EndStructure
 
+; Medidas y filas de un texto de línea (compartidas por las líneas iguales y
+; conservadas entre ediciones: al escribir solo se mide la línea que cambia)
+Structure RadEdInfo
+  W.d                 ; ancho de la línea
+  Array BreakPos.i(0) ; posiciones donde puede empezar una fila (tras un espacio)
+  Array BreakX.d(0)   ; ancho del texto hasta cada una
+  Breaks.i
+  WrapW.d             ; ancho con el que se calcularon las filas (-1 = sin ajuste, -2 = nunca)
+  Rows.i
+  Array Wrap.i(0)     ; columna donde empieza cada fila visual
+EndStructure
+
 Structure RadEdLine
   Start.i             ; posición en el texto (0 = primer carácter)
   Len.i
   FirstRow.i          ; primera fila visual
   Rows.i
-  Array Wrap.i(0)     ; columna donde empieza cada fila visual
+  *Info.RadEdInfo     ; filas (Info\Wrap)
 EndStructure
+
+; Filas de una línea aún sin medir (una sola fila)
+Global EdNoWrapInfo.RadEdInfo
+EdNoWrapInfo\Rows = 1 : EdNoWrapInfo\WrapW = -2
 
 Structure RadEditor Extends RadGadget
   EditData.RadEdit
@@ -49,7 +65,7 @@ Structure RadEditor Extends RadGadget
   PendingExtend.i
   EnsureCaret.i
   Map Chars.RadEdChars()   ; texto de línea -> posiciones de caracteres
-  Map Widths.d()           ; texto de línea -> ancho
+  Map Info.RadEdInfo()     ; texto de línea -> medidas y filas
   CacheFont.i
   CacheScale.d
   RowH.d
@@ -70,26 +86,46 @@ EndProcedure
 
 ;--- Líneas y medidas ---------------------------------------------------------------
 
+; Divide el texto en líneas recorriéndolo una sola vez (FindString y Mid
+; recorren el texto entero en cada llamada: con textos grandes era lo más lento)
 Procedure EdSplit(*g.RadEditor)
-  Protected t$ = *g\Text$, n = CountString(t$, #LF$) + 1, i, p = 1, q
+  Protected n = CountString(*g\Text$, #LF$) + 1, i, Pos, LineStart
+  Protected *c.Character = @*g\Text$
   ReDim *g\Lines(n)
-  For i = 0 To n - 1
-    q = FindString(t$, #LF$, p)
-    *g\Lines(i)\Start = p - 1
-    If q = 0
-      *g\Lines(i)\Len = Len(t$) - (p - 1)
-    Else
-      *g\Lines(i)\Len = q - p
-      p = q + 1
+  If *c = 0
+    ; cadena sin asignar (sin memoria): una línea vacía
+    *g\Lines(0)\Start = 0 : *g\Lines(0)\Len = 0
+    *g\Lines(0)\Info = @EdNoWrapInfo : *g\Lines(0)\Rows = 1
+    *g\LineCount  = 1
+    *g\SplitText$ = *g\Text$
+    ProcedureReturn
+  EndIf
+  Repeat
+    If *c\c = 10 Or *c\c = 0
+      *g\Lines(i)\Start = LineStart
+      *g\Lines(i)\Len   = Pos - LineStart
+      *g\Lines(i)\Info  = @EdNoWrapInfo     ; hasta la próxima medida
+      *g\Lines(i)\Rows  = 1
+      i + 1
+      If *c\c = 0 Or i >= n : Break : EndIf
+      LineStart = Pos + 1
     EndIf
-  Next
+    Pos + 1
+    *c + SizeOf(Character)
+  ForEver
   *g\LineCount  = n
-  *g\SplitText$ = t$
+  *g\SplitText$ = *g\Text$
+EndProcedure
+
+; Trozo del texto (posición desde 0) sin recorrer el texto entero
+Procedure.s EdSub(*g.RadEditor, Start, Length)
+  If Length <= 0 Or @*g\Text$ = 0 : ProcedureReturn "" : EndIf
+  ProcedureReturn PeekS(@*g\Text$ + Start * SizeOf(Character), Length)
 EndProcedure
 
 Procedure.s EdLineText(*g.RadEditor, L)
   If L < 0 Or L >= *g\LineCount : ProcedureReturn "" : EndIf
-  ProcedureReturn Mid(*g\Text$, *g\Lines(L)\Start + 1, *g\Lines(L)\Len)
+  ProcedureReturn EdSub(*g, *g\Lines(L)\Start, *g\Lines(L)\Len)
 EndProcedure
 
 ; Posiciones de los caracteres de una línea (se miden en la pasada de medida)
@@ -109,63 +145,91 @@ Procedure.i EdChars(*g.RadEditor, L)
   ProcedureReturn *c
 EndProcedure
 
-Procedure.d EdLineWidth(*g.RadEditor, L)
-  Protected t$ = EdLineText(*g, L), w.d
-  If FindMapElement(*g\Widths(), t$) : ProcedureReturn *g\Widths() : EndIf
-  w = MeasureNow(t$)
-  *g\Widths(t$) = w
-  ProcedureReturn w
+; Medidas de una línea (pasada de medida): su ancho y el de cada trozo hasta
+; un espacio, con las que se ajusta a cualquier ancho sin volver a medir
+Procedure.i EdInfo(*g.RadEditor, L)
+  Protected t$ = EdLineText(*g, L), *in.RadEdInfo, n, p, k
+  If FindMapElement(*g\Info(), t$) : ProcedureReturn @*g\Info() : EndIf
+  *in = AddMapElement(*g\Info(), t$)
+  *in\W = MeasureNow(t$)
+  *in\WrapW = -2
+  n = Len(t$)
+  ; posiciones tras cada espacio; su ancho se mide solo si hace falta (EdBreakX)
+  p = FindString(t$, " ")
+  While p > 0 And p < n
+    k = *in\Breaks
+    *in\Breaks = k + 1
+    ReDim *in\BreakPos(*in\Breaks)
+    ReDim *in\BreakX(*in\Breaks)
+    *in\BreakPos(k) = p                    ; la fila siguiente empieza tras el espacio
+    *in\BreakX(k) = -1
+    p = FindString(t$, " ", p + 1)
+  Wend
+  ProcedureReturn *in
 EndProcedure
 
-; Filas visuales de una línea con ajuste (corta tras el último espacio que cabe)
-Procedure EdWrapLine(*g.RadEditor, L, W.d)
-  Protected *c.RadEdChars = EdChars(*g, L), n = *g\Lines(L)\Len, Start, Cut, i, Space, t$, Rows
-  Rows = 1
-  ReDim *g\Lines(L)\Wrap(0)
-  *g\Lines(L)\Wrap(0) = 0
-  If *c = 0 Or n = 0 : *g\Lines(L)\Rows = 1 : ProcedureReturn : EndIf
+; Ancho del texto hasta el corte k (se mide la primera vez)
+Procedure.d EdBreakX(*in.RadEdInfo, k, t$)
+  If *in\BreakX(k) < 0 : *in\BreakX(k) = MeasureNow(Left(t$, *in\BreakPos(k))) : EndIf
+  ProcedureReturn *in\BreakX(k)
+EndProcedure
+
+; Filas de una línea para el ancho Wd (-1 = sin ajuste). Corta tras el último
+; espacio que cabe; una palabra que no cabe sola se corta por caracteres.
+Procedure EdInfoWrap(*g.RadEditor, *in.RadEdInfo, L, Wd.d)
+  Protected t$, n, Start, StartX.d, Cut, CutX.d, b, Lo, Hi, m, Rows = 1, Best
+  *in\WrapW = Wd
+  ReDim *in\Wrap(0)
+  *in\Wrap(0) = 0
+  If Wd < 0 Or *in\W <= Wd : *in\Rows = 1 : ProcedureReturn : EndIf
   t$ = EdLineText(*g, L)
-  Start = 0
-  While Start < n
-    Cut = Start + 1
-    While Cut < n And *c\X(Cut + 1) - *c\X(Start) <= W
-      Cut + 1
+  n = Len(t$)
+  While Start < n And *in\W - StartX > Wd
+    ; último corte por espacio que cabe (bisección: los anchos crecen)
+    Cut = -1
+    While b < *in\Breaks And *in\BreakPos(b) <= Start : b + 1 : Wend
+    Best = -1 : Lo = b : Hi = *in\Breaks - 1
+    While Lo <= Hi
+      m = (Lo + Hi) / 2
+      If EdBreakX(*in, m, t$) - StartX <= Wd : Best = m : Lo = m + 1 : Else : Hi = m - 1 : EndIf
     Wend
-    If Cut >= n : Break : EndIf
-    ; volver hasta un espacio (si lo hay)
-    Space = -1
-    For i = Cut To Start + 1 Step -1
-      If Mid(t$, i, 1) = " " : Space = i : Break : EndIf
-    Next
-    If Space > Start : Cut = Space : EndIf
-    Start = Cut
-    ReDim *g\Lines(L)\Wrap(Rows)
-    *g\Lines(L)\Wrap(Rows) = Start
+    If Best >= 0
+      Cut = *in\BreakPos(Best) : CutX = *in\BreakX(Best) : b = Best + 1
+    EndIf
+    If Cut = -1
+      ; ningún espacio cabe: por caracteres (al menos uno), por bisección
+      Cut = Start + 1 : Lo = 2 : Hi = n - Start
+      While Lo <= Hi
+        m = (Lo + Hi) / 2
+        If MeasureNow(Mid(t$, Start + 1, m)) <= Wd : Cut = Start + m : Lo = m + 1 : Else : Hi = m - 1 : EndIf
+      Wend
+      CutX = MeasureNow(Left(t$, Cut))
+    EndIf
+    Start = Cut : StartX = CutX
+    ReDim *in\Wrap(Rows)
+    *in\Wrap(Rows) = Start
     Rows + 1
   Wend
-  *g\Lines(L)\Rows = Rows
+  *in\Rows = Rows
 EndProcedure
 
 ; Recalcula las filas (pasada de medida)
 Procedure EdLayout(*g.RadEditor)
-  Protected i, Row, w.d
+  Protected i, Row, Wd.d = -1, *in.RadEdInfo
   If *g\Text$ <> *g\SplitText$ : EdSplit(*g) : EndIf
   If *g\LayoutText$ = *g\Text$ And (EdWrap(*g) = #False Or *g\LayoutW = *g\AreaW) And *g\TotalRows > 0
     ProcedureReturn
   EndIf
+  If EdWrap(*g) : Wd = *g\AreaW : EndIf
   *g\MaxW = 0
   For i = 0 To *g\LineCount - 1
-    w = EdLineWidth(*g, i)
-    If w > *g\MaxW : *g\MaxW = w : EndIf
+    *in = EdInfo(*g, i)
+    If *in\WrapW <> Wd : EdInfoWrap(*g, *in, i, Wd) : EndIf
+    If *in\W > *g\MaxW : *g\MaxW = *in\W : EndIf
+    *g\Lines(i)\Info     = *in
+    *g\Lines(i)\Rows     = *in\Rows
     *g\Lines(i)\FirstRow = Row
-    If EdWrap(*g) And w > *g\AreaW
-      EdWrapLine(*g, i, *g\AreaW)
-    Else
-      ReDim *g\Lines(i)\Wrap(0)
-      *g\Lines(i)\Wrap(0) = 0
-      *g\Lines(i)\Rows = 1
-    EndIf
-    Row = Row + *g\Lines(i)\Rows
+    Row = Row + *in\Rows
   Next
   *g\TotalRows   = MaxI(Row, 1)
   *g\LayoutText$ = *g\Text$
@@ -195,14 +259,14 @@ EndProcedure
 ; Fila (dentro de la línea) de una columna
 Procedure.i EdSubRow(*g.RadEditor, L, Col)
   Protected r = *g\Lines(L)\Rows - 1
-  While r > 0 And *g\Lines(L)\Wrap(r) > Col
+  While r > 0 And *g\Lines(L)\Info\Wrap(r) > Col
     r - 1
   Wend
   ProcedureReturn r
 EndProcedure
 
 Procedure.i EdRowEnd(*g.RadEditor, L, r)
-  If r + 1 < *g\Lines(L)\Rows : ProcedureReturn *g\Lines(L)\Wrap(r + 1) : EndIf
+  If r + 1 < *g\Lines(L)\Rows : ProcedureReturn *g\Lines(L)\Info\Wrap(r + 1) : EndIf
   ProcedureReturn *g\Lines(L)\Len
 EndProcedure
 
@@ -218,7 +282,7 @@ Procedure.d EdColX(*g.RadEditor, L, Col)
   If *c = 0 : ProcedureReturn 0 : EndIf
   Col = ClampI(Col, 0, ArraySize(*c\X()))
   r = EdSubRow(*g, L, Col)
-  ProcedureReturn *c\X(Col) - *c\X(*g\Lines(L)\Wrap(r))
+  ProcedureReturn *c\X(Col) - *c\X(*g\Lines(L)\Info\Wrap(r))
 EndProcedure
 
 ; Posición en el texto más cercana a x en la fila visual Row
@@ -228,7 +292,7 @@ Procedure.i EdPosAt(*g.RadEditor, Row, x.d)
   L = EdLineOfRow(*g, Row)
   r = ClampI(Row - *g\Lines(L)\FirstRow, 0, *g\Lines(L)\Rows - 1)
   *c = EdChars(*g, L)
-  a = *g\Lines(L)\Wrap(r)
+  a = *g\Lines(L)\Info\Wrap(r)
   b = EdRowEnd(*g, L, r)
   If *c = 0 : ProcedureReturn *g\Lines(L)\Start + a : EndIf
   Base = *c\X(a)
@@ -366,14 +430,14 @@ Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
   ; medidas, filas y cursor a la vista
   If DrawPass = #Pass_Measure
     If FontKey <> *g\CacheFont Or DrawScale <> *g\CacheScale
-      ClearMap(*g\Chars()) : ClearMap(*g\Widths())
+      ClearMap(*g\Chars()) : ClearMap(*g\Info())
       *g\CacheFont = FontKey : *g\CacheScale = DrawScale
       *g\TotalRows = 0                       ; fuerza el cálculo de filas
     EndIf
     ; cachés limitadas: se rehacen si crecen demasiado (ediciones largas)
     Limit = *g\LineCount * 4 + 200
     If MapSize(*g\Chars()) > Limit : ClearMap(*g\Chars()) : EndIf
-    If MapSize(*g\Widths()) > Limit : ClearMap(*g\Widths()) : *g\TotalRows = 0 : EndIf
+    If MapSize(*g\Info()) > Limit : ClearMap(*g\Info()) : *g\TotalRows = 0 : EndIf
     OldTop = *g\TopRow : OldX = *g\ScrollX
     Rows = *g\TotalRows
     EdLayout(*g)
@@ -424,7 +488,7 @@ Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
     sr = Row - *g\Lines(L)\FirstRow
     *c = EdChars(*g, L)
     If *c
-      a = *g\Lines(L)\Wrap(sr)
+      a = *g\Lines(L)\Info\Wrap(sr)
       b = EdRowEnd(*g, L, sr)
       Base = *c\X(a)
       x = *g\AreaX - *g\ScrollX
@@ -446,7 +510,7 @@ Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
       EndIf
       ; texto
       If DrawPass = #Pass_Text And b > a
-        s$ = Mid(*g\Text$, *g\Lines(L)\Start + a + 1, b - a)
+        s$ = EdSub(*g, *g\Lines(L)\Start + a, b - a)
         DrawTextAt(s$, x, y + 1, Text)
       EndIf
     EndIf
@@ -512,13 +576,13 @@ EndProcedure
 Procedure EdSelectWord(*g.RadEditor, Pos)
   Protected *e.RadEdit = @*g\EditData, n = Len(*g\Text$), a = Pos, b = Pos
   If n = 0 : ProcedureReturn : EndIf
-  If Pos < n And IsWordChar(Asc(Mid(*g\Text$, Pos + 1, 1))) = #False And (Pos = 0 Or IsWordChar(Asc(Mid(*g\Text$, Pos, 1))) = #False)
+  If Pos < n And IsWordChar(Asc(EdSub(*g, Pos, 1))) = #False And (Pos = 0 Or IsWordChar(Asc(EdSub(*g, Pos - 1, 1))) = #False)
     b = Pos + 1
   Else
-    While a > 0 And IsWordChar(Asc(Mid(*g\Text$, a, 1)))
+    While a > 0 And IsWordChar(Asc(EdSub(*g, a - 1, 1)))
       a - 1
     Wend
-    While b < n And IsWordChar(Asc(Mid(*g\Text$, b + 1, 1)))
+    While b < n And IsWordChar(Asc(EdSub(*g, b, 1)))
       b + 1
     Wend
   EndIf
@@ -538,16 +602,16 @@ Procedure.i EditorFilter(*g.RadEditor, Type)
 EndProcedure
 
 Procedure EditorEvent(*g.RadEditor, Type)
-  Protected *e.RadEdit = @*g\EditData, Key, Mods, Shift, Ctrl, L, Pos, Delta
+  Protected *e.RadEdit = @*g\EditData, Key, Mods, Shift, Ctrl, L, Pos, Delta, Old
   Mods  = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Modifiers)
   Shift = Bool(Mods & #PB_Canvas_Shift)
   Ctrl  = Bool(Mods & #EditCtrlMask)
   Select Type
     Case #PB_EventType_MouseEnter
-      *g\Hover = #True : Redraw(*g)
+      *g\Hover = #True : RedrawMain(*g)
 
     Case #PB_EventType_MouseLeave
-      *g\Hover = #False : Redraw(*g)
+      *g\Hover = #False : RedrawMain(*g)
 
     Case #PB_EventType_LeftButtonDown
       If *g\Focused = #False : SetActiveGadget(*g\Gadget) : EndIf
@@ -585,6 +649,7 @@ Procedure EditorEvent(*g.RadEditor, Type)
 
     Case #PB_EventType_KeyDown
       Key = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
+      Old = *g\EnsureCaret
       *g\EnsureCaret = #True
       Select Key
         Case #PB_Shortcut_Up       : EdMoveVertical(*g, -1, Shift)
@@ -597,7 +662,7 @@ Procedure EditorEvent(*g.RadEditor, Type)
             EditMoveTo(*g, *e, 0, Shift)
           Else
             L = EdLineOf(*g, *e\Caret)
-            EditMoveTo(*g, *e, *g\Lines(L)\Start + *g\Lines(L)\Wrap(EdSubRow(*g, L, *e\Caret - *g\Lines(L)\Start)), Shift)
+            EditMoveTo(*g, *e, *g\Lines(L)\Start + *g\Lines(L)\Info\Wrap(EdSubRow(*g, L, *e\Caret - *g\Lines(L)\Start)), Shift)
           EndIf
         Case #PB_Shortcut_End
           *g\KeepPrefX = #False
@@ -607,7 +672,7 @@ Procedure EditorEvent(*g.RadEditor, Type)
             L = EdLineOf(*g, *e\Caret)
             Pos = EdSubRow(*g, L, *e\Caret - *g\Lines(L)\Start)
             If Pos + 1 < *g\Lines(L)\Rows
-              EditMoveTo(*g, *e, *g\Lines(L)\Start + *g\Lines(L)\Wrap(Pos + 1) - 1, Shift)
+              EditMoveTo(*g, *e, *g\Lines(L)\Start + *g\Lines(L)\Info\Wrap(Pos + 1) - 1, Shift)
             Else
               EditMoveTo(*g, *e, *g\Lines(L)\Start + *g\Lines(L)\Len, Shift)
             EndIf
@@ -615,8 +680,14 @@ Procedure EditorEvent(*g.RadEditor, Type)
         Case #PB_Shortcut_Return
           EditReplace(*g, *e, #LF$, #EditKind_Other)
         Default
-          *g\KeepPrefX = #False
-          EditKeyDown(*g, *e)
+          ; una tecla que no hace nada (Mayús, Ctrl... solas) no mueve la vista:
+          ; si no, tras desplazar con la barra, pulsar Mayús para seleccionar
+          ; hasta otro punto la devolvía al cursor
+          If EditKeyDown(*g, *e) = #False
+            *g\EnsureCaret = Old
+          Else
+            *g\KeepPrefX = #False
+          EndIf
       EndSelect
 
     Case #PB_EventType_Input
@@ -624,11 +695,11 @@ Procedure EditorEvent(*g.RadEditor, Type)
       EditInput(*g, *e)
 
     Case #PB_EventType_Focus
-      StartCaret(*g) : Redraw(*g)
+      StartCaret(*g) : RedrawMain(*g)
 
     Case #PB_EventType_LostFocus
       *e\Dragging = #False
-      StopCaret() : Redraw(*g)
+      StopCaret() : RedrawMain(*g)
   EndSelect
 EndProcedure
 
