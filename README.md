@@ -104,7 +104,8 @@ Un estilo cambia solo algunos colores o valores del tema activo del gadget, así
 
 ```purebasic
 RadSetGadgetStyle(#Ejecutar, "Primary")            ; predefinidos: Primary, Flat, Chip, Card,
-RadSetGadgetStyle(#Etiqueta, "Chip Soft")          ;   Dashed, Muted, Soft, Caption
+RadSetGadgetStyle(#Etiqueta, "Chip Soft")          ;   Dashed, Muted, Soft, Caption, Key, Square
+RadSetGadgetStyle(#Vista, "Chip Square")           ; Square = esquinas rectas (encima de una vista 3D)
 RadSetGadgetStyle(#Tarjeta, "Card")                ; un Container con fondo #RadColor_Surface
 
 RadStyleSetColorRef("Ok", #RadColor_Text, #RadColor_Success)       ; color de otro color del tema
@@ -168,6 +169,10 @@ RadSetGadgetStyle(#Tecla, "Key")
 ```
 
 Ver `examples/Fase7_Piezas.pb`.
+
+### Encima de una vista 3D
+
+Los gadgets Radget se pueden poner encima de una vista 3D (`OpenWindowedScreen` con OGRE): se ven sin parpadeo y sin restar fotogramas (probado en Linux). Los gadgets nativos quedan debajo de la vista. Las esquinas no pueden ser transparentes, así que encima del 3D conviene usar esquinas rectas con el estilo `Square` ("Chip Square", "Card Square"...). Ver `examples/Fase7_Superposicion3D.pb`.
 
 ### Animaciones
 

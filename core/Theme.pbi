@@ -276,6 +276,9 @@ Procedure InitStyles()
     CompilerCase #PB_OS_MacOS   : *s\FontName$ = "Menlo"
     CompilerDefault             : *s\FontName$ = "Monospace"
   CompilerEndSelect
+  ; Square: esquinas rectas. Se combina con otros ("Chip Square", "Card Square");
+  ; para lo que va encima de una vista 3D, donde las esquinas no pueden ser transparentes
+  SetStyleNumber("Square", #RadValue_Radius, 0)
   ; interno: campo que edita una celda del ListIcon (esquinas rectas)
   SetStyleNumber("RadCellEdit", #RadValue_Radius, 0)
 EndProcedure

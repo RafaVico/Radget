@@ -95,7 +95,8 @@ DeclareModule Radget
   ; que sigue funcionando al cambiar de tema. Theme$ = "" vale para todos los
   ; temas; con un nombre de tema, solo para ese (y tiene prioridad).
   ; Un gadget puede llevar varios estilos separados por espacios: "Chip Soft".
-  ; Predefinidos: Primary, Flat, Chip, Card, Dashed, Muted, Soft, Caption, Key
+  ; Predefinidos: Primary, Flat, Chip, Card, Dashed, Muted, Soft, Caption, Key, Square
+  ; (los últimos se imponen: "Chip Square" = chip con esquinas rectas)
   Declare   RadStyleSetColor(Style$, ColorType, Color, Theme$ = "")
   Declare   RadStyleSetColorRef(Style$, ColorType, FromColorType, Theme$ = "")
   Declare   RadStyleSetColorMix(Style$, ColorType, ColorTypeA, ColorTypeB, PercentA.d, Theme$ = "")
