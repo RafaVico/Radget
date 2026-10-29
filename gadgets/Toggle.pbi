@@ -42,7 +42,7 @@ Procedure ToggleDraw(*g.RadToggle, Width.d, Height.d)
   ; el botón se desliza de un extremo al otro
   kr = th / 2 - MaxD(3, BorderWidth + 2)
   kx = tx + th / 2 + (tw - th) * o
-  If ShapePass()
+  If ShapePass() And kr > 0.5                ; con bordes muy gruesos no cabe el botón
     AddPathCircle(kx, ty + th / 2, kr)
     VectorSourceColor(Knob)
     FillPath()

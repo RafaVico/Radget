@@ -91,7 +91,12 @@ RadSetGadgetColor(0, #PB_Gadget_BackColor, RGB(255, 230, 150))  ; como SetGadget
 
 RadThemeSetValue("MiTema", #RadValue_FontSize, 11)  ; puntos
 RadThemeSetFont("MiTema", "DejaVu Sans")           ; "" = fuente del sistema
+
+RadThemeSave("MiTema", "mitema.radtheme")      ; archivo de texto (preferencias)
+Nombre$ = RadThemeLoad("mitema.radtheme")      ; devuelve el nombre del tema cargado
 ```
+
+`examples/Fase7_EditorTemas.pb` es un editor de temas con vista previa: guarda y carga archivos `.radtheme` y copia al portapapeles el código PureBasic que crea el tema. `RadThemeColorName()` / `RadThemeValueName()` dan el nombre de cada color y valor ("Accent", "Radius"...) y `RadThemeGetFont()` la fuente de un tema.
 
 ### Estilos
 

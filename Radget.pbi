@@ -84,6 +84,11 @@ DeclareModule Radget
   Declare   RadSetGadgetTheme(Gadget, Name$)
   Declare.s RadGetGadgetTheme(Gadget)
   Declare   RadApplyThemeToWindow(Window, Name$ = "")
+  Declare.s RadThemeGetFont(Name$)
+  Declare.s RadThemeColorName(ColorType)       ; "Accent" para #RadColor_Accent...
+  Declare.s RadThemeValueName(ValueType)       ; "Radius" para #RadValue_Radius...
+  Declare.i RadThemeSave(Name$, File$)         ; archivo de preferencias de texto
+  Declare.s RadThemeLoad(File$, Name$ = "")    ; devuelve el nombre del tema cargado
 
   ;--- Estilos -----------------------------------------------------------------
   ; Un estilo cambia solo algunos colores/valores del tema activo del gadget, así

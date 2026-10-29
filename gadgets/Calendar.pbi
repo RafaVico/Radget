@@ -115,6 +115,7 @@ Procedure CalendarDraw(*g.RadCalendar, Width.d, Height.d)
   Protected Field, Border, Text, Muted, Accent, Color, x.d, y.d, cx.d, cy.d, rr.d, InMonth, InRange, i, d
   Protected Col, RowN
 
+  If *g\PopupMode : r = 0 : EndIf     ; desplegable: ventana rectangular (no hay transparencia)
   CalGeometry(*g, *t, @s)
   DrawBackground(ParentBack(*g), Width, Height)
   If *g\Disabled

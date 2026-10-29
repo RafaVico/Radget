@@ -165,6 +165,7 @@ Procedure ListLayout(*g.RadListView)
   *g\Scroll\PageLength = Rows
   *g\Scroll\State      = *g\Top
   Inset = BarInset(*g, *t, bw, gw, gh)
+  If *g\PopupMode : Inset = 0 : EndIf
   PlaceGadget(*g\Scroll\Gadget, gx + gw - bw - *g\ScrollW, gy + bw + Inset, *g\ScrollW, gh - 2 * bw - 2 * Inset)
   If *g\Scroll\Hidden <> Bool(Need = #False Or *g\Hidden)
     *g\Scroll\Hidden = Bool(Need = #False Or *g\Hidden)
@@ -179,6 +180,7 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
   Protected bw.d = ListBorder(*g, *t), r.d = *t\Value[#RadValue_Radius], Border, Field, BorderWidth.d
   Protected RowH.d = ListRowHeight(*g, *t), x0.d, y0.d, x1.d, y1.d, y.d, Item, Fill, Color
   Protected PadX.d = *t\Value[#RadValue_PaddingX] * 0.6, tx.d, IconS.d, Selected, IconAlpha = 255, ha.d
+  If *g\PopupMode : r = 0 : EndIf     ; desplegable: ventana rectangular (no hay transparencia)
   If *g\Disabled : AnimFade(*g, @*g\Fade, -1) : Else : AnimFade(*g, @*g\Fade, *g\HoverItem) : EndIf
 
   BorderWidth = bw

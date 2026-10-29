@@ -75,7 +75,7 @@ EndProcedure
 Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g)
   Protected bw.d = MaxD(*t\Value[#RadValue_BorderWidth], 1), r.d = *t\Value[#RadValue_Radius]
-  Protected th.d = PanelTabHeight(*g, *t), x.d, w.d, Total.d, Avail.d, k.d, i, Fill, Border, Color, Active
+  Protected th.d = PanelTabHeight(*g, *t), x.d, w.d, Total.d, Avail.d, k.d, i, Fill, Border, Color, Active, x0.d
   Protected PadX.d = 12, IconS.d, tw.d, ix.d, Hot, a.d, o.d
 
   DrawBackground(ParentBack(*g), Width, Height)
@@ -91,10 +91,12 @@ Procedure PanelDraw(*g.RadPanel, Width.d, Height.d)
     If *g\Tabs()\Icon\ID : *g\Tabs()\W = *g\Tabs()\W + IconS + 6 : EndIf
     Total = Total + *g\Tabs()\W
   Next
-  Avail = Width - 8
+  ; las pestañas empiezan donde acaba la esquina redondeada de la caja de contenido
+  x0 = MaxD(4, MinD(r, MinD(Width, Height - th + bw) / 2))
+  Avail = Width - 2 * x0
   k = 1
   If Total > Avail And Total > 0 : k = Avail / Total : EndIf
-  x = 4
+  x = x0
   ForEach *g\Tabs()
     *g\Tabs()\X = x
     *g\Tabs()\W = Round(*g\Tabs()\W * k, #PB_Round_Down)

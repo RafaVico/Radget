@@ -466,3 +466,107 @@ Procedure RadApplyThemeToWindow(Window, Name$ = "")
   If Old : UseGadgetList(Old) : EndIf
   If List : KnownLists(Str(List)) = Window : EndIf
 EndProcedure
+
+;--- Nombres, guardar y cargar ---------------------------------------------------------
+
+; Nombres de los colores y valores (claves del archivo de tema; sin el prefijo
+; #RadColor_ / #RadValue_)
+DataSection
+  ThemeColorNames:
+  Data.s "WindowBack", "Text", "TextDisabled", "Control", "ControlHover", "ControlPressed"
+  Data.s "ControlDisabled", "Border", "BorderHover", "BorderDisabled", "Accent", "AccentHover"
+  Data.s "AccentPressed", "AccentText", "FocusRing", "Field", "Track", "Surface", "TextMuted"
+  Data.s "Success", "Warning", "Danger"
+  ThemeValueNames:
+  Data.s "Radius", "BorderWidth", "FocusWidth", "PaddingX", "PaddingY", "FontSize", "BorderStyle"
+EndDataSection
+
+Global Dim ThemeColorKey$(#RadColor_Count - 1)
+Global Dim ThemeValueKey$(#RadValue_Count - 1)
+
+Procedure InitThemeNames()
+  Protected i
+  Restore ThemeColorNames
+  For i = 0 To #RadColor_Count - 1 : Read.s ThemeColorKey$(i) : Next
+  Restore ThemeValueNames
+  For i = 0 To #RadValue_Count - 1 : Read.s ThemeValueKey$(i) : Next
+EndProcedure
+
+InitThemeNames()
+
+; "Accent" para #RadColor_Accent... ("" si no existe)
+Procedure.s RadThemeColorName(ColorType)
+  If ColorType >= 0 And ColorType < #RadColor_Count : ProcedureReturn ThemeColorKey$(ColorType) : EndIf
+  ProcedureReturn ""
+EndProcedure
+
+Procedure.s RadThemeValueName(ValueType)
+  If ValueType >= 0 And ValueType < #RadValue_Count : ProcedureReturn ThemeValueKey$(ValueType) : EndIf
+  ProcedureReturn ""
+EndProcedure
+
+; Nombre de la fuente del tema ("" = fuente del sistema)
+Procedure.s RadThemeGetFont(Name$)
+  Protected *t.RadTheme = ThemePtr(Name$)
+  If *t : ProcedureReturn *t\FontName$ : EndIf
+  ProcedureReturn ""
+EndProcedure
+
+Procedure.s ThemeColorText(Color)
+  ProcedureReturn "#" + RSet(Hex(Red(Color)), 2, "0") + RSet(Hex(Green(Color)), 2, "0") + RSet(Hex(Blue(Color)), 2, "0") + RSet(Hex(Alpha(Color)), 2, "0")
+EndProcedure
+
+; Guarda el tema Name$ en un archivo de preferencias (texto). Devuelve #True si va bien.
+; Usa las preferencias de PureBasic: no debe haber otro archivo de preferencias abierto.
+Procedure.i RadThemeSave(Name$, File$)
+  Protected *t.RadTheme = ThemePtr(Name$), i
+  If *t = 0 Or CreatePreferences(File$) = 0 : ProcedureReturn #False : EndIf
+  PreferenceComment("Tema de Radget " + #Radget_Version$)
+  PreferenceGroup("Theme")
+  WritePreferenceString("Name", Name$)
+  WritePreferenceString("Font", *t\FontName$)
+  PreferenceGroup("Colors")
+  For i = 0 To #RadColor_Count - 1
+    WritePreferenceString(ThemeColorKey$(i), ThemeColorText(*t\Color[i]))
+  Next
+  PreferenceGroup("Values")
+  For i = 0 To #RadValue_Count - 1
+    WritePreferenceString(ThemeValueKey$(i), StrD(*t\Value[i], 2))
+  Next
+  ClosePreferences()
+  ProcedureReturn #True
+EndProcedure
+
+; Carga un tema guardado con RadThemeSave. Name$ = "" usa el nombre guardado en el
+; archivo. Lo que falte en el archivo se toma del tema "Light". Devuelve el nombre
+; del tema cargado ("" si no se puede leer).
+Procedure.s RadThemeLoad(File$, Name$ = "")
+  Protected *t.RadTheme, i, c$, Font$
+  If OpenPreferences(File$) = 0 : ProcedureReturn "" : EndIf
+  PreferenceGroup("Theme")
+  If Name$ = "" : Name$ = ReadPreferenceString("Name", "") : EndIf
+  If Name$ = "" : Name$ = GetFilePart(File$, #PB_FileSystem_NoExtension) : EndIf
+  Font$ = ReadPreferenceString("Font", "")
+  If Name$ <> "Light" : RadThemeCopy(Name$, "Light") : EndIf
+  *t = ThemePtr(Name$)
+  If *t
+    PreferenceGroup("Colors")
+    For i = 0 To #RadColor_Count - 1
+      c$ = ReadPreferenceString(ThemeColorKey$(i), "")
+      If Left(c$, 1) = "#" And Len(c$) = 9
+        *t\Color[i] = RGBA(Val("$" + Mid(c$, 2, 2)), Val("$" + Mid(c$, 4, 2)), Val("$" + Mid(c$, 6, 2)), Val("$" + Mid(c$, 8, 2)))
+      EndIf
+    Next
+    PreferenceGroup("Values")
+    For i = 0 To #RadValue_Count - 1
+      *t\Value[i] = ReadPreferenceDouble(ThemeValueKey$(i), *t\Value[i])
+    Next
+    *t\FontName$ = Font$
+    ThemeLoadFont(*t)
+  EndIf
+  ClosePreferences()
+  If *t = 0 : ProcedureReturn "" : EndIf
+  ReapplyWindowColors()
+  RefreshAll()
+  ProcedureReturn Name$
+EndProcedure
