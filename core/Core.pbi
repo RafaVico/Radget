@@ -37,6 +37,8 @@ Prototype   ProtoSetItemImage(*g, Item, ImageID)
 Prototype   ProtoSetItemColor(*g, Item, ColorType, Color, Column)
 Prototype.i ProtoGetItemColor(*g, Item, ColorType, Column)
 Prototype.i ProtoOpenList(*g, Item)                 ; contenedores: canvas cuya lista abrir
+Prototype.i ProtoTabHook(*g, Backward)              ; opcional: Tab / Mayús+Tab con el foco en el
+                                                    ; gadget; #True = la ha usado (no cambiar de gadget)
 Prototype.i ProtoFilter(*g, EventType)              ; opcional: traduce el EventType del canvas
                                                     ; al del gadget estándar (o #RadEventType_Ignored)
 
@@ -201,6 +203,7 @@ Structure RadGadget
   ShapesOnly.i        ; su Draw solo dibuja formas: se dibuja en una sola pasada
   EventHook.ProtoFilter ; opcional: ve los eventos del canvas antes que nadie (también
                         ; Tab); #True = consumido (p. ej. el campo que edita una celda)
+  TabHook.ProtoTabHook  ; opcional: ver ProtoTabHook (atajos de Tab, más abajo)
 EndStructure
 
 Declare AnimPrepare(*g.RadGadget)   ; animaciones (más abajo)
@@ -1108,7 +1111,7 @@ Procedure FocusNext(*g.RadGadget, Backward)
 
   ForEach Gadgets()
     *c = Gadgets()
-    If *c <> *g And *c\RootList = *g\RootList And *c\Focusable And *c\Disabled = #False And ChainVisible(*c)
+    If *c <> *g And *c\Owner = 0 And *c\RootList = *g\RootList And *c\Focusable And *c\Disabled = #False And ChainVisible(*c)
       Skip = #False
       If *c\Type = #RadType_Option And *c\Group
         If *c\Group = *g\Group
@@ -1133,6 +1136,57 @@ Procedure FocusNext(*g.RadGadget, Backward)
     SetActiveGadget(*best\Gadget)
   EndIf
 EndProcedure
+
+;--- Tab con atajos de ventana ------------------------------------------------------
+; En GTK el canvas no recibe Tab: el sistema la usa antes para pasar al control
+; siguiente por su posición en pantalla. Mientras el foco está en un gadget Radget
+; se ponen en su ventana atajos de teclado para Tab y Mayús+Tab (llegan antes que
+; la navegación del sistema) y Radget elige el gadget siguiente (FocusNext: orden de
+; creación, grupos de Option, sin ocultos ni deshabilitados) o se la pasa al gadget
+; (TabHook, p. ej. la celda que se edita en un ListIcon). Cuando el foco pasa a un
+; gadget nativo se quitan y Tab vuelve a ser la del sistema.
+
+#RadMenu_Tab     = $5AD8
+#RadMenu_BackTab = $5AD9
+
+Global TabShortcutWindow.i = -1
+
+; Pone los atajos en Window (-1 = quitarlos)
+Procedure TabShortcuts(Window)
+  If Window = TabShortcutWindow : ProcedureReturn : EndIf
+  If TabShortcutWindow <> -1 And IsWindow(TabShortcutWindow)
+    RemoveKeyboardShortcut(TabShortcutWindow, #PB_Shortcut_Tab)
+    RemoveKeyboardShortcut(TabShortcutWindow, #PB_Shortcut_Tab | #PB_Shortcut_Shift)
+  EndIf
+  TabShortcutWindow = -1
+  If Window <> -1 And IsWindow(Window)
+    AddKeyboardShortcut(Window, #PB_Shortcut_Tab, #RadMenu_Tab)
+    AddKeyboardShortcut(Window, #PB_Shortcut_Tab | #PB_Shortcut_Shift, #RadMenu_BackTab)
+    TabShortcutWindow = Window
+  EndIf
+EndProcedure
+
+; ¿Usa Tab el gadget? (navegación de Radget o su propio TabHook)
+Procedure.i TabWanted(*g.RadGadget)
+  ProcedureReturn Bool(*g And (TabNavigation Or *g\TabHook))
+EndProcedure
+
+Procedure RadTabMenu()
+  Protected *g.RadGadget, Backward
+  Select EventMenu()
+    Case #RadMenu_Tab, #RadMenu_BackTab
+      If EventWindow() <> TabShortcutWindow : ProcedureReturn : EndIf
+      Backward = Bool(EventMenu() = #RadMenu_BackTab)
+      *g = GetRad(GetActiveGadget())
+      If *g = 0 : TabShortcuts(-1) : ProcedureReturn : EndIf
+      If *g\TabHook
+        If *g\TabHook(*g, Backward) : ProcedureReturn : EndIf
+      EndIf
+      If TabNavigation : FocusNext(*g, Backward) : EndIf
+  EndSelect
+EndProcedure
+
+BindEvent(#PB_Event_Menu, @RadTabMenu())
 
 ;--- Comportamiento común de los gadgets que se activan con clic ---------------------
 ; Hover, pulsado con ratón (solo cuenta si se suelta dentro), Espacio y, si
@@ -1258,12 +1312,15 @@ Procedure CanvasEventHandler()
   Select Type
     Case #PB_EventType_Focus
       *g\Focused = #True
+      If TabWanted(*g) : TabShortcuts(*g\Window) : EndIf
       RedrawMain(*g)
     Case #PB_EventType_LostFocus
       *g\Focused = #False
       *g\KeyPressed = #False
       If *RepeatGadget = *g : StopRepeat() : EndIf
       If *CaretGadget = *g : StopCaret() : EndIf
+      ; el foco ha pasado a un gadget nativo (o a ninguno): Tab vuelve a ser del sistema
+      If TabWanted(GetRad(GetActiveGadget())) = #False : TabShortcuts(-1) : EndIf
       RedrawMain(*g)
     Case #PB_EventType_KeyDown
       If TabNavigation And GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key) = #PB_Shortcut_Tab
@@ -2083,6 +2140,7 @@ EndProcedure
 ; Activa/desactiva la navegación con Tab gestionada por Radget
 Procedure RadSetTabNavigation(State)
   TabNavigation = Bool(State)
+  If TabNavigation = #False : TabShortcuts(-1) : EndIf
 EndProcedure
 
 ;--- API pública: tema por gadget ---------------------------------------------------

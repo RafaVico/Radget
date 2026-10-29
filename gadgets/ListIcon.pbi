@@ -362,39 +362,11 @@ Procedure IconCellSet(*g.RadListIcon, Item, Col, Text$)
   EndIf
 EndProcedure
 
-; Tab mientras se edita. En GTK el canvas no recibe Tab: el sistema la usa para
-; mover el foco al control siguiente por posición. Mientras se edita una celda se
-; pone un atajo de teclado en la ventana (Tab y Mayús+Tab), que llega antes; se
-; quita al terminar (si el programa tenía su propio atajo con Tab, se pierde).
-#IconMenu_Tab     = $5AD6
-#IconMenu_BackTab = $5AD7
-Global IconTabWindow.i = -1, IconTabGadget.i = -1     ; número del ListIcon (no puntero: puede liberarse)
-
-Procedure IconTabShortcuts(*g.RadListIcon, On)
-  Protected w
-  If IconTabWindow <> -1
-    If IsWindow(IconTabWindow)
-      RemoveKeyboardShortcut(IconTabWindow, #PB_Shortcut_Tab)
-      RemoveKeyboardShortcut(IconTabWindow, #PB_Shortcut_Tab | #PB_Shortcut_Shift)
-    EndIf
-    IconTabWindow = -1 : IconTabGadget = -1
-  EndIf
-  If On
-    w = FindWindowOf(*g)
-    If w <> -1 And IsWindow(w)
-      AddKeyboardShortcut(w, #PB_Shortcut_Tab, #IconMenu_Tab)
-      AddKeyboardShortcut(w, #PB_Shortcut_Tab | #PB_Shortcut_Shift, #IconMenu_BackTab)
-      IconTabWindow = w : IconTabGadget = *g\Gadget
-    EndIf
-  EndIf
-EndProcedure
-
 ; Termina la edición. Commit: guardar el texto; Refocus: devolver el foco a la lista
 Procedure IconEditEnd(*g.RadListIcon, Commit, Refocus)
   Protected *s.RadString = *g\CellEdit
   If *g\Editing = #False Or *s = 0 : ProcedureReturn : EndIf
   *g\Editing = #False
-  If IconTabGadget = *g\Gadget : IconTabShortcuts(*g, #False) : EndIf
   If Commit : IconCellSet(*g, *g\EditItem, *g\EditCol, *s\Text$) : EndIf
   If Refocus And *g\Disabled = #False : SetActiveGadget(*g\Gadget) : EndIf
   Redraw(*g)                              ; IconLayout oculta el campo
@@ -427,7 +399,6 @@ Procedure IconEditBegin(*g.RadListIcon, Item, Col, Replace = #False, Text$ = "")
   *g\Editing = #True : *g\EditItem = Item : *g\EditCol = Col
   Redraw(*g)                              ; IconLayout coloca y muestra el campo
   SetActiveGadget(*s\Gadget)
-  IconTabShortcuts(*g, #True)
 EndProcedure
 
 ; Mueve la celda activa (dx columnas, dy filas)
@@ -442,19 +413,15 @@ Procedure IconCellMove(*g.RadListIcon, dx, dy)
   Redraw(*g)
 EndProcedure
 
-Procedure IconTabMenu()
-  Protected *g.RadListIcon = GetRad(IconTabGadget)
-  If *g = 0 Or *g\Type <> #RadType_ListIcon Or EventWindow() <> IconTabWindow : ProcedureReturn : EndIf
-  If *g\Editing = #False : IconTabShortcuts(*g, #False) : ProcedureReturn : EndIf
-  Select EventMenu()
-    Case #IconMenu_Tab
-      IconEditEnd(*g, #True, #True) : IconCellMove(*g, 1, 0)
-    Case #IconMenu_BackTab
-      IconEditEnd(*g, #True, #True) : IconCellMove(*g, -1, 0)
-  EndSelect
+; Tab / Mayús+Tab editando (llega por los atajos de ventana del núcleo, ver
+; TabShortcuts): confirmar y pasar a la celda siguiente / anterior
+Procedure.i IconEditTab(*s.RadGadget, Backward)
+  Protected *g.RadListIcon = *s\Owner
+  If *g = 0 Or *g\Editing = #False : ProcedureReturn #False : EndIf
+  IconEditEnd(*g, #True, #True)
+  If Backward : IconCellMove(*g, -1, 0) : Else : IconCellMove(*g, 1, 0) : EndIf
+  ProcedureReturn #True
 EndProcedure
-
-BindEvent(#PB_Event_Menu, @IconTabMenu())
 
 ; Eventos del campo de edición (antes que el propio campo y que el Tab del núcleo)
 Procedure.i IconEditHook(*s.RadGadget, Type)
@@ -497,7 +464,6 @@ Procedure IconPlaceEditor(*g.RadListIcon, *t.RadTheme, bw, gx, gy, gw, HeadH.d, 
   If *s = 0 : ProcedureReturn : EndIf
   If *g\Editing And (*g\Disabled Or IconGridMode(*g) Or IconValid(*g, *g\EditItem) = #False Or Col >= IconColumnCount(*g))
     *g\Editing = #False                   ; ya no se puede editar: cancelar
-    If IconTabGadget = *g\Gadget : IconTabShortcuts(*g, #False) : EndIf
   EndIf
   If *g\Editing And *g\Hidden = #False And *g\EditItem >= *g\Top And *g\EditItem < *g\Top + IconVisibleRows(*g)
     x0 = bw + 1
@@ -1625,6 +1591,7 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
     If *g\CellEdit
       *g\CellEdit\Focusable = #False
       *g\CellEdit\EventHook = @IconEditHook()
+      *g\CellEdit\TabHook   = @IconEditTab()
       *g\CellEdit\Style$    = "RadCellEdit"      ; esquinas rectas (core/Theme.pbi)
       *g\CellEdit\Hidden    = #True
       HideGadget(Sb, #True)
