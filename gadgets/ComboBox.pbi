@@ -198,6 +198,14 @@ Procedure PopupWindowEvent()
   PostEvent(#RadEvent_PopupCheck)
 EndProcedure
 
+; macOS: el primer clic en el desplegable (que no está activo) solo activa su
+; ventana; se simula sobre la lista o su barra
+Procedure PopupMacFirstClick()
+  If *PopupCombo And *PopupList
+    PopupFirstClick(PopupWindow, *PopupList, *PopupList\Scroll)
+  EndIf
+EndProcedure
+
 Procedure PopupParentEvent()
   ; mover/redimensionar la ventana o hacer clic en su fondo cierra el desplegable
   If *PopupCombo
@@ -308,6 +316,10 @@ Procedure ComboOpen(*g.RadComboBox)
   BindEvent(#PB_Event_MoveWindow, @PopupParentEvent(), PopupParent)
   BindEvent(#PB_Event_SizeWindow, @PopupParentEvent(), PopupParent)
   BindEvent(#PB_Event_LeftClick, @PopupParentEvent(), PopupParent)
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    BindEvent(#PB_Event_ActivateWindow, @PopupMacFirstClick(), PopupWindow)
+    BindEvent(#PB_Event_DeactivateWindow, @PopupMacFirstClick(), PopupParent)
+  CompilerEndIf
   Redraw(*g)
 EndProcedure
 
@@ -321,6 +333,10 @@ Procedure ComboClose(Picked)
   UnbindEvent(#PB_Event_MoveWindow, @PopupParentEvent(), PopupParent)
   UnbindEvent(#PB_Event_SizeWindow, @PopupParentEvent(), PopupParent)
   UnbindEvent(#PB_Event_LeftClick, @PopupParentEvent(), PopupParent)
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    UnbindEvent(#PB_Event_ActivateWindow, @PopupMacFirstClick(), PopupWindow)
+    UnbindEvent(#PB_Event_DeactivateWindow, @PopupMacFirstClick(), PopupParent)
+  CompilerEndIf
   
   *PopupCombo  = 0
   ParentActive = Bool(GetActiveWindow() = PopupWindow)

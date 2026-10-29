@@ -454,12 +454,50 @@ EndProcedure
 
 ;--- Ratón (unidades lógicas) ----------------------------------------------------
 
+; Posición del ratón impuesta durante un clic simulado (ver SimulateClick)
+Global *MouseOverrideG.RadGadget, MouseOverrideX.d, MouseOverrideY.d
+
 Procedure.d CanvasMouseX(*g.RadGadget)
+  If *g = *MouseOverrideG : ProcedureReturn MouseOverrideX : EndIf
   ProcedureReturn ToLogical(GetGadgetAttribute(*g\Gadget, #PB_Canvas_MouseX), *g\Scale)
 EndProcedure
 
 Procedure.d CanvasMouseY(*g.RadGadget)
+  If *g = *MouseOverrideG : ProcedureReturn MouseOverrideY : EndIf
   ProcedureReturn ToLogical(GetGadgetAttribute(*g\Gadget, #PB_Canvas_MouseY), *g\Scale)
+EndProcedure
+
+; Clic simulado (botón izquierdo pulsado y soltado) en la posición actual del
+; ratón sobre un gadget de la ventana Window. Lo usan los desplegables en macOS:
+; el primer clic en una ventana que no está activa solo la activa y el canvas no
+; lo recibe. Devuelve #True si el ratón estaba sobre el gadget.
+Global SimulateClickTime.i
+
+Procedure.i SimulateClick(*g.RadGadget, Window)
+  Protected x.d, y.d
+  If *g = 0 Or *g\OnEvent = 0 Or *g\Hidden Or IsGadget(*g\Gadget) = 0 Or IsWindow(Window) = 0 : ProcedureReturn #False : EndIf
+  x = WindowMouseX(Window) - GadgetX(*g\Gadget)
+  y = WindowMouseY(Window) - GadgetY(*g\Gadget)
+  If WindowMouseX(Window) < 0 Or x < 0 Or y < 0 Or x >= GadgetWidth(*g\Gadget) Or y >= GadgetHeight(*g\Gadget)
+    ProcedureReturn #False
+  EndIf
+  *g\Window = Window
+  *MouseOverrideG = *g : MouseOverrideX = x : MouseOverrideY = y
+  *g\OnEvent(*g, #PB_EventType_LeftButtonDown)
+  *g\OnEvent(*g, #PB_EventType_LeftButtonUp)
+  *MouseOverrideG = 0
+  ProcedureReturn #True
+EndProcedure
+
+; Primer clic sobre un desplegable (macOS): se llama al activarse el desplegable
+; o al desactivarse su ventana padre; solo cuenta una vez por pulsación.
+Procedure.i PopupFirstClick(Window, *a.RadGadget, *b.RadGadget = 0)
+  If ElapsedMilliseconds() - SimulateClickTime < 400 : ProcedureReturn #False : EndIf
+  If SimulateClick(*a, Window) Or SimulateClick(*b, Window)
+    SimulateClickTime = ElapsedMilliseconds()
+    ProcedureReturn #True
+  EndIf
+  ProcedureReturn #False
 EndProcedure
 
 Procedure.i MouseInside(*g.RadGadget)

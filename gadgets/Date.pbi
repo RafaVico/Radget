@@ -349,6 +349,13 @@ Procedure DatePopupWindowEvent()
   PostEvent(#RadEvent_DatePopupCheck)
 EndProcedure
 
+; macOS: el primer clic en el calendario desplegable solo activa su ventana
+Procedure DatePopupMacFirstClick()
+  If *DatePopupOwner And *DatePopupCal
+    PopupFirstClick(DatePopupWindow, *DatePopupCal)
+  EndIf
+EndProcedure
+
 Procedure DatePopupParentEvent()
   If *DatePopupOwner
     DatePopupPicked = 0
@@ -422,6 +429,10 @@ Procedure DateOpen(*g.RadDate)
   BindEvent(#PB_Event_MoveWindow, @DatePopupParentEvent(), DatePopupParent)
   BindEvent(#PB_Event_SizeWindow, @DatePopupParentEvent(), DatePopupParent)
   BindEvent(#PB_Event_LeftClick, @DatePopupParentEvent(), DatePopupParent)
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    BindEvent(#PB_Event_ActivateWindow, @DatePopupMacFirstClick(), DatePopupWindow)
+    BindEvent(#PB_Event_DeactivateWindow, @DatePopupMacFirstClick(), DatePopupParent)
+  CompilerEndIf
   Redraw(*g)
 EndProcedure
 
@@ -433,6 +444,10 @@ Procedure DateClose(Picked)
   UnbindEvent(#PB_Event_MoveWindow, @DatePopupParentEvent(), DatePopupParent)
   UnbindEvent(#PB_Event_SizeWindow, @DatePopupParentEvent(), DatePopupParent)
   UnbindEvent(#PB_Event_LeftClick, @DatePopupParentEvent(), DatePopupParent)
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    UnbindEvent(#PB_Event_ActivateWindow, @DatePopupMacFirstClick(), DatePopupWindow)
+    UnbindEvent(#PB_Event_DeactivateWindow, @DatePopupMacFirstClick(), DatePopupParent)
+  CompilerEndIf
   *DatePopupOwner = 0
   ParentActive = Bool(GetActiveWindow() = DatePopupWindow)
   If IsWindow(DatePopupWindow) : HideWindow(DatePopupWindow, #True) : EndIf
