@@ -170,6 +170,10 @@ RadSetGadgetStyle(#Tecla, "Key")
 
 Ver `examples/Fase7_Piezas.pb`.
 
+### Demo
+
+`examples/Demo_Editor.pb` es un editor de escenas completo hecho con Radget y una vista 3D de OGRE: pestañas de documento, árbol de escena con iconos de color, vista 3D con piezas flotantes, recursos / registro / consola, inspector con tarjetas (posición, rotación y escala mueven el objeto en 3D) y barra de estado. Con `#Demo3D = #False` funciona sin OGRE.
+
 ### Encima de una vista 3D
 
 Los gadgets Radget se pueden poner encima de una vista 3D (`OpenWindowedScreen` con OGRE): se ven sin parpadeo y sin restar fotogramas (probado en Linux). Los gadgets nativos quedan debajo de la vista. Las esquinas no pueden ser transparentes, así que encima del 3D conviene usar esquinas rectas con el estilo `Square` ("Chip Square", "Card Square"...). Ver `examples/Fase7_Superposicion3D.pb`.

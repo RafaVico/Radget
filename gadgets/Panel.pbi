@@ -297,6 +297,9 @@ Procedure.i PanelAddItem(*g.RadPanel, Position, Text$, ImageID, Flags)
   ; ocultar ya las pestañas inactivas
   *box\Hidden = Bool(Index <> *g\State)
   HideGadget(*box\Gadget, *box\Hidden)
+  ; colocar ya las páginas a su tamaño: los gadgets anclados que se creen dentro
+  ; toman sus distancias respecto a la página real (no a la de 10x10 inicial)
+  PanelLayout(*g)
   ProcedureReturn Index
 EndProcedure
 
