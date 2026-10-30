@@ -141,6 +141,10 @@ DeclareModule Radget
   Declare   RadSetGadgetItemImage(Gadget, Item, ImageID)
   Declare   RadSetGadgetItemColor(Gadget, Item, ColorType, Color, Column = 0)
   Declare.i RadGetGadgetItemColor(Gadget, Item, ColorType, Column = 0)
+  ; color de elemento ligado al tema (#RadColor_*): cambia al cambiar de tema.
+  ; RadSetGadgetItemColor pone un color fijo; el último que se pone es el que vale.
+  Declare   RadSetGadgetItemThemeColor(Gadget, Item, ColorType, ThemeColor, Column = 0)
+  Declare.i RadGetGadgetItemThemeColor(Gadget, Item, ColorType, Column = 0)   ; -1 = ninguno
 
   ;--- Iconos --------------------------------------------------------------------
   ; RadSetGadgetIcon(Gadget, Imagen [, Flags [, Tamaño]]): icono en Button,
@@ -287,6 +291,10 @@ DeclareModule Radget
     #RadSort_Ascending
     #RadSort_Descending
   EndEnumeration
+  ; ListIcon con #PB_ListIcon_HeaderDragDrop: las columnas se reordenan arrastrando
+  ; la cabecera. Los números de columna no cambian (solo dónde se ven).
+  #RadListIcon_ColumnPosition = $5ADC  ; atributo de columna: posición visible (0 = primera)
+  #RadEventType_ColumnMoved = #PB_EventType_FirstCustomValue + 60003  ; RadGetGadgetClickedColumn() = la movida
   Declare   RadSetColumnSort(Gadget, Column, Direction)
   Declare.i RadGetColumnSort(Gadget, Column)
   Declare.i RadGetGadgetClickedColumn(Gadget)

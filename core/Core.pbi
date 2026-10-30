@@ -773,6 +773,17 @@ Procedure.i ColorLerp(A, B, t.d)
 EndProcedure
 
 ; Color con la opacidad multiplicada por f (0..1)
+; Colores de elemento ligados al tema (RadSetGadgetItemThemeColor). Los gadgets
+; guardan el #RadColor_* + 1 (0 = ninguno) junto al color fijo; los métodos
+; SetItemColor / GetItemColor reciben ColorType | #RadItemColor_Theme para él.
+#RadItemColor_Theme = $10000
+
+; Color con que se dibuja un elemento: el del tema si lo tiene, si no el fijo (-1 = ninguno)
+Procedure.i ItemColorOf(Fixed, ThemeRef, *t.RadTheme)
+  If ThemeRef > 0 And ThemeRef <= #RadColor_Count And *t : ProcedureReturn *t\Color[ThemeRef - 1] : EndIf
+  ProcedureReturn Fixed
+EndProcedure
+
 Procedure.i FadeColor(Color, f.d)
   ProcedureReturn RGBA(Red(Color), Green(Color), Blue(Color), Alpha(Color) * ClampD(f, 0, 1))
 EndProcedure
@@ -1748,6 +1759,31 @@ Procedure.i RadGetGadgetItemColor(Gadget, Item, ColorType, Column = 0)
     ProcedureReturn Color
   EndIf
   ProcedureReturn GetGadgetItemColor(Gadget, Item, ColorType, Column)
+EndProcedure
+
+; Color de un elemento ligado al tema: ThemeColor = #RadColor_* (se resuelve al
+; dibujar, así que cambia con el tema); #PB_Default lo quita. Sustituye a un
+; color fijo puesto con RadSetGadgetItemColor, y al revés.
+; ListView, ListIcon (toda la fila), Tree y ComboBox. Solo gadgets Radget.
+Procedure RadSetGadgetItemThemeColor(Gadget, Item, ColorType, ThemeColor, Column = 0)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g And *g\SetItemColor And (ColorType = #PB_Gadget_FrontColor Or ColorType = #PB_Gadget_BackColor)
+    If ThemeColor < 0 Or ThemeColor >= #RadColor_Count
+      *g\SetItemColor(*g, Item, ColorType, -1, Column)           ; quitar
+    Else
+      *g\SetItemColor(*g, Item, ColorType | #RadItemColor_Theme, ThemeColor, Column)
+    EndIf
+    RedrawLater(*g)
+  EndIf
+EndProcedure
+
+; #RadColor_* ligado al elemento, o -1 si no tiene (o tiene un color fijo)
+Procedure.i RadGetGadgetItemThemeColor(Gadget, Item, ColorType, Column = 0)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g And *g\GetItemColor And (ColorType = #PB_Gadget_FrontColor Or ColorType = #PB_Gadget_BackColor)
+    ProcedureReturn *g\GetItemColor(*g, Item, ColorType | #RadItemColor_Theme, Column)
+  EndIf
+  ProcedureReturn -1
 EndProcedure
 
 Procedure RadSetGadgetState(Gadget, State)

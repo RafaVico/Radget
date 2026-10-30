@@ -6,6 +6,8 @@
 ;   #PB_ComboBox_UpperCase / #PB_ComboBox_LowerCase  (editable)
 ;   #PB_ComboBox_Image       muestra el icono del elemento seleccionado
 ; Elementos: como ListView (AddGadgetItem admite ImageID o número de imagen).
+;   Set/GetGadgetItemColor y RadSetGadgetItemThemeColor: colores de elemento en la
+;   lista desplegable; el de texto se ve también en el elegido con el combo cerrado.
 ; Estado: Get/SetGadgetState = elemento seleccionado (-1 = ninguno).
 ; Texto: GetGadgetText = texto mostrado. SetGadgetText: en editable cambia el
 ;   texto; si no, selecciona el elemento con ese texto.
@@ -157,6 +159,10 @@ Procedure ComboDraw(*g.RadComboBox, Width.d, Height.d)
         tx = tx + IconS + 6
       EndIf
     EndIf
+    ; el elemento elegido con su color de texto (si tiene y el combo está habilitado)
+    If *g\Disabled = #False And *g\FrontColor = -1 And *g\State >= 0 And SelectElement(*g\Items(), *g\State)
+      If ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, *t) <> -1 : Content = ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, *t) : EndIf
+    EndIf
     DrawTextBox(ComboItemText(*g, *g\State), tx, 0, Width - B - tx, Height, #RadAlign_Left, Content)
   EndIf
 EndProcedure
@@ -297,6 +303,8 @@ Procedure ComboOpen(*g.RadComboBox)
     *PopupList\Items()\ImageH  = *g\Items()\ImageH
     *PopupList\Items()\Front   = *g\Items()\Front
     *PopupList\Items()\Back    = *g\Items()\Back
+    *PopupList\Items()\FrontTheme = *g\Items()\FrontTheme
+    *PopupList\Items()\BackTheme  = *g\Items()\BackTheme
   Next
   
   SetWindowColor(PopupWindow, *t\Color[#RadColor_WindowBack] & $FFFFFF)
@@ -602,6 +610,31 @@ Procedure.i ComboGetItemData(*g.RadComboBox, Item)
   ProcedureReturn 0
 EndProcedure
 
+; Colores de elemento (fijos o ligados al tema, como en el ListView): se ven en la
+; lista desplegable y, el de texto, en el elemento elegido con el combo cerrado
+Procedure ComboSetItemColor(*g.RadComboBox, Item, ColorType, Color, Column)
+  If Item >= 0 And Item < ListSize(*g\Items()) And SelectElement(*g\Items(), Item)
+    Select ColorType
+      Case #PB_Gadget_FrontColor : *g\Items()\Front = Color : *g\Items()\FrontTheme = 0
+      Case #PB_Gadget_BackColor  : *g\Items()\Back  = Color : *g\Items()\BackTheme  = 0
+      Case #PB_Gadget_FrontColor | #RadItemColor_Theme : *g\Items()\FrontTheme = Color + 1 : *g\Items()\Front = -1
+      Case #PB_Gadget_BackColor  | #RadItemColor_Theme : *g\Items()\BackTheme  = Color + 1 : *g\Items()\Back  = -1
+    EndSelect
+  EndIf
+EndProcedure
+
+Procedure.i ComboGetItemColor(*g.RadComboBox, Item, ColorType, Column)
+  If Item >= 0 And Item < ListSize(*g\Items()) And SelectElement(*g\Items(), Item)
+    Select ColorType
+      Case #PB_Gadget_FrontColor : ProcedureReturn ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, ThemeOf(*g))
+      Case #PB_Gadget_BackColor  : ProcedureReturn ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, ThemeOf(*g))
+      Case #PB_Gadget_FrontColor | #RadItemColor_Theme : ProcedureReturn *g\Items()\FrontTheme - 1
+      Case #PB_Gadget_BackColor  | #RadItemColor_Theme : ProcedureReturn *g\Items()\BackTheme - 1
+    EndSelect
+  EndIf
+  ProcedureReturn -1
+EndProcedure
+
 Procedure ComboSetState(*g.RadComboBox, State)
   ComboSelect(*g, State, #False)
   If ComboEditable(*g) And State < 0
@@ -657,5 +690,7 @@ Procedure.i RadComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\GetItemText  = @ComboGetItemText()
   *g\SetItemData  = @ComboSetItemData()
   *g\GetItemData  = @ComboGetItemData()
+  *g\SetItemColor = @ComboSetItemColor()
+  *g\GetItemColor = @ComboGetItemColor()
   ProcedureReturn CreateRad(*g, Gadget, x, y, Width, Height)
 EndProcedure

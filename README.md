@@ -1,4 +1,4 @@
-# Radget
+﻿# Radget
 
 Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 
@@ -128,13 +128,15 @@ RadSetGadgetIcon(#Siguiente, #ImgFlecha, #RadIcon_Tint | #RadIcon_Right)
 RadSetGadgetIcon(#Boton, #PB_Default)                    ; quitar el icono
 RadAddGadgetItem(#Panel, -1, "Escena", ImageID(#ImgCubo)) ; pestañas con imagen, como el estándar
 RadSetGadgetItemImage(#Panel, 0, ImageID(#ImgCarpeta))    ; Panel, ListView, ListIcon
-RadSetGadgetItemColor(#Lista, 3, #PB_Gadget_FrontColor, RGB(245, 166, 35))  ; ListView, ListIcon
+RadSetGadgetItemColor(#Lista, 3, #PB_Gadget_FrontColor, RGB(245, 166, 35))  ; ListView, ListIcon, Tree, ComboBox: color fijo
+RadSetGadgetItemThemeColor(#Lista, 4, #PB_Gadget_FrontColor, #RadColor_Danger) ; color del tema: cambia con él
 ```
 
 - `#RadIcon_Tint` colorea el icono con el color del texto del gadget (cambia con el ratón, al deshabilitar y con el tema); pensado para iconos de un solo color. Sin él, la imagen se dibuja tal cual y se atenúa al deshabilitar.
 - El tamaño es en unidades lógicas (0 = altura de línea de la fuente). Para que el icono quede nítido con DPI conviene una imagen más grande que el tamaño de dibujo (p. ej. 32 px para 16).
 - Para colorear, Radget necesita el número de imagen (o un ImageID de una imagen con número estático, que busca como en `RadButtonImageGadget`).
 - En el ListIcon, `SetGadgetItemColor` colorea toda la fila (el parámetro de columna se acepta).
+- `RadSetGadgetItemThemeColor` liga el color del elemento a un color del tema (`#RadColor_*`), que se resuelve al dibujar: al cambiar de tema, cambia. `SetGadgetItemColor` sigue poniendo un color fijo; el último que se pone es el que vale, y `#PB_Default` quita cualquiera de los dos. `GetGadgetItemColor` devuelve el color que se ve; `RadGetGadgetItemThemeColor`, el `#RadColor_*` asignado (-1 si no tiene). Ver `examples/Fase7/Fase7_ColoresTema.pb`.
 
 ### Variantes
 
@@ -261,7 +263,7 @@ examples/           programas de prueba: una carpeta por fase (Fase0…Fase7, Fa
 - `RadStringGadget`: `#RadString_ClearButton`, `#RadString_PasswordToggle` y `RadSetGadgetPlaceholder()` son mejoras propias. Al entrar con Tab se selecciona todo el texto.
 - `RadListViewGadget` manda `LeftClick` / `LeftDoubleClick` / `RightClick` sobre un elemento y `Change` cuando la selección cambia con el teclado. Busca por la letra inicial al teclear. Con selección múltiple: Ctrl+flechas mueve el cursor y Espacio marca/desmarca (en ClickSelect basta con las flechas). La rueda avanza 1 línea por paso (`RadSetWheelLines()` lo cambia). Su barra de desplazamiento es un `RadScrollBarGadget` interno que se mueve, oculta y libera con la lista (usar las funciones `Rad*` o las macros para moverla).
 - `RadComboBoxGadget`: la lista desplegable es una ventana sin borde propia (con el tema). Manda `Change` (y `Focus`/`LostFocus` si es editable). Abre con clic, Alt+Abajo o F4 (y Espacio si no es editable); con el combo cerrado, las flechas cambian la selección. Usa también los eventos propios `#PB_Event_FirstCustomValue + 60001` y `+ 60002`.
-- `RadListIconGadget`: solo modo informe. Un clic en la cabecera manda `#RadEventType_ColumnClick` (la columna la da `RadGetGadgetClickedColumn()`); la flecha de orden se pone con `RadSetColumnSort(Gadget, Columna, #RadSort_Ascending / _Descending / _None)` y **el programa ordena los datos**. Las columnas se redimensionan arrastrando el borde en la cabecera. `Change` al cambiar la selección con el teclado o una casilla. Mayús+rueda desplaza en horizontal.
+- `RadListIconGadget`: solo modo informe. Un clic en la cabecera manda `#RadEventType_ColumnClick` (la columna la da `RadGetGadgetClickedColumn()`); la flecha de orden se pone con `RadSetColumnSort(Gadget, Columna, #RadSort_Ascending / _Descending / _None)` y **el programa ordena los datos**. Las columnas se redimensionan arrastrando el borde en la cabecera. Con `#PB_ListIcon_HeaderDragDrop` se reordenan arrastrando la cabecera (`#RadEventType_ColumnMoved`, atributo `#RadListIcon_ColumnPosition`); los números de columna no cambian, como en el estándar, y la casilla y el icono siguen en la primera columna visible. `Change` al cambiar la selección con el teclado o una casilla. Mayús+rueda desplaza en horizontal.
 - Contenedores (`RadContainerGadget`, `RadPanelGadget`, `RadScrollAreaGadget`): se usan como los estándar, pero se cierran con `RadCloseGadgetList()` y se reabren con `RadOpenGadgetList()` (con las macros, `CloseGadgetList()` y `OpenGadgetList()` ya los llaman). Radget necesita su propia pila de listas abiertas porque `UseGadgetList(0)` no distingue la lista de un contenedor de la de la ventana; cerrar un contenedor Radget con el `CloseGadgetList()` nativo deja la pila descolocada y los gadgets siguientes se asignarían a ese contenedor. Los gadgets Radget de dentro heredan el tema del contenedor (`RadSetGadgetTheme`), y se deshabilitan y ocultan con él. Se pueden mezclar gadgets nativos dentro.
 - `RadPanelGadget`: cada pestaña es un canvas contenedor colocado sobre la zona de contenido. `RadAddGadgetItem()` cierra la lista de la pestaña anterior y abre la de la nueva; basta un `RadCloseGadgetList()` al final (si no se añade ninguna pestaña no hace falta). Las pestañas reciben el foco con Tab y se cambian con Izquierda/Derecha. Manda `Change` al cambiar de pestaña. Si las pestañas no caben, se estrechan.
 - `RadScrollAreaGadget`: la zona visible y el área interior son canvas contenedores; las barras son `RadScrollBarGadget` internos al lado. Rueda sobre el área (Mayús+rueda: horizontal), también encima de los gadgets Radget de dentro que no usan la rueda; encima de un gadget nativo no llega (el canvas no recibe ese evento). Manda `Change` al desplazarse. Los flags de borde se aceptan, pero el aspecto lo da el tema.

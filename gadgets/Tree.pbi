@@ -43,6 +43,8 @@ Structure RadTreeItem
   Data.i
   Front.i             ; -1 = el del tema
   Back.i
+  FrontTheme.i        ; RadSetGadgetItemThemeColor: #RadColor_* + 1 (0 = ninguno)
+  BackTheme.i
   Badge$
   BadgeColor.i        ; -1 = texto secundario
   IconColor.i         ; color del icono teñido (-1 = el del texto)
@@ -338,8 +340,8 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
         Else
           Fill = *t\Color[#RadColor_ControlPressed]
         EndIf
-      ElseIf *it\Back <> -1
-        Fill = *it\Back
+      ElseIf ItemColorOf(*it\Back, *it\BackTheme, *t) <> -1
+        Fill = ItemColorOf(*it\Back, *it\BackTheme, *t)
         If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf
       EndIf
       ha = 0
@@ -375,8 +377,8 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
       Color = TextColor
     ElseIf Selected And Active And *g\SoftSelect = #False
       Color = *t\Color[#RadColor_AccentText]
-    ElseIf *it\Front <> -1
-      Color = *it\Front
+    ElseIf ItemColorOf(*it\Front, *it\FrontTheme, *t) <> -1
+      Color = ItemColorOf(*it\Front, *it\FrontTheme, *t)
     Else
       Color = TextColor
     EndIf
@@ -737,8 +739,10 @@ Procedure TreeSetItemColor(*g.RadTree, Item, ColorType, Color, Column)
   Protected *it.RadTreeItem = TreeItem(*g, Item)
   If *it
     Select ColorType
-      Case #PB_Gadget_FrontColor : *it\Front = Color
-      Case #PB_Gadget_BackColor  : *it\Back  = Color
+      Case #PB_Gadget_FrontColor : *it\Front = Color : *it\FrontTheme = 0
+      Case #PB_Gadget_BackColor  : *it\Back  = Color : *it\BackTheme  = 0
+      Case #PB_Gadget_FrontColor | #RadItemColor_Theme : *it\FrontTheme = Color + 1 : *it\Front = -1
+      Case #PB_Gadget_BackColor  | #RadItemColor_Theme : *it\BackTheme  = Color + 1 : *it\Back  = -1
     EndSelect
   EndIf
 EndProcedure
@@ -747,8 +751,10 @@ Procedure.i TreeGetItemColor(*g.RadTree, Item, ColorType, Column)
   Protected *it.RadTreeItem = TreeItem(*g, Item)
   If *it
     Select ColorType
-      Case #PB_Gadget_FrontColor : ProcedureReturn *it\Front
-      Case #PB_Gadget_BackColor  : ProcedureReturn *it\Back
+      Case #PB_Gadget_FrontColor : ProcedureReturn ItemColorOf(*it\Front, *it\FrontTheme, ThemeOf(*g))
+      Case #PB_Gadget_BackColor  : ProcedureReturn ItemColorOf(*it\Back, *it\BackTheme, ThemeOf(*g))
+      Case #PB_Gadget_FrontColor | #RadItemColor_Theme : ProcedureReturn *it\FrontTheme - 1
+      Case #PB_Gadget_BackColor  | #RadItemColor_Theme : ProcedureReturn *it\BackTheme - 1
     EndSelect
   EndIf
   ProcedureReturn -1

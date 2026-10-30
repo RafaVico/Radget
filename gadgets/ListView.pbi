@@ -33,6 +33,8 @@ Structure RadListItem
   Selected.i
   Front.i             ; SetGadgetItemColor (-1 = el del tema)
   Back.i
+  FrontTheme.i        ; RadSetGadgetItemThemeColor: #RadColor_* + 1 (0 = ninguno)
+  BackTheme.i
 EndStructure
 
 Prototype ProtoListPick(*owner, Item)    ; modo desplegable: elemento elegido
@@ -239,8 +241,8 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
           Else
             Fill = *t\Color[#RadColor_ControlPressed]
           EndIf
-        ElseIf *g\Items()\Back <> -1
-          Fill = *g\Items()\Back
+        ElseIf ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, *t) <> -1
+          Fill = ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, *t)
           If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf   ; atenuado
         EndIf
         ha = 0
@@ -275,8 +277,8 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
         Color = *t\Color[#RadColor_TextDisabled]
       ElseIf Selected And (*g\Focused Or *g\PopupMode)
         Color = *t\Color[#RadColor_AccentText]
-      ElseIf *g\Items()\Front <> -1
-        Color = *g\Items()\Front
+      ElseIf ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, *t) <> -1
+        Color = ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, *t)
       Else
         Color = GadgetTextColor(*g, *t)
       EndIf
@@ -577,8 +579,10 @@ EndProcedure
 Procedure ListViewSetItemColor(*g.RadListView, Item, ColorType, Color, Column)
   If ListValid(*g, Item) And SelectElement(*g\Items(), Item)
     Select ColorType
-      Case #PB_Gadget_FrontColor : *g\Items()\Front = Color
-      Case #PB_Gadget_BackColor  : *g\Items()\Back  = Color
+      Case #PB_Gadget_FrontColor : *g\Items()\Front = Color : *g\Items()\FrontTheme = 0
+      Case #PB_Gadget_BackColor  : *g\Items()\Back  = Color : *g\Items()\BackTheme  = 0
+      Case #PB_Gadget_FrontColor | #RadItemColor_Theme : *g\Items()\FrontTheme = Color + 1 : *g\Items()\Front = -1
+      Case #PB_Gadget_BackColor  | #RadItemColor_Theme : *g\Items()\BackTheme  = Color + 1 : *g\Items()\Back  = -1
     EndSelect
   EndIf
 EndProcedure
@@ -586,8 +590,10 @@ EndProcedure
 Procedure.i ListViewGetItemColor(*g.RadListView, Item, ColorType, Column)
   If ListValid(*g, Item) And SelectElement(*g\Items(), Item)
     Select ColorType
-      Case #PB_Gadget_FrontColor : ProcedureReturn *g\Items()\Front
-      Case #PB_Gadget_BackColor  : ProcedureReturn *g\Items()\Back
+      Case #PB_Gadget_FrontColor : ProcedureReturn ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, ThemeOf(*g))
+      Case #PB_Gadget_BackColor  : ProcedureReturn ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, ThemeOf(*g))
+      Case #PB_Gadget_FrontColor | #RadItemColor_Theme : ProcedureReturn *g\Items()\FrontTheme - 1
+      Case #PB_Gadget_BackColor  | #RadItemColor_Theme : ProcedureReturn *g\Items()\BackTheme - 1
     EndSelect
   EndIf
   ProcedureReturn -1

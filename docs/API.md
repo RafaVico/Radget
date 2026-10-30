@@ -99,6 +99,7 @@ Tipos de evento propios definidos para acciones que extienden la funcionalidad d
 | `#RadEventType_Ignored` | `#PB_EventType_FirstCustomValue + 60000` | todos | evento que el gadget estándar no mandaría |
 | `#RadEventType_ColumnClick` | `#PB_EventType_FirstCustomValue + 60001` | ListIcon | clic en una cabecera de columna |
 | `#RadEventType_CellChanged` | `#PB_EventType_FirstCustomValue + 60002` | ListIcon | se ha cambiado el texto de una celda |
+| `#RadEventType_ColumnMoved` | `#PB_EventType_FirstCustomValue + 60003` | ListIcon | el usuario ha movido una columna arrastrando su cabecera |
 
 ---
 
@@ -291,7 +292,9 @@ Equivalen a los comandos estándar. Usándolas con gadgets nativos llaman al com
 | `RadSetGadgetItemData(Gadget, Item, Value)` / `RadGetGadgetItemData(…)` | Dato del programa asociado. |
 | `RadSetGadgetItemAttribute(Gadget, Item, Attribute, Value [, Column])` / `RadGetGadgetItemAttribute(…)` | Atributos de elemento o columna. |
 | `RadSetGadgetItemImage(Gadget, Item, ImageID)` | Imagen del elemento. |
-| `RadSetGadgetItemColor(Gadget, Item, ColorType, Color [, Column])` / `RadGetGadgetItemColor(…)` | `#PB_Gadget_FrontColor` / `#PB_Gadget_BackColor` de un elemento. `#PB_Default` vuelve al tema. |
+| `RadSetGadgetItemColor(Gadget, Item, ColorType, Color [, Column])` / `RadGetGadgetItemColor(…)` | `#PB_Gadget_FrontColor` / `#PB_Gadget_BackColor` de un elemento, color **fijo**. `#PB_Default` lo quita (también uno de tema). `Get` devuelve el color que se ve, ya resuelto con el tema actual, o -1 si no tiene. |
+| `RadSetGadgetItemThemeColor(Gadget, Item, ColorType, ThemeColor [, Column])` | Color de elemento **ligado al tema**: `ThemeColor` es un `#RadColor_*` y se resuelve al dibujar, así que cambia con el tema. Sustituye a un color fijo, y al revés: vale el último que se pone. `#PB_Default` lo quita. ListView, ListIcon (toda la fila), Tree y ComboBox. |
+| `RadGetGadgetItemThemeColor(Gadget, Item, ColorType [, Column])` | `#RadColor_*` asignado al elemento, o -1 si no tiene (o tiene un color fijo). |
 | `RadAddGadgetColumn(Gadget, Position, Title$, Width)` | Añade una columna (ListIcon). |
 | `RadRemoveGadgetColumn(Gadget, Column)` | Quita una columna (ListIcon). |
 
@@ -323,6 +326,15 @@ Equivalen a los comandos estándar. Usándolas con gadgets nativos llaman al com
 | `RadSetGadgetItemBadge(Gadget, Item, Text$ [, Color])` | Tree: etiqueta a la derecha. Segment: insignia tras el texto; con `Text$ = ""` es un punto. `Color = #PB_Default` usa el acento. `#RadBadge_None` la quita (Segment). |
 
 Para que un icono se vea nítido con DPI alto, usar una imagen mayor que el tamaño lógico (p. ej. 32 px para un icono de 16).
+
+**Colores de elemento** (ListView, ListIcon, Tree y ComboBox): con `SetGadgetItemColor` el color es fijo; con `RadSetGadgetItemThemeColor` va ligado a un color del tema y cambia con él. Vale el último que se pone, y `#PB_Default` quita cualquiera de los dos (ver [funciones de elementos](#elementos)).
+
+```purebasic
+SetGadgetItemColor(#Lista, 3, #PB_Gadget_FrontColor, RGB(200, 0, 0))             ; fijo
+RadSetGadgetItemThemeColor(#Lista, 4, #PB_Gadget_FrontColor, #RadColor_Danger)   ; del tema
+RadSetGadgetItemThemeColor(#Lista, 5, #PB_Gadget_BackColor, #RadColor_Track)
+Debug RadGetGadgetItemThemeColor(#Lista, 4, #PB_Gadget_FrontColor)               ; #RadColor_Danger
+```
 
 ---
 
@@ -422,7 +434,7 @@ Estos eventos llegan también al bucle del programa. Se pueden ignorar, pero hay
 | | `+ 60005` | devolver el foco a un gadget |
 | Menús (`EventMenu()`) | `$5AD0`–`$5AD5` | menú contextual de los campos de texto |
 | | `$5AD8`, `$5AD9` | atajos de Tab y Mayús+Tab |
-| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`, `$5ADB` | ver cada gadget |
+| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADC` | ver cada gadget |
 
 ---
 
@@ -717,7 +729,7 @@ RadSetGadgetStyle(#Atajo, "Key")
   - `#PB_ComboBox_Editable`;
   - `#PB_ComboBox_UpperCase` / `_LowerCase` (con Editable);
   - `#PB_ComboBox_Image`: icono del elemento elegido.
-- **Elementos:** como ListView.
+- **Elementos:** como ListView. Los colores de elemento (fijos o de tema) se ven en la lista desplegable, y el de texto también en el elemento elegido con el combo cerrado (no editable).
 - **Estado:** el elemento elegido (-1 = ninguno).
 - **Texto:** el texto mostrado. `SetGadgetText`:
   - en editable, cambia el texto;
@@ -741,7 +753,7 @@ RadSetGadgetStyle(#Atajo, "Key")
 | `#PB_ListIcon_FullRowSelect` | la selección ocupa toda la fila |
 | `#PB_ListIcon_GridLines` | líneas de rejilla |
 | `#PB_ListIcon_AlwaysShowSelection` | se acepta (la selección siempre se ve) |
-| `#PB_ListIcon_HeaderDragDrop` | se acepta (pendiente) |
+| `#PB_ListIcon_HeaderDragDrop` | reordenar las columnas arrastrando la cabecera |
 
 **Modos** (`Set/GetGadgetAttribute(#G, #PB_ListIcon_DisplayMode)`):
 
@@ -781,6 +793,29 @@ En los modos de iconos se ve la primera columna, sin cabecera ni casillas.
 | `RadSetColumnSort(#G, Column, Direction)` | Flecha de orden: `#RadSort_None`, `#RadSort_Ascending`, `#RadSort_Descending`. |
 | `RadGetColumnSort(#G, Column)` | Dirección actual. |
 | `#RadListIcon_IconSize` (`$5AD6`) | Atributo: tamaño de los iconos grandes (32 por defecto). |
+
+**Reordenar columnas** (con `#PB_ListIcon_HeaderDragDrop`):
+
+- se arrastra una cabecera a otro sitio; una marca de acento señala dónde caerá y Escape cancela;
+- cerca de los bordes, la lista se desplaza en horizontal;
+- **los números de columna no cambian**: `GetGadgetItemText(#G, Fila, 2)` sigue siendo la columna 2 aunque se vea la primera, y lo mismo `AddGadgetItem`, `RadGetGadgetClickedColumn()`, `RadGetEditedColumn()` y `#RadListIcon_Column`;
+- la casilla y el icono van siempre en la primera columna visible;
+- con celdas editables, Tab y las flechas recorren las columnas en el orden en que se ven.
+
+| Función / constante | Descripción |
+|---|---|
+| `#RadEventType_ColumnMoved` | Se manda al soltar una columna en otro sitio. `RadGetGadgetClickedColumn()` dice cuál. |
+| `#RadListIcon_ColumnPosition` (`$5ADC`) | Atributo de columna: posición visible (0 = primera). `Get/SetGadgetItemAttribute(#G, 0, #RadListIcon_ColumnPosition, Posición, Columna)`. Sirve también sin el flag, desde el programa. |
+
+Para guardar el orden, leer la posición de cada columna. Para restaurarlo, colocarlas de la posición 0 a la última:
+
+```purebasic
+For Pos = 0 To Columnas - 1
+  For c = 0 To Columnas - 1
+    If Guardado(c) = Pos : SetGadgetItemAttribute(#Lista, 0, #RadListIcon_ColumnPosition, Pos, c) : EndIf
+  Next
+Next
+```
 
 **Edición de celdas** (mejora de Radget, solo en modo informe):
 
@@ -825,7 +860,7 @@ EndIf
 
 - `LeftClick`, `LeftDoubleClick`, `RightClick` sobre un elemento;
 - `Change`: selección por teclado o casilla;
-- `#RadEventType_ColumnClick`, `#RadEventType_CellChanged`.
+- `#RadEventType_ColumnClick`, `#RadEventType_ColumnMoved`, `#RadEventType_CellChanged`.
 
 ### RadTreeGadget
 
@@ -1025,7 +1060,7 @@ RadCloseGadgetList()                            ; uno solo al final
   - un atajo propio del programa con Tab en esa ventana se pierde mientras un gadget Radget tiene el foco.
 - **Ventanas desplegables** (ComboBox, Date): tienen esquinas rectas porque son una ventana emergente.
 - **Encima de una vista 3D** (`OpenWindowedScreen`): los gadgets Radget se ven encima sin parpadeo, pero sus esquinas no pueden ser transparentes. Usar el estilo `Square` en todo lo que vaya encima. Los gadgets nativos quedan debajo de la vista.
-- **ListIcon:** Radget no ordena los datos; solo pinta la flecha. `#PB_ListIcon_HeaderDragDrop` está pendiente.
+- **ListIcon:** Radget no ordena los datos; solo pinta la flecha. Al reordenar columnas, los números de columna no cambian (como en el estándar).
 - **Editor:** sin formato enriquecido. Tab no escribe un tabulador.
 - **Calendar / Date:** textos en español y semana desde el lunes por defecto. Para marcar días se usa `#RadCalendar_Marked`.
 - **Al cerrar una ventana**, conviene liberar sus gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros).

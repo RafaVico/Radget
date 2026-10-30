@@ -8,7 +8,7 @@
 ;   #PB_ListIcon_FullRowSelect       la selección ocupa toda la fila
 ;   #PB_ListIcon_GridLines           líneas de rejilla
 ;   #PB_ListIcon_AlwaysShowSelection (la selección se ve siempre en Radget)
-;   #PB_ListIcon_HeaderDragDrop      (se acepta; pendiente)
+;   #PB_ListIcon_HeaderDragDrop      reordenar las columnas arrastrando la cabecera
 ; Modo (Set/GetGadgetAttribute #PB_ListIcon_DisplayMode): #PB_ListIcon_Report
 ;   (por defecto), #PB_ListIcon_LargeIcon (icono grande con el texto debajo),
 ;   #PB_ListIcon_SmallIcon y #PB_ListIcon_List (icono pequeño y texto, en
@@ -33,6 +33,14 @@
 ;   marca la casilla (con CheckBoxes) o la selección (MultiSelect).
 ; Eventos: LeftClick / LeftDoubleClick / RightClick sobre un elemento;
 ;   Change (selección por teclado o casilla cambiada); #RadEventType_ColumnClick.
+; Orden de columnas (#PB_ListIcon_HeaderDragDrop): se arrastra una cabecera a otro
+;   sitio (una marca de acento señala dónde caerá; Escape cancela). Como en el
+;   estándar, los números de columna NO cambian: GetGadgetItemText(#G, Fila, 2)
+;   sigue siendo la columna 2 aunque se vea la primera. La casilla y el icono van
+;   siempre en la primera columna visible. Al soltar se manda
+;   #RadEventType_ColumnMoved (RadGetGadgetClickedColumn() = la columna movida).
+;   Posición visible: Get/SetGadgetItemAttribute(#G, 0, #RadListIcon_ColumnPosition,
+;   Posición, Columna) (para guardar y restaurar el orden).
 ; Edición de celdas (mejora de Radget, solo en modo informe):
 ;   SetGadgetAttribute(#G, #RadListIcon_Editable, #True) activa una celda activa
 ;   (fila = estado, columna = atributo #RadListIcon_Column) que se mueve con las
@@ -57,6 +65,8 @@ Structure RadIconItem
   Checked.i           ; 0, 1, 2 = intermedio
   Front.i             ; SetGadgetItemColor, toda la fila (-1 = el del tema)
   Back.i
+  FrontTheme.i        ; RadSetGadgetItemThemeColor: #RadColor_* + 1 (0 = ninguno)
+  BackTheme.i
 EndStructure
 
 Structure RadIconColumn
@@ -102,6 +112,14 @@ Structure RadListIcon Extends RadGadget
   EditCol.i
   EditedItem.i        ; última celda cambiada (#RadEventType_CellChanged)
   EditedCol.i
+  ; orden visible de las columnas (#PB_ListIcon_HeaderDragDrop): ColOrder(v) = número
+  ; de columna (el del programa) que se ve en la posición v
+  Array ColOrder.i(0)
+  PressX.d            ; X del ratón al pulsar una cabecera
+  DragCol.i           ; columna que se arrastra (-1 = ninguna)
+  DragGrab.d          ; distancia del ratón al borde izquierdo de la cabecera arrastrada
+  DragX.d             ; X actual del ratón al arrastrar
+  DropAt.i            ; hueco de destino (0..columnas; -1 = no se mueve)
 EndStructure
 
 Declare.d IconCheckSize(*g.RadListIcon, *t.RadTheme, RowH.d)
@@ -153,6 +171,55 @@ EndProcedure
 
 Procedure.i IconColumnCount(*g.RadListIcon)
   ProcedureReturn ListSize(*g\Columns())
+EndProcedure
+
+;--- Orden visible de las columnas -----------------------------------------------------
+; Los números de columna del programa no cambian al reordenar: solo cambia dónde
+; se dibuja cada una. La casilla y el icono van siempre en la primera visible.
+
+; Columna que se ve en la posición v (-1 si no hay)
+Procedure.i IconOrderCol(*g.RadListIcon, v)
+  If v >= 0 And v < IconColumnCount(*g) And v <= ArraySize(*g\ColOrder()) : ProcedureReturn *g\ColOrder(v) : EndIf
+  ProcedureReturn -1
+EndProcedure
+
+; Posición visible de una columna (-1 si no existe)
+Procedure.i IconColPos(*g.RadListIcon, Col)
+  Protected v, n = MinI(IconColumnCount(*g), ArraySize(*g\ColOrder()) + 1)
+  For v = 0 To n - 1
+    If *g\ColOrder(v) = Col : ProcedureReturn v : EndIf
+  Next
+  ProcedureReturn -1
+EndProcedure
+
+; Ancho de una columna (sin cambiar el elemento actual de Items())
+Procedure.i IconColW(*g.RadListIcon, Col)
+  If Col >= 0 And Col < IconColumnCount(*g) And SelectElement(*g\Columns(), Col) : ProcedureReturn *g\Columns()\Width : EndIf
+  ProcedureReturn 0
+EndProcedure
+
+; X (sin desplazamiento) donde empieza la posición visible v (v = columnas: el final)
+Procedure.i IconPosStart(*g.RadListIcon, v)
+  Protected x, i
+  For i = 0 To MinI(v, IconColumnCount(*g)) - 1
+    x = x + IconColW(*g, IconOrderCol(*g, i))
+  Next
+  ProcedureReturn x
+EndProcedure
+
+; Lleva la columna Col a la posición visible Pos. #True si ha cambiado.
+Procedure.i IconMoveColumn(*g.RadListIcon, Col, Pos)
+  Protected From = IconColPos(*g, Col), v
+  If From < 0 : ProcedureReturn #False : EndIf
+  Pos = ClampI(Pos, 0, IconColumnCount(*g) - 1)
+  If Pos = From : ProcedureReturn #False : EndIf
+  If Pos > From
+    For v = From To Pos - 1 : *g\ColOrder(v) = *g\ColOrder(v + 1) : Next
+  Else
+    For v = From To Pos + 1 Step -1 : *g\ColOrder(v) = *g\ColOrder(v - 1) : Next
+  EndIf
+  *g\ColOrder(Pos) = Col
+  ProcedureReturn #True
 EndProcedure
 
 ; Ancho y alto útiles (sin bordes ni barras) a partir del tamaño del gadget
@@ -318,15 +385,9 @@ Procedure.i IconColumnMode(*g.RadListIcon, Col)
   ProcedureReturn #RadCell_ReadOnly
 EndProcedure
 
-; X (sin desplazamiento) donde empieza una columna
+; X (sin desplazamiento) donde empieza una columna (según el orden visible)
 Procedure.i IconColumnStart(*g.RadListIcon, Col)
-  Protected x, c
-  ForEach *g\Columns()
-    If c = Col : Break : EndIf
-    x = x + *g\Columns()\Width
-    c + 1
-  Next
-  ProcedureReturn x
+  ProcedureReturn IconPosStart(*g, MaxI(IconColPos(*g, Col), 0))
 EndProcedure
 
 ; Desplaza en horizontal para que se vea la columna (entera, si cabe)
@@ -401,10 +462,13 @@ Procedure IconEditBegin(*g.RadListIcon, Item, Col, Replace = #False, Text$ = "")
   SetActiveGadget(*s\Gadget)
 EndProcedure
 
-; Mueve la celda activa (dx columnas, dy filas)
+; Mueve la celda activa (dx columnas en el orden visible, dy filas)
 Procedure IconCellMove(*g.RadListIcon, dx, dy)
+  Protected v, c
   If dx
-    *g\FocusCol = ClampI(*g\FocusCol + dx, 0, MaxI(IconColumnCount(*g) - 1, 0))
+    v = ClampI(IconColPos(*g, *g\FocusCol) + dx, 0, MaxI(IconColumnCount(*g) - 1, 0))
+    c = IconOrderCol(*g, v)
+    If c >= 0 : *g\FocusCol = c : EndIf
     IconEnsureColumn(*g, *g\FocusCol)
   EndIf
   If dy And IconValid(*g, *g\Focus + dy)
@@ -469,7 +533,7 @@ Procedure IconPlaceEditor(*g.RadListIcon, *t.RadTheme, bw, gx, gy, gw, HeadH.d, 
     x0 = bw + 1
     x1 = gw - bw - 1
     If *g\VVisible : x1 = x1 - *g\ScrollW : EndIf
-    If Col = 0
+    If IconColPos(*g, Col) = 0            ; casilla e icono: en la primera visible
       If *g\Flags & #PB_ListIcon_CheckBoxes : Off = Off + IconCheckSize(*g, *t, RowH) + 6 : EndIf
       If SelectElement(*g\Items(), *g\EditItem) And *g\Items()\ImageID : Off = Off + MinD(16, RowH - 4) + 6 : EndIf
     EndIf
@@ -646,8 +710,8 @@ Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
         Fill = -1
         If Selected
           If Active : Fill = *t\Color[#RadColor_Accent] : Else : Fill = *t\Color[#RadColor_ControlPressed] : EndIf
-        ElseIf *g\Items()\Back <> -1
-          Fill = *g\Items()\Back
+        ElseIf ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, *t) <> -1
+          Fill = ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, *t)
           If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf
         EndIf
         ha = 0
@@ -669,7 +733,7 @@ Procedure IconGridDraw(*g.RadListIcon, Width.d, Height.d)
         EndIf
       EndIf
       Color = TextColor
-      If *g\Items()\Front <> -1 And *g\Disabled = #False : Color = *g\Items()\Front : EndIf
+      If ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, *t) <> -1 And *g\Disabled = #False : Color = ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, *t) : EndIf
       If Selected And Active : Color = *t\Color[#RadColor_AccentText] : EndIf
       If Large
         ; icono grande (se amplía si hace falta) y texto debajo en dos líneas como mucho
@@ -748,7 +812,7 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
   Protected x0.d, y0.d, x1.d, y1.d, ry0.d, cx.d, cw.d, y.d, tx.d, Pad.d = 6
   Protected Item, c, Selected, Fill, Color, TextColor, Active, Full, cs.d, IconS.d, Total
   Protected Text$, Grid = Bool(*g\Flags & #PB_ListIcon_GridLines), Checks = Bool(*g\Flags & #PB_ListIcon_CheckBoxes), ha.d
-  Protected fx.d, fw.d
+  Protected fx.d, fw.d, v, dw.d
   If *g\Disabled : AnimFade(*g, @*g\Fade, -1) : Else : AnimFade(*g, @*g\Fade, *g\HoverItem) : EndIf
 
   If IconGridMode(*g) : IconGridDraw(*g, Width, Height) : ProcedureReturn : EndIf
@@ -810,9 +874,11 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
     AnimFade(*g, @*g\HeadFade, *g\HoverCol) : AnimFade(*g, @*g\PressFade, *g\PressCol)
   EndIf
   cx = x0 - *g\ScrollX
-  c = 0
-  ForEach *g\Columns()
+  For v = 0 To IconColumnCount(*g) - 1
+    c = IconOrderCol(*g, v)
+    If c < 0 Or SelectElement(*g\Columns(), c) = 0 : Continue : EndIf
     cw = *g\Columns()\Width
+    If c = *g\DragCol : dw = cw : EndIf
     If ShapePass()
       ha = MaxD(AnimFadeOf(@*g\HeadFade, c), AnimFadeOf(@*g\PressFade, c))
       If ha > 0.01
@@ -837,8 +903,23 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
       DrawTextBox(*g\Columns()\Title$, cx + Pad, y0, cw - 2 * Pad, HeadH, #RadAlign_Left, TextColor)
     EndIf
     cx = cx + cw
-    c + 1
   Next
+  ; arrastrando una cabecera: su silueta sigue al ratón y una marca de acento
+  ; señala el hueco donde caerá
+  If *g\DragCol <> -1 And ShapePass()
+    VectorSourceColor(FadeColor(*t\Color[#RadColor_Accent], 0.18))
+    AddPathBox(*g\DragX - *g\DragGrab, y0, dw, HeadH - 1)
+    FillPath()
+    VectorSourceColor(*t\Color[#RadColor_Accent])
+    AddPathBox(*g\DragX - *g\DragGrab + 0.5, y0 + 0.5, dw - 1, HeadH - 2)
+    StrokePath(1)
+    If *g\DropAt <> -1
+      tx = Snap(x0 - *g\ScrollX + IconPosStart(*g, *g\DropAt))
+      tx = MinD(MaxD(tx, x0 + 1), Width - bw - 2)
+      MovePathCursor(tx, y0 + 2) : AddPathLine(tx, ry0 - 2)
+      StrokePath(3, #PB_Path_RoundEnd)
+    EndIf
+  EndIf
   IconClipEnd()
 
   ;--- filas
@@ -857,8 +938,8 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
         Fill = -1
         If Selected
           If Active : Fill = *t\Color[#RadColor_Accent] : Else : Fill = *t\Color[#RadColor_ControlPressed] : EndIf
-        ElseIf *g\Items()\Back <> -1
-          Fill = *g\Items()\Back
+        ElseIf ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, *t) <> -1
+          Fill = ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, *t)
           If *g\Disabled : Fill = MixColors(Fill, Field, 25) : EndIf   ; atenuado
         EndIf
         ha = 0
@@ -873,8 +954,7 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
           If Full Or IconColumnCount(*g) = 0 Or (Selected = #False And ha <= 0.01)
             AddPathBox(x0, y, MaxD(Total - *g\ScrollX, x1 - x0), RowH)
           Else
-            FirstElement(*g\Columns())
-            AddPathBox(x0 - *g\ScrollX, y, *g\Columns()\Width, RowH)
+            AddPathBox(x0 - *g\ScrollX, y, IconColW(*g, IconOrderCol(*g, 0)), RowH)
           EndIf
           FillPath()
         EndIf
@@ -892,14 +972,14 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
 
       ; celdas
       cx = x0 - *g\ScrollX
-      c = 0
       fw = 0
-      ForEach *g\Columns()
-        cw = *g\Columns()\Width
+      For v = 0 To IconColumnCount(*g) - 1
+        c = IconOrderCol(*g, v)
+        cw = IconColW(*g, c)
         If c = *g\FocusCol : fx = cx : fw = cw : EndIf
         If cx + cw > x0 And cx < x1
           tx = cx + Pad
-          If c = 0
+          If v = 0                          ; casilla e icono: en la primera visible
             If Checks
               If *g\Items()\Checked
                 DrawRoundBox(tx, y + (RowH - cs) / 2, cs, cs, MinD(r, cs / 4), *t\Color[#RadColor_Accent], *t\Color[#RadColor_Accent], 1)
@@ -921,8 +1001,8 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
             EndIf
           EndIf
           Color = TextColor
-          If *g\Items()\Front <> -1 And *g\Disabled = #False : Color = *g\Items()\Front : EndIf
-          If Selected And Active And (Full Or c = 0) : Color = *t\Color[#RadColor_AccentText] : EndIf
+          If ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, *t) <> -1 And *g\Disabled = #False : Color = ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, *t) : EndIf
+          If Selected And Active And (Full Or v = 0) : Color = *t\Color[#RadColor_AccentText] : EndIf
           Text$ = ""
           If c <= ArraySize(*g\Items()\Cols()) : Text$ = *g\Items()\Cols(c) : EndIf
           DrawTextBox(Text$, tx, y, cx + cw - Pad - tx, RowH, #RadAlign_Left, Color)
@@ -933,12 +1013,11 @@ Procedure ListIconDraw(*g.RadListIcon, Width.d, Height.d)
           EndIf
         EndIf
         cx = cx + cw
-        c + 1
       Next
 
       ; celda activa (edición de celdas)
       If ShapePass() And *g\Editable And Item = *g\Focus And Active And *g\Editing = #False And fw > 2
-        If Selected And (Full Or *g\FocusCol = 0)
+        If Selected And (Full Or IconColPos(*g, *g\FocusCol) = 0)
           VectorSourceColor(*t\Color[#RadColor_AccentText])
         Else
           VectorSourceColor(*t\Color[#RadColor_Accent])
@@ -958,24 +1037,38 @@ EndProcedure
 
 ; Columna bajo la X del ratón (-1 si ninguna)
 Procedure.i IconColumnAt(*g.RadListIcon, x.d)
-  Protected *t.RadTheme = ThemeOf(*g), cx.d = IconBorder(*g, *t) + 1 - *g\ScrollX, c
-  ForEach *g\Columns()
-    If x >= cx And x < cx + *g\Columns()\Width : ProcedureReturn c : EndIf
-    cx = cx + *g\Columns()\Width
-    c + 1
+  Protected *t.RadTheme = ThemeOf(*g), cx.d = IconBorder(*g, *t) + 1 - *g\ScrollX, c, v, w
+  For v = 0 To IconColumnCount(*g) - 1
+    c = IconOrderCol(*g, v) : w = IconColW(*g, c)
+    If x >= cx And x < cx + w : ProcedureReturn c : EndIf
+    cx = cx + w
   Next
   ProcedureReturn -1
 EndProcedure
 
 ; Columna cuyo borde derecho está bajo el ratón (para redimensionar)
 Procedure.i IconResizeAt(*g.RadListIcon, x.d)
-  Protected *t.RadTheme = ThemeOf(*g), cx.d = IconBorder(*g, *t) + 1 - *g\ScrollX, c
-  ForEach *g\Columns()
-    cx = cx + *g\Columns()\Width
+  Protected *t.RadTheme = ThemeOf(*g), cx.d = IconBorder(*g, *t) + 1 - *g\ScrollX, c, v
+  For v = 0 To IconColumnCount(*g) - 1
+    c = IconOrderCol(*g, v)
+    cx = cx + IconColW(*g, c)
     If Abs(x - cx) <= 4 : ProcedureReturn c : EndIf
-    c + 1
   Next
   ProcedureReturn -1
+EndProcedure
+
+; Hueco donde caería la columna arrastrada con el ratón en x (0..columnas), o
+; -1 si se quedaría donde está
+Procedure.i IconDropAt(*g.RadListIcon, x.d)
+  Protected *t.RadTheme = ThemeOf(*g), xc.d = x - IconBorder(*g, *t) - 1 + *g\ScrollX
+  Protected v, t, w, Start, Pos = IconColPos(*g, *g\DragCol)
+  For v = 0 To IconColumnCount(*g) - 1
+    w = IconColW(*g, IconOrderCol(*g, v))
+    If xc > Start + w / 2 : t = v + 1 : EndIf
+    Start = Start + w
+  Next
+  If t = Pos Or t = Pos + 1 : ProcedureReturn -1 : EndIf
+  ProcedureReturn t
 EndProcedure
 
 Procedure.i IconInHeader(*g.RadListIcon)
@@ -1021,7 +1114,7 @@ EndProcedure
 Procedure.i ListIconFilter(*g.RadListIcon, Type)
   If IsRadPosted()
     Select Type
-      Case #PB_EventType_Change, #RadEventType_ColumnClick, #RadEventType_CellChanged : ProcedureReturn Type
+      Case #PB_EventType_Change, #RadEventType_ColumnClick, #RadEventType_CellChanged, #RadEventType_ColumnMoved : ProcedureReturn Type
     EndSelect
     ProcedureReturn #RadEventType_Ignored
   EndIf
@@ -1062,6 +1155,24 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
           w = MaxI(#IconMinColumn, *g\ResizeStartW + Round(x - *g\ResizeStartX, #PB_Round_Nearest))
           If w <> *g\Columns()\Width : *g\Columns()\Width = w : Redraw(*g) : EndIf
         EndIf
+      ElseIf *g\DragCol <> -1
+        ; arrastrando una cabecera; cerca de los bordes, desplazar
+        If x < IconBorder(*g, ThemeOf(*g)) + 12
+          *g\ScrollX = *g\ScrollX - 20 : IconClamp(*g)
+        ElseIf x > *g\Width - IconBorder(*g, ThemeOf(*g)) - 12 - *g\VVisible * *g\ScrollW
+          *g\ScrollX = *g\ScrollX + 20 : IconClamp(*g)
+        EndIf
+        *g\DragX = x
+        *g\DropAt = IconDropAt(*g, x)
+        Redraw(*g)
+      ElseIf *g\PressCol <> -1 And Bool(*g\Flags & #PB_ListIcon_HeaderDragDrop) And Abs(x - *g\PressX) > 4 And IconColumnCount(*g) > 1
+        ; empezar a arrastrar la cabecera pulsada
+        *g\DragCol  = *g\PressCol
+        *g\DragGrab = *g\PressX - (IconBorder(*g, ThemeOf(*g)) + 1 - *g\ScrollX + IconColumnStart(*g, *g\DragCol))
+        *g\DragX    = x
+        *g\DropAt   = IconDropAt(*g, x)
+        IconSetCursor(*g, 0)
+        RedrawMain(*g)
       ElseIf *g\Dragging
         Item = IconItemAtMouse(*g, #True)
         If Item <> *g\Focus And Item >= 0 : IconClick(*g, Item, Shift, Ctrl, #True) : EndIf
@@ -1086,6 +1197,7 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
           *g\ResizeCol = c : *g\ResizeStartX = x : *g\ResizeStartW = *g\Columns()\Width
         Else
           *g\PressCol = IconColumnAt(*g, x)
+          *g\PressX = x
         EndIf
         Redraw(*g)
       Else
@@ -1109,6 +1221,18 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
       *g\Dragging = #False
       If *g\ResizeCol <> -1
         *g\ResizeCol = -1
+        Redraw(*g)
+      ElseIf *g\DragCol <> -1
+        ; soltar la cabecera arrastrada: mover la columna (no es un clic)
+        c = *g\DragCol : w = *g\DropAt
+        *g\DragCol = -1 : *g\DropAt = -1 : *g\PressCol = -1
+        If w <> -1
+          If w > IconColPos(*g, c) : w = w - 1 : EndIf
+          If IconMoveColumn(*g, c, w)
+            *g\ClickedColumn = c
+            PostGadgetEvent(*g, #RadEventType_ColumnMoved)
+          EndIf
+        EndIf
         Redraw(*g)
       ElseIf *g\PressCol <> -1
         c = *g\PressCol
@@ -1156,6 +1280,14 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
       Rows = IconVisibleRows(*g)
       Cols = IconGridCols(*g)
       Item = -2
+      ; Escape arrastrando una cabecera: cancelar
+      If *g\DragCol <> -1
+        If Key = #PB_Shortcut_Escape
+          *g\DragCol = -1 : *g\DropAt = -1 : *g\PressCol = -1
+          Redraw(*g)
+        EndIf
+        ProcedureReturn
+      EndIf
       ; edición de celdas: la celda activa
       If IconCanEdit(*g)
         Select Key
@@ -1344,8 +1476,10 @@ EndProcedure
 Procedure ListIconSetItemColor(*g.RadListIcon, Item, ColorType, Color, Column)
   If IconValid(*g, Item) And SelectElement(*g\Items(), Item)
     Select ColorType
-      Case #PB_Gadget_FrontColor : *g\Items()\Front = Color
-      Case #PB_Gadget_BackColor  : *g\Items()\Back  = Color
+      Case #PB_Gadget_FrontColor : *g\Items()\Front = Color : *g\Items()\FrontTheme = 0
+      Case #PB_Gadget_BackColor  : *g\Items()\Back  = Color : *g\Items()\BackTheme  = 0
+      Case #PB_Gadget_FrontColor | #RadItemColor_Theme : *g\Items()\FrontTheme = Color + 1 : *g\Items()\Front = -1
+      Case #PB_Gadget_BackColor  | #RadItemColor_Theme : *g\Items()\BackTheme  = Color + 1 : *g\Items()\Back  = -1
     EndSelect
   EndIf
 EndProcedure
@@ -1353,8 +1487,10 @@ EndProcedure
 Procedure.i ListIconGetItemColor(*g.RadListIcon, Item, ColorType, Column)
   If IconValid(*g, Item) And SelectElement(*g\Items(), Item)
     Select ColorType
-      Case #PB_Gadget_FrontColor : ProcedureReturn *g\Items()\Front
-      Case #PB_Gadget_BackColor  : ProcedureReturn *g\Items()\Back
+      Case #PB_Gadget_FrontColor : ProcedureReturn ItemColorOf(*g\Items()\Front, *g\Items()\FrontTheme, ThemeOf(*g))
+      Case #PB_Gadget_BackColor  : ProcedureReturn ItemColorOf(*g\Items()\Back, *g\Items()\BackTheme, ThemeOf(*g))
+      Case #PB_Gadget_FrontColor | #RadItemColor_Theme : ProcedureReturn *g\Items()\FrontTheme - 1
+      Case #PB_Gadget_BackColor  | #RadItemColor_Theme : ProcedureReturn *g\Items()\BackTheme - 1
     EndSelect
   EndIf
   ProcedureReturn -1
@@ -1380,16 +1516,18 @@ EndProcedure
 Procedure ListIconSetItemAttribute(*g.RadListIcon, Item, Attribute, Value, Column)
   If Column < 0 Or Column >= IconColumnCount(*g) Or SelectElement(*g\Columns(), Column) = 0 : ProcedureReturn : EndIf
   Select Attribute
-    Case #PB_ListIcon_ColumnWidth : *g\Columns()\Width = MaxI(Value, 0)
-    Case #RadListIcon_CellEdit    : *g\Columns()\CellEdit = Value
+    Case #PB_ListIcon_ColumnWidth     : *g\Columns()\Width = MaxI(Value, 0)
+    Case #RadListIcon_CellEdit        : *g\Columns()\CellEdit = Value
+    Case #RadListIcon_ColumnPosition  : IconMoveColumn(*g, Column, Value)
   EndSelect
 EndProcedure
 
 Procedure.i ListIconGetItemAttribute(*g.RadListIcon, Item, Attribute, Column)
   If Column < 0 Or Column >= IconColumnCount(*g) Or SelectElement(*g\Columns(), Column) = 0 : ProcedureReturn 0 : EndIf
   Select Attribute
-    Case #PB_ListIcon_ColumnWidth : ProcedureReturn *g\Columns()\Width
-    Case #RadListIcon_CellEdit    : ProcedureReturn *g\Columns()\CellEdit
+    Case #PB_ListIcon_ColumnWidth     : ProcedureReturn *g\Columns()\Width
+    Case #RadListIcon_CellEdit        : ProcedureReturn *g\Columns()\CellEdit
+    Case #RadListIcon_ColumnPosition  : ProcedureReturn IconColPos(*g, Column)
   EndSelect
   ProcedureReturn 0
 EndProcedure
@@ -1424,8 +1562,20 @@ Procedure ListIconSetAttribute(*g.RadListIcon, Attribute, Value)
 EndProcedure
 
 Procedure.i ListIconAddColumn(*g.RadListIcon, Position, Title$, Width)
-  Protected n = IconColumnCount(*g), i, Count
+  Protected n = IconColumnCount(*g), i, Count, v
   If Position < 0 Or Position > n : Position = n : EndIf
+  If *g\DragCol <> -1 : *g\DragCol = -1 : *g\DropAt = -1 : *g\PressCol = -1 : EndIf
+  ; orden visible: las columnas desde Position suben un número; la nueva se ve
+  ; en la posición Position (o al final, si se ha reordenado menos)
+  ReDim *g\ColOrder(n)
+  For v = 0 To n - 1
+    If *g\ColOrder(v) >= Position : *g\ColOrder(v) = *g\ColOrder(v) + 1 : EndIf
+  Next
+  For v = n To Position + 1 Step -1
+    *g\ColOrder(v) = *g\ColOrder(v - 1)
+  Next
+  *g\ColOrder(Position) = Position
+  If *g\FocusCol >= Position And n > 0 : *g\FocusCol = *g\FocusCol + 1 : EndIf
   If Position = n
     LastElement(*g\Columns()) : AddElement(*g\Columns())
   Else
@@ -1446,10 +1596,20 @@ Procedure.i ListIconAddColumn(*g.RadListIcon, Position, Title$, Width)
 EndProcedure
 
 Procedure ListIconRemoveColumn(*g.RadListIcon, Column)
-  Protected n = IconColumnCount(*g), i
+  Protected n = IconColumnCount(*g), i, v
   If Column < 0 Or Column >= n : ProcedureReturn : EndIf
   If *g\Editing : IconEditEnd(*g, #False, #False) : EndIf
-  If *g\FocusCol >= n - 1 : *g\FocusCol = MaxI(n - 2, 0) : EndIf
+  If *g\DragCol <> -1 : *g\DragCol = -1 : *g\DropAt = -1 : *g\PressCol = -1 : EndIf
+  If *g\FocusCol > Column : *g\FocusCol = *g\FocusCol - 1 : EndIf
+  *g\FocusCol = ClampI(*g\FocusCol, 0, MaxI(n - 2, 0))
+  ; orden visible: quitarla y bajar un número las que van detrás
+  For v = MaxI(IconColPos(*g, Column), 0) To n - 2
+    *g\ColOrder(v) = *g\ColOrder(v + 1)
+  Next
+  For v = 0 To n - 2
+    If *g\ColOrder(v) > Column : *g\ColOrder(v) = *g\ColOrder(v) - 1 : EndIf
+  Next
+  If n - 2 >= 0 : ReDim *g\ColOrder(n - 2) : Else : *g\ColOrder(0) = 0 : EndIf
   If SelectElement(*g\Columns(), Column) : DeleteElement(*g\Columns()) : EndIf
   ForEach *g\Items()
     For i = Column To n - 2
@@ -1547,6 +1707,8 @@ Procedure.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, F
   *g\LargeSize     = 32
   *g\EditedItem    = -1
   *g\EditedCol     = -1
+  *g\DragCol       = -1
+  *g\DropAt        = -1
   AddElement(*g\Columns())
   *g\Columns()\Title$ = Title$
   *g\Columns()\Width  = TitleWidth
