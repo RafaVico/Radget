@@ -43,7 +43,7 @@ EndProcedure
 ;--- Temas predefinidos --------------------------------------------------------
 
 Procedure SetThemeColor(*t.RadTheme, ColorType, r, g, b, a = 255)
-  *t\Color[ColorType] = RGBA(r, g, b, a)
+  *t\Color[ColorType] = SafeColor(RGBA(r, g, b, a))
 EndProcedure
 
 Procedure SetThemeDefaults(*t.RadTheme)
@@ -155,7 +155,7 @@ EndProcedure
 
 Procedure.i MixColors(A, B, PercentA.d)
   Protected k.d = ClampD(PercentA / 100, 0, 1)
-  ProcedureReturn RGBA(Red(A) * k + Red(B) * (1 - k), Green(A) * k + Green(B) * (1 - k), Blue(A) * k + Blue(B) * (1 - k), Alpha(A) * k + Alpha(B) * (1 - k))
+  ProcedureReturn SafeColor(RGBA(Red(A) * k + Red(B) * (1 - k), Green(A) * k + Green(B) * (1 - k), Blue(A) * k + Blue(B) * (1 - k), Alpha(A) * k + Alpha(B) * (1 - k)))
 EndProcedure
 
 Procedure.i StyleFontID(Name$, Size)
@@ -528,6 +528,9 @@ Procedure.s RadThemeGetFont(Name$)
 EndProcedure
 
 Procedure.s ThemeColorText(Color)
+  CompilerIf #PB_Compiler_Processor = #PB_Processor_x86
+    If Color = #RadWhite32 : ProcedureReturn "#FFFFFFFF" : EndIf
+  CompilerEndIf
   ProcedureReturn "#" + RSet(Hex(Red(Color)), 2, "0") + RSet(Hex(Green(Color)), 2, "0") + RSet(Hex(Blue(Color)), 2, "0") + RSet(Hex(Alpha(Color)), 2, "0")
 EndProcedure
 
@@ -569,7 +572,7 @@ Procedure.s RadThemeLoad(File$, Name$ = "")
     For i = 0 To #RadColor_Count - 1
       c$ = ReadPreferenceString(ThemeColorKey$(i), "")
       If Left(c$, 1) = "#" And Len(c$) = 9
-        *t\Color[i] = RGBA(Val("$" + Mid(c$, 2, 2)), Val("$" + Mid(c$, 4, 2)), Val("$" + Mid(c$, 6, 2)), Val("$" + Mid(c$, 8, 2)))
+        *t\Color[i] = SafeColor(RGBA(Val("$" + Mid(c$, 2, 2)), Val("$" + Mid(c$, 4, 2)), Val("$" + Mid(c$, 6, 2)), Val("$" + Mid(c$, 8, 2))))
       EndIf
     Next
     PreferenceGroup("Values")

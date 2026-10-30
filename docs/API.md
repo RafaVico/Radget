@@ -6,7 +6,7 @@ Convenciones de esta referencia:
 
 - Los parámetros entre corchetes `[ ]` son opcionales.
 - Las medidas (posición, tamaño, radios, márgenes, tamaños de icono) van en **unidades lógicas**, como en PureBasic. Radget las escala según el DPI.
-- Los colores se pasan como `RGB()` o `RGBA()`, los opacos no llevan alfa. `#PB_Default` vuelve al color del tema.
+- Los colores se pasan como `RGB()` o `RGBA()`, los opacos no llevan alfa. `#PB_Default` vuelve al color del tema. En 32 bits, el blanco opaco se pasa con `RGB(255, 255, 255)` (ver [Diferencias](#14-diferencias-con-los-gadgets-estándar)).
 - Las funciones con un número de gadget aceptan también gadgets **nativos**. Las genéricas (`RadSetGadgetText`, `RadHideGadget`…) llaman al comando estándar.
 
 ## Índice
@@ -1064,3 +1064,4 @@ RadCloseGadgetList()                            ; uno solo al final
 - **Editor:** sin formato enriquecido. Tab no escribe un tabulador.
 - **Calendar / Date:** textos en español y semana desde el lunes por defecto. Para marcar días se usa `#RadCalendar_Marked`.
 - **Al cerrar una ventana**, conviene liberar sus gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros).
+- **Blanco en ejecutables de 32 bits:** `RGBA(255, 255, 255, 255)` vale -1, igual que `#PB_Default`, así que pasado tal cual se entiende como "color del tema". Para un blanco opaco, usar `RGB(255, 255, 255)`. Internamente, Radget guarda ese blanco con alfa 254 (a la vista es igual), y `RadThemeGetColor` lo devuelve así. En 64 bits no pasa.

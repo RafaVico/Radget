@@ -36,9 +36,24 @@ EndProcedure
 
 ; Convierte un color RGB (como el de SetGadgetColor) a RGBA opaco.
 ; Si ya trae canal alfa se respeta.
+; Radget usa -1 como "sin color" (como #PB_Default). En 64 bits ningún color vale
+; -1, pero en 32 bits el blanco opaco RGBA(255, 255, 255, 255) es justo -1. Todos
+; los colores que Radget guarda o calcula pasan por aquí: ese blanco se guarda con
+; alfa 254 (a la vista es igual; rojo, verde y azul siguen a 255).
+CompilerIf #PB_Compiler_Processor = #PB_Processor_x86
+  #RadWhite32 = -16777217       ; $FEFFFFFF = RGBA(255, 255, 255, 254)
+CompilerEndIf
+
+Procedure.i SafeColor(Color)
+  CompilerIf #PB_Compiler_Processor = #PB_Processor_x86
+    If Color = -1 : ProcedureReturn #RadWhite32 : EndIf
+  CompilerEndIf
+  ProcedureReturn Color
+EndProcedure
+
 Procedure.i ToRGBA(Color)
   If Alpha(Color) = 0
-    ProcedureReturn RGBA(Red(Color), Green(Color), Blue(Color), 255)
+    ProcedureReturn SafeColor(RGBA(Red(Color), Green(Color), Blue(Color), 255))
   EndIf
-  ProcedureReturn Color
+  ProcedureReturn SafeColor(Color)
 EndProcedure

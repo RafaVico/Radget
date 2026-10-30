@@ -769,10 +769,9 @@ EndProcedure
 Procedure.i ColorLerp(A, B, t.d)
   If t <= 0 : ProcedureReturn A : EndIf
   If t >= 1 : ProcedureReturn B : EndIf
-  ProcedureReturn RGBA(Red(A) + (Red(B) - Red(A)) * t, Green(A) + (Green(B) - Green(A)) * t, Blue(A) + (Blue(B) - Blue(A)) * t, Alpha(A) + (Alpha(B) - Alpha(A)) * t)
+  ProcedureReturn SafeColor(RGBA(Red(A) + (Red(B) - Red(A)) * t, Green(A) + (Green(B) - Green(A)) * t, Blue(A) + (Blue(B) - Blue(A)) * t, Alpha(A) + (Alpha(B) - Alpha(A)) * t))
 EndProcedure
 
-; Color con la opacidad multiplicada por f (0..1)
 ; Colores de elemento ligados al tema (RadSetGadgetItemThemeColor). Los gadgets
 ; guardan el #RadColor_* + 1 (0 = ninguno) junto al color fijo; los métodos
 ; SetItemColor / GetItemColor reciben ColorType | #RadItemColor_Theme para él.
@@ -784,8 +783,9 @@ Procedure.i ItemColorOf(Fixed, ThemeRef, *t.RadTheme)
   ProcedureReturn Fixed
 EndProcedure
 
+; Color con la opacidad multiplicada por f (0..1)
 Procedure.i FadeColor(Color, f.d)
-  ProcedureReturn RGBA(Red(Color), Green(Color), Blue(Color), Alpha(Color) * ClampD(f, 0, 1))
+  ProcedureReturn SafeColor(RGBA(Red(Color), Green(Color), Blue(Color), Alpha(Color) * ClampD(f, 0, 1)))
 EndProcedure
 
 ; Ventana de un gadget que aún no ha recibido eventos: la de otro gadget de la

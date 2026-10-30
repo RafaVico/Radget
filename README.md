@@ -276,6 +276,7 @@ examples/           programas de prueba: una carpeta por fase (Fase0…Fase7, Fa
 - `RadListIconGadget` en modos de iconos (`#PB_ListIcon_DisplayMode`): se ve la primera columna, sin cabecera ni casillas; las flechas se mueven por la rejilla.
 - Los cambios hechos desde el programa (crear un gadget, `SetGadgetText`, `SetGadgetState`, `SetGadgetAttribute`, fuente, colores, estilos, iconos, temas, `AddGadgetItem`, `RemoveGadgetItem`...) se dibujan una sola vez, cuando el programa vuelve a procesar eventos, aunque se hagan varios seguidos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar; lo mismo con `+ 60005` (devolver el foco a un gadget tras los eventos ya encolados). `RadFlushRedraws()` dibuja ya lo pendiente (p. ej. dentro de un bucle largo que llama a `WindowEvent()` por su cuenta). `RadResizeGadget`, `RadHideGadget` y `RadSetGlobalTheme` siguen dibujando en el momento.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
+- Blanco en ejecutables de 32 bits: `RGBA(255, 255, 255, 255)` vale -1, igual que `#PB_Default`, así que pasado tal cual se entiende como "color del tema". Para un blanco opaco, usar `RGB(255, 255, 255)`. Internamente, Radget guarda ese blanco con alfa 254 (a la vista es igual), y `RadThemeGetColor` lo devuelve así. En 64 bits no pasa.
 
 ## Licencia
 
