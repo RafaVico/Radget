@@ -18,6 +18,9 @@
 ;  4. "Copiar código" deja en el portapapeles código que, pegado en un programa,
 ;     crea el mismo tema.
 ;  5. La ventana se puede redimensionar (anclajes).
+;  6. Pestaña "Variantes": colores de estado (Correcto, Aviso, Error) con estilos
+;     del propio ejemplo, estilos Dashed / Key / Square / Soft, pestañas Pills y
+;     Underline, Segment sin caja y con iconos, imágenes y contraseña.
 ;==============================================================================
 
 EnableExplicit
@@ -28,6 +31,10 @@ XIncludeFile "../Radget.pbi"
 
 Enumeration Windows
   #Win
+EndEnumeration
+
+Enumeration Images
+  #ImgSample
 EndEnumeration
 
 Enumeration Gadgets
@@ -299,6 +306,52 @@ Procedure BuildPreview(x, y, w, h)
   RadCalendarGadget(#PB_Any, 362, 12, 300, 260)
   RadDateGadget(#PB_Any, 12, 286, 200, 30)
   RadDateGadget(#PB_Any, 222, 286, 200, 30, "%dd/%mm/%yyyy %hh:%ii", 0, #PB_Date_UpDown)
+
+  ; --- Variantes: estilos y formas que no salen en las otras pestañas
+  RadAddGadgetItem(#Preview, -1, "Variantes")
+  g = RadTextGadget(#PB_Any, 12, 12, 300, 20, "ESTADOS (Correcto, Aviso, Error)") : RadSetGadgetStyle(g, "Caption")
+  g = RadButtonGadget(#PB_Any, 12, 36, 110, 28, "Correcto") : RadSetGadgetStyle(g, "Chip EdOk")
+  g = RadButtonGadget(#PB_Any, 128, 36, 110, 28, "Aviso") : RadSetGadgetStyle(g, "Chip EdWarn")
+  g = RadButtonGadget(#PB_Any, 244, 36, 110, 28, "Error") : RadSetGadgetStyle(g, "Chip EdError")
+  g = RadTextGadget(#PB_Any, 370, 40, 290, 22, "Sin errores") : RadSetGadgetStyle(g, "EdOk")
+
+  g = RadTextGadget(#PB_Any, 12, 80, 300, 20, "ESTILOS") : RadSetGadgetStyle(g, "Caption")
+  g = RadButtonGadget(#PB_Any, 12, 104, 150, 32, "Dashed") : RadSetGadgetStyle(g, "Dashed")
+  g = RadButtonGadget(#PB_Any, 170, 104, 150, 32, "Chip Square") : RadSetGadgetStyle(g, "Chip Square")
+  g = RadTextGadget(#PB_Any, 330, 109, 56, 22, "Ctrl S", #PB_Text_Border | #PB_Text_Center) : RadSetGadgetStyle(g, "Key")
+  g = RadTextGadget(#PB_Any, 394, 110, 150, 22, "estilo Key") : RadSetGadgetStyle(g, "Muted")
+  g = RadContainerGadget(#PB_Any, 12, 146, 300, 56, #PB_Container_Flat) : RadSetGadgetStyle(g, "Card Square")
+    RadTextGadget(#PB_Any, 12, 16, 270, 22, "Card Square (esquinas rectas)")
+  RadCloseGadgetList()
+  g = RadContainerGadget(#PB_Any, 330, 146, 330, 56, #PB_Container_Flat) : RadSetGadgetStyle(g, "Card Soft")
+    RadTextGadget(#PB_Any, 12, 16, 300, 22, "Card Soft (superficie teñida)")
+  RadCloseGadgetList()
+
+  g = RadTextGadget(#PB_Any, 12, 216, 300, 20, "PESTAÑAS Y SEGMENTOS") : RadSetGadgetStyle(g, "Caption")
+  g = RadPanelGadget(#PB_Any, 12, 240, 210, 110)
+  RadSetGadgetAttribute(g, #RadPanel_TabStyle, #RadTabs_Pills)
+  RadAddGadgetItem(g, -1, "Pills") : RadAddGadgetItem(g, -1, "Otra")
+  RadCloseGadgetList()
+  g = RadPanelGadget(#PB_Any, 232, 240, 210, 110)
+  RadSetGadgetAttribute(g, #RadPanel_TabStyle, #RadTabs_Underline)
+  RadAddGadgetItem(g, -1, "Underline") : RadAddGadgetItem(g, -1, "Otra")
+  RadCloseGadgetList()
+  g = RadSegmentGadget(#PB_Any, 452, 240, 210, 30, #RadSegment_Plain | #RadSegment_Fit | #RadSegment_Subtle)
+  RadAddGadgetItem(g, -1, "Nivel1") : RadAddGadgetItem(g, -1, "Nivel2")
+  RadSetGadgetState(g, 0) : RadSetGadgetItemBadge(g, 0, "")
+  g = RadSegmentGadget(#PB_Any, 452, 280, 210, 30)
+  RadAddGadgetItem(g, -1, "Acento") : RadAddGadgetItem(g, -1, "B") : RadAddGadgetItem(g, -1, "C")
+  RadSetGadgetState(g, 0)
+  g = RadSegmentGadget(#PB_Any, 452, 320, 210, 30, #RadSegment_Subtle | #RadSegment_Tint)
+  RadAddGadgetItem(g, -1, "", ImageID(#ImgSample)) : RadAddGadgetItem(g, -1, "Suave", ImageID(#ImgSample))
+  RadSetGadgetState(g, 1)
+
+  g = RadTextGadget(#PB_Any, 12, 364, 300, 20, "IMÁGENES") : RadSetGadgetStyle(g, "Caption")
+  RadButtonImageGadget(#PB_Any, 12, 388, 56, 56, ImageID(#ImgSample))
+  g = RadButtonGadget(#PB_Any, 76, 400, 150, 32, "Con icono") : RadSetGadgetIcon(g, #ImgSample, #RadIcon_Tint)
+  g = RadImageGadget(#PB_Any, 236, 388, 56, 56, ImageID(#ImgSample), #PB_Image_Border)
+  RadSetGadgetAttribute(g, #RadImage_Fit, #True)
+  g = RadStringGadget(#PB_Any, 302, 400, 200, 32, "secreto", #PB_String_Password | #RadString_PasswordToggle)
   RadCloseGadgetList()
 EndProcedure
 
@@ -372,6 +425,27 @@ EndProcedure
 Define Event, Gadget, Type
 
 InitLabels()
+
+; estilos de la vista previa para los colores de estado (Correcto, Aviso, Error)
+RadStyleSetColorRef("EdOk", #RadColor_Text, #RadColor_Success)
+RadStyleSetColorRef("EdOk", #RadColor_Border, #RadColor_Success)
+RadStyleSetColorMix("EdOk", #RadColor_Control, #RadColor_Success, #RadColor_Control, 16)
+RadStyleSetColorRef("EdWarn", #RadColor_Text, #RadColor_Warning)
+RadStyleSetColorRef("EdWarn", #RadColor_Border, #RadColor_Warning)
+RadStyleSetColorMix("EdWarn", #RadColor_Control, #RadColor_Warning, #RadColor_Control, 16)
+RadStyleSetColorRef("EdError", #RadColor_Text, #RadColor_Danger)
+RadStyleSetColorRef("EdError", #RadColor_Border, #RadColor_Danger)
+RadStyleSetColorMix("EdError", #RadColor_Control, #RadColor_Danger, #RadColor_Control, 16)
+
+; imagen de muestra (el cuadrado blanco se tiñe con #RadIcon_Tint en el botón con icono)
+If CreateImage(#ImgSample, 48, 48, 32, #PB_Image_Transparent) And StartVectorDrawing(ImageVectorOutput(#ImgSample))
+  VectorSourceColor(RGBA(90, 150, 230, 255))
+  AddPathCircle(24, 24, 18) : FillPath()
+  VectorSourceColor(RGBA(255, 255, 255, 255))
+  AddPathBox(15, 15, 18, 18) : FillPath()
+  StopVectorDrawing()
+EndIf
+
 RadThemeCopy(#Work$, "Light")
 BuildWindow()
 SyncControls()
