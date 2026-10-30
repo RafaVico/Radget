@@ -336,6 +336,48 @@ RadSetGadgetItemThemeColor(#Lista, 5, #PB_Gadget_BackColor, #RadColor_Track)
 Debug RadGetGadgetItemThemeColor(#Lista, 4, #PB_Gadget_FrontColor)               ; #RadColor_Danger
 ```
 
+### Iconos vectoriales (`#RadSymbol_*`)
+
+Radget trae 39 iconos propios dibujados con la librería vectorial (rejilla de 24×24, trazo de 2, extremos redondeados), sin archivos de imagen.
+
+![Iconos de Radget](images/simbolos.png)
+
+| Grupo | `#RadSymbol_…` |
+|---|---|
+| Archivo | `File`, `New`, `Folder`, `Open`, `Save` |
+| Edición | `Cut`, `Copy`, `Paste`, `Undo`, `Redo`, `Delete` |
+| Acciones | `Add`, `Remove`, `Close`, `Check`, `Search`, `Edit`, `Refresh` |
+| Navegación | `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ChevronUp`, `ChevronDown`, `ChevronLeft`, `ChevronRight`, `Home` |
+| Estado | `Info`, `Warning`, `Error`, `Help` |
+| Varios | `Settings`, `Menu`, `Eye`, `EyeOff`, `Lock` |
+| Reproducción | `Play`, `Pause`, `Stop` |
+
+| Función | Descripción |
+|---|---|
+| `RadSymbolImage(Symbol [, Size [, Color]])` | Dibuja el icono en una imagen normal con fondo transparente y devuelve su **número**. `Size` en unidades lógicas (16 por defecto); la imagen se crea al tamaño real de la pantalla (16 a 200 % = 32 píxeles). `Color = #PB_Default`: el texto del tema global en ese momento. Las imágenes van en caché (mismo icono, tamaño y color = misma imagen) y son de Radget: **no liberarlas con `FreeImage`**. |
+| `RadSymbolName(Symbol)` | Nombre del icono: `"Save"` para `#RadSymbol_Save`. |
+| `#RadSymbol_Count` | Número de iconos. |
+
+Cómo usarlos:
+
+- Con funciones de Radget, pasar **el número** que devuelve `RadSymbolImage`, no su `ImageID`: así Radget conoce su tamaño y puede teñirlo.
+- Con `#RadIcon_Tint` (en `RadSetGadgetIcon`, `RadSetGadgetItemIcon` y `#RadSegment_Tint`), el icono toma el color del texto del gadget: sigue al tema, al ratón y al estado deshabilitado. Es la forma recomendada.
+- Sin tinte, el icono se queda con el color con que se creó. Al cambiar de tema hay que pedirlo de nuevo con el color nuevo.
+- Para gadgets nativos y menús: `ImageID(RadSymbolImage(…))`.
+- Donde la imagen se dibuja a su tamaño (`RadImageGadget`, `RadButtonImageGadget`), con DPI alto se vería más grande: en el ImageGadget usar `#RadImage_Fit`, y para botones, mejor `RadButtonGadget` con `RadSetGadgetIcon`.
+
+```purebasic
+RadButtonGadget(#Guardar, 10, 10, 120, 32, "Guardar")
+RadSetGadgetIcon(#Guardar, RadSymbolImage(#RadSymbol_Save), #RadIcon_Tint)
+
+RadAddGadgetItem(#Arbol, -1, "Escenas", RadSymbolImage(#RadSymbol_Folder), 0)
+RadSetGadgetItemIcon(#Arbol, 0, RadSymbolImage(#RadSymbol_Folder), #RadIcon_Tint, RGB(230, 170, 40))
+
+ButtonImageGadget(#Nativo, 10, 50, 32, 32, ImageID(RadSymbolImage(#RadSymbol_Play, 24)))
+```
+
+Los trazos de cada icono están en `tools/simbolos/iconos.py`; `tools/simbolos/generar.py` vuelve a generar `core/Symbols.pbi` y la lámina de arriba.
+
 ---
 
 ## 8. Anclajes

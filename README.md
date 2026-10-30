@@ -138,6 +138,14 @@ RadSetGadgetItemThemeColor(#Lista, 4, #PB_Gadget_FrontColor, #RadColor_Danger) ;
 - En el ListIcon, `SetGadgetItemColor` colorea toda la fila (el parámetro de columna se acepta).
 - `RadSetGadgetItemThemeColor` liga el color del elemento a un color del tema (`#RadColor_*`), que se resuelve al dibujar: al cambiar de tema, cambia. `SetGadgetItemColor` sigue poniendo un color fijo; el último que se pone es el que vale, y `#PB_Default` quita cualquiera de los dos. `GetGadgetItemColor` devuelve el color que se ve; `RadGetGadgetItemThemeColor`, el `#RadColor_*` asignado (-1 si no tiene). Ver `examples/Fase7/Fase7_ColoresTema.pb`.
 
+### Iconos vectoriales
+
+Radget trae 39 iconos propios (`#RadSymbol_*`: archivo, edición, acciones, flechas, estado, ajustes, reproducción…) dibujados en vectorial, sin archivos de imagen. `RadSymbolImage()` los convierte en una imagen al tamaño real de la pantalla, para usarla donde se acepte una imagen; con `#RadIcon_Tint` siguen el color del texto y del tema. Lista y uso en [`docs/API.md`](docs/API.md#iconos-vectoriales-radsymbol_); ejemplo en `examples/Fase7/Fase7_Simbolos.pb`.
+
+```purebasic
+RadSetGadgetIcon(#Guardar, RadSymbolImage(#RadSymbol_Save), #RadIcon_Tint)
+```
+
 ### Variantes
 
 ```purebasic
@@ -245,6 +253,7 @@ Radget.pbi          punto de entrada (módulo Radget)
 RadgetMacros.pbi    macros opcionales con los nombres estándar
 core/               núcleo: utilidades, DPI, temas, registro y eventos, dibujo
 gadgets/            un archivo por gadget
+tools/simbolos/     definición de los iconos vectoriales y generador de core/Symbols.pbi
 examples/           programas de prueba: una carpeta por fase (Fase0…Fase7, Fase55)
                     y Demo/ con la demo del editor de escenas
 ```

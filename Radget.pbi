@@ -154,6 +154,62 @@ DeclareModule Radget
   #RadIcon_Tint  = 1            ; colorea el icono con el color del texto (iconos de un color)
   #RadIcon_Right = 2            ; Button: icono después del texto
   Declare   RadSetGadgetIcon(Gadget, Image, Flags = 0, Size = 0)
+
+  ; Iconos vectoriales propios: RadSymbolImage() los dibuja en una imagen normal
+  ; (fondo transparente, al tamaño real de la pantalla) y devuelve su número, para
+  ; usarla donde se acepte una imagen. Ver core/Symbols.pbi.
+  ;   RadSetGadgetIcon(#Guardar, RadSymbolImage(#RadSymbol_Save), #RadIcon_Tint)
+  Enumeration RadSymbol
+    ; Archivo
+    #RadSymbol_File
+    #RadSymbol_New
+    #RadSymbol_Folder
+    #RadSymbol_Open
+    #RadSymbol_Save
+    ; Edición
+    #RadSymbol_Cut
+    #RadSymbol_Copy
+    #RadSymbol_Paste
+    #RadSymbol_Undo
+    #RadSymbol_Redo
+    #RadSymbol_Delete
+    ; Acciones
+    #RadSymbol_Add
+    #RadSymbol_Remove
+    #RadSymbol_Close
+    #RadSymbol_Check
+    #RadSymbol_Search
+    #RadSymbol_Edit
+    #RadSymbol_Refresh
+    ; Navegación
+    #RadSymbol_ArrowUp
+    #RadSymbol_ArrowDown
+    #RadSymbol_ArrowLeft
+    #RadSymbol_ArrowRight
+    #RadSymbol_ChevronUp
+    #RadSymbol_ChevronDown
+    #RadSymbol_ChevronLeft
+    #RadSymbol_ChevronRight
+    #RadSymbol_Home
+    ; Estado
+    #RadSymbol_Info
+    #RadSymbol_Warning
+    #RadSymbol_Error
+    #RadSymbol_Help
+    ; Varios
+    #RadSymbol_Settings
+    #RadSymbol_Menu
+    #RadSymbol_Eye
+    #RadSymbol_EyeOff
+    #RadSymbol_Lock
+    ; Reproducción
+    #RadSymbol_Play
+    #RadSymbol_Pause
+    #RadSymbol_Stop
+    #RadSymbol_Count
+  EndEnumeration
+  Declare.i RadSymbolImage(Symbol, Size = 16, Color = #PB_Default)   ; número de imagen (de Radget: no liberarla)
+  Declare.s RadSymbolName(Symbol)                                     ; "Save" para #RadSymbol_Save...
   Declare.i RadAddGadgetColumn(Gadget, Position, Title$, Width)
   Declare   RadRemoveGadgetColumn(Gadget, Column)
   Declare.i RadGetGadgetAttribute(Gadget, Attribute)
@@ -323,6 +379,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "core/Theme.pbi"
   XIncludeFile #PB_Compiler_FilePath + "core/Core.pbi"
   XIncludeFile #PB_Compiler_FilePath + "core/Draw.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "core/Symbols.pbi"
   XIncludeFile #PB_Compiler_FilePath + "core/TextEdit.pbi"
 
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Button.pbi"
