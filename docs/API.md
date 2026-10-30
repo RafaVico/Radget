@@ -1,0 +1,1031 @@
+# Radget — Referencia de la API
+
+Versión **0.7.1**. Funciones, constantes y eventos públicos del módulo `Radget`, ordenados por temas y gadgets.
+
+Convenciones de esta referencia:
+
+- Los parámetros entre corchetes `[ ]` son opcionales.
+- Las medidas (posición, tamaño, radios, márgenes, tamaños de icono) van en **unidades lógicas**, como en PureBasic. Radget las escala según el DPI.
+- Los colores se pasan como `RGB()` o `RGBA()`, los opacos no llevan alfa. `#PB_Default` vuelve al color del tema.
+- Las funciones con un número de gadget aceptan también gadgets **nativos**. Las genéricas (`RadSetGadgetText`, `RadHideGadget`…) llaman al comando estándar.
+
+## Índice
+
+1. [Primeros pasos](#1-primeros-pasos)
+2. [Macros con los gadgets nativos](#2-macros-con-los-gadgets-nativos)
+3. [Eventos](#3-eventos)
+4. [Temas](#4-temas)
+5. [Estilos](#5-estilos)
+6. [Funciones genéricas](#6-funciones-genéricas)
+7. [Iconos, insignias y colores de elementos](#7-iconos-insignias-y-colores-de-elementos)
+8. [Anclajes](#8-anclajes)
+9. [Animaciones](#9-animaciones)
+10. [Navegación con Tab](#10-navegación-con-tab)
+11. [Dibujo y rendimiento](#11-dibujo-y-rendimiento)
+12. [Identificadores que usa Radget](#12-identificadores-que-usa-radget)
+13. [Gadgets](#13-gadgets)
+14. [Diferencias con los gadgets estándar](#14-diferencias-con-los-gadgets-estándar)
+
+---
+
+## 1. Primeros pasos
+
+```purebasic
+XIncludeFile "Radget.pbi"
+UseModule Radget                    ; o anteponer Radget:: a cada nombre
+
+OpenWindow(0, 0, 0, 320, 120, "Radget", #PB_Window_SystemMenu | #PB_Window_ScreenCentered)
+RadApplyThemeToWindow(0)            ; fondo de la ventana = fondo del tema
+RadButtonGadget(1, 10, 10, 150, 32, "Aceptar", #PB_Button_Default)
+
+Repeat
+  Event = WaitWindowEvent()
+  If Event = #PB_Event_Gadget And EventGadget() = 1 And RadEventType() = #PB_EventType_LeftClick
+    Debug "Pulsado"
+  EndIf
+Until Event = #PB_Event_CloseWindow
+```
+
+Requisitos:
+
+- PureBasic 6.40 o superior. Es posible que funcione con versiones anteriores, pero no está probado. Puedes cambiar el requisito de versión del compilador en Radget.pbi y probar.
+- Archivos fuente en UTF-8 con BOM.
+- Recomendado: activar *Enable DPI aware executable* en las opciones del compilador.
+
+Constante `#Radget_Version$`: versión de la librería (`"0.7.1"`).
+
+---
+
+## 2. Macros con los gadgets nativos
+
+Si se incluye `RadgetMacros.pbi` **después** de `Radget.pbi`, los gadgets nativos de Purebasic pasan a usar Radget. Así se puede convertir un programa existente sin tocar su código:
+
+```purebasic
+XIncludeFile "Radget.pbi"
+XIncludeFile "RadgetMacros.pbi"
+```
+
+Las funciones genéricas detectan si el gadget es Radget. Si no lo es, llaman al comando nativo, así que se pueden mezclar gadgets estándar y Radget. Aunque lo normal es usar Radget para crear interfaces diferentes de las que proporciona el sistema.
+
+| Grupo | Macros ( llaman a la función `Rad*` del mismo nombre, por ejemplo: `RadButtonGadget`) |
+|---|---|
+| Gadgets | `ButtonGadget`, `ButtonImageGadget`, `CheckBoxGadget`, `OptionGadget`, `TextGadget`, `FrameGadget`, `HyperLinkGadget`, `ProgressBarGadget`, `ScrollBarGadget`, `TrackBarGadget`, `SpinGadget`, `StringGadget`, `ListViewGadget`, `ComboBoxGadget`, `TreeGadget`, `CalendarGadget`, `DateGadget`, `EditorGadget`, `ImageGadget`, `ListIconGadget`, `ContainerGadget`, `PanelGadget`, `ScrollAreaGadget`, `SplitterGadget` |
+| Eventos | `EventType()` |
+| Texto, estado, atributos | `SetGadgetText`, `GetGadgetText`, `SetGadgetState`, `GetGadgetState`, `SetGadgetAttribute`, `GetGadgetAttribute` |
+| Elementos | `AddGadgetItem`, `RemoveGadgetItem`, `ClearGadgetItems`, `CountGadgetItems`, `SetGadgetItemText`, `GetGadgetItemText`, `SetGadgetItemState`, `GetGadgetItemState`, `SetGadgetItemData`, `GetGadgetItemData`, `SetGadgetItemAttribute`, `GetGadgetItemAttribute`, `SetGadgetItemImage`, `SetGadgetItemColor`, `GetGadgetItemColor` |
+| Columnas | `AddGadgetColumn`, `RemoveGadgetColumn` |
+| Gadget | `DisableGadget`, `HideGadget`, `ResizeGadget`, `SetGadgetFont`, `GetGadgetFont`, `SetGadgetColor`, `GetGadgetColor`, `FreeGadget`, `GadgetToolTip` |
+| Listas de gadgets | `OpenGadgetList`, `CloseGadgetList` |
+
+Las funciones nuevas que no tienen nada equivalente en PureBasic, no tienen macros, y se llaman con su nombre `Rad*`: temas, estilos, iconos, anclajes y gadgets nuevos (`RadToggleGadget`, `RadSegmentGadget`, `RadNumberGadget`).
+
+> `GadgetX()`, `GadgetY()`, `GadgetWidth()`, `GadgetHeight()`, `GadgetID()`, `IsGadget()` y `SetActiveGadget()` funcionan tal cual sobre el canvas del gadget, salvo los casos de varios elementos indicados en cada gadget (Frame).
+
+---
+
+## 3. Eventos
+
+Un canvas manda más eventos que el gadget nativos equivalente: `MouseMove`, `MouseEnter`, `KeyDown`, un `LeftClick` al soltar fuera del botón… `RadEventType()` se usa en lugar de `EventType()`. Devuelve los mismos valores que el gadget nativo y `#RadEventType_Ignored` para el resto.
+
+| Función | Descripción |
+|---|---|
+| `RadEventType()` | Tipo de evento filtrado del último `#PB_Event_Gadget`. |
+| `RadSetEventFilter(State)` | `#False` desactiva el filtro: `RadEventType()` devuelve todos los eventos del canvas. |
+
+Tipos de evento propios definidos para acciones que extienden la funcionalidad de los nuevos gadgets:
+
+| Constante | Valor | Gadget | Cuándo |
+|---|---|---|---|
+| `#RadEventType_Ignored` | `#PB_EventType_FirstCustomValue + 60000` | todos | evento que el gadget estándar no mandaría |
+| `#RadEventType_ColumnClick` | `#PB_EventType_FirstCustomValue + 60001` | ListIcon | clic en una cabecera de columna |
+| `#RadEventType_CellChanged` | `#PB_EventType_FirstCustomValue + 60002` | ListIcon | se ha cambiado el texto de una celda |
+
+---
+
+## 4. Temas
+
+Un tema es un conjunto de colores, valores numéricos y una fuente. Hay dos predefinidos: **`"Light"`** (el global por defecto) y **`"Dark"`**. Se pueden crear otros nuevos copiando uno y cambiando lo que se considere necesario.
+
+### 4.1 Colores (`#RadColor_*`)
+
+| Constante | Clave en archivo | Uso |
+|---|---|---|
+| `#RadColor_WindowBack` | `WindowBack` | fondo de la ventana (lo que hay detrás de los gadgets) |
+| `#RadColor_Text` | `Text` | texto normal |
+| `#RadColor_TextDisabled` | `TextDisabled` | texto deshabilitado |
+| `#RadColor_Control` | `Control` | relleno de los controles |
+| `#RadColor_ControlHover` | `ControlHover` | relleno con el ratón encima |
+| `#RadColor_ControlPressed` | `ControlPressed` | relleno pulsado |
+| `#RadColor_ControlDisabled` | `ControlDisabled` | relleno deshabilitado |
+| `#RadColor_Border` | `Border` | borde normal |
+| `#RadColor_BorderHover` | `BorderHover` | borde con el ratón encima |
+| `#RadColor_BorderDisabled` | `BorderDisabled` | borde deshabilitado |
+| `#RadColor_Accent` | `Accent` | acento: botón por defecto, toggle activo, selección… |
+| `#RadColor_AccentHover` | `AccentHover` | acento con el ratón encima |
+| `#RadColor_AccentPressed` | `AccentPressed` | acento pulsado |
+| `#RadColor_AccentText` | `AccentText` | texto sobre el acento |
+| `#RadColor_FocusRing` | `FocusRing` | indicador de foco |
+| `#RadColor_Field` | `Field` | fondo de los campos de entrada (String, Spin, Editor…) |
+| `#RadColor_Track` | `Track` | pista de ProgressBar, TrackBar y ScrollBar |
+| `#RadColor_Surface` | `Surface` | fondo de contenedores con borde o estilo, y del Panel |
+| `#RadColor_TextMuted` | `TextMuted` | texto secundario (subtítulos, notas, etiquetas) |
+| `#RadColor_Success` | `Success` | estado correcto |
+| `#RadColor_Warning` | `Warning` | estado de aviso |
+| `#RadColor_Danger` | `Danger` | estado de error o peligro |
+
+`#RadColor_Count` es el número de colores.
+
+### 4.2 Valores (`#RadValue_*`)
+
+Están en unidades lógicas, sin escalar.
+
+| Constante | Clave | Uso |
+|---|---|---|
+| `#RadValue_Radius` | `Radius` | radio de las esquinas (0 = rectas; `#RadRadius_Pill` = 1000, extremos redondos) |
+| `#RadValue_BorderWidth` | `BorderWidth` | grosor del borde |
+| `#RadValue_FocusWidth` | `FocusWidth` | grosor del borde con el foco |
+| `#RadValue_PaddingX` | `PaddingX` | margen interior horizontal |
+| `#RadValue_PaddingY` | `PaddingY` | margen interior vertical |
+| `#RadValue_FontSize` | `FontSize` | tamaño en puntos de la fuente del tema (0 = 10) |
+| `#RadValue_BorderStyle` | `BorderStyle` | `#RadBorder_Solid`, `#RadBorder_Dashed`, `#RadBorder_Dotted` |
+
+`#RadValue_Count` es el número de valores.
+
+### 4.3 Funciones de temas
+
+| Función | Descripción |
+|---|---|
+| `RadThemeExists(Name$)` | `#True` si el tema existe. |
+| `RadThemeCopy(NewName$, FromName$)` | Crea o sobrescribe `NewName$` como copia de `FromName$`. |
+| `RadThemeSetColor(Name$, ColorType, Color)` | Cambia un color del tema. |
+| `RadThemeGetColor(Name$, ColorType)` | Lee un color (RGBA). |
+| `RadThemeSetValue(Name$, ValueType, Value.d)` | Cambia un valor numérico. |
+| `RadThemeGetValue(Name$, ValueType)` | Lee un valor (`.d`). |
+| `RadThemeSetFont(Name$, FontName$)` | Fuente del tema por nombre. `""` = fuente del sistema. El tamaño es `#RadValue_FontSize`. |
+| `RadThemeGetFont(Name$)` | Nombre de la fuente del tema. |
+| `RadThemeColorName(ColorType)` | Nombre de un color: `"Accent"` para `#RadColor_Accent`… |
+| `RadThemeValueName(ValueType)` | Nombre de un valor: `"Radius"` para `#RadValue_Radius`… |
+| `RadSetGlobalTheme(Name$)` | Tema global, es asignado a todos los gadgets. Si un gadget tiene un tema propio, tiene preferencia sobre el global. Se repinta en el momento. |
+| `RadGetGlobalTheme()` | Nombre del tema global. |
+| `RadSetGadgetTheme(Gadget, Name$)` | Tema de un gadget. En un contenedor lo heredan los hijos. `""` vuelve al global. |
+| `RadGetGadgetTheme(Gadget)` | Tema propio del gadget (`""` si usa el global). |
+| `RadApplyThemeToWindow(Window [, Name$])` | Pone `#RadColor_WindowBack` como fondo de la ventana. Sin él, las esquinas redondeadas no se funden con la ventana. `Name$ = ""` usa el tema global. |
+
+```purebasic
+RadThemeCopy("Azul", "Dark")
+RadThemeSetColor("Azul", #RadColor_Accent, RGB(40, 120, 220))
+RadThemeSetValue("Azul", #RadValue_Radius, 8)
+RadSetGlobalTheme("Azul")
+RadApplyThemeToWindow(0)
+```
+
+### 4.4 Guardar y cargar temas
+
+| Función | Descripción |
+|---|---|
+| `RadThemeSave(Name$, File$)` | Guarda el tema en un archivo de texto (preferencias de PureBasic). Devuelve `#True` si va bien. Los temas se escriben y leen con las funciones Preference() de Purebasic, por lo tanto hay que tener cuidado de no llamar a estas funciones con un archivo de preferencias abierto, o abrir preferencias en hilos sin tener esto en cuenta. |
+| `RadThemeLoad(File$ [, Name$])` | Carga un tema y lo crea o sustituye. Devuelve su nombre, o `""` si no se puede leer. Con `Name$ = ""` usa el nombre guardado en el archivo (o, si falta, el nombre del archivo). Los valores que falten en el archivo se toman de `"Light"`. Repinta los gadgets que ya usan ese tema. |
+
+Cargar un tema no lo activa, hay que aplicarlo:
+
+```purebasic
+Name$ = RadThemeLoad("mitema.radtheme")
+If Name$
+  RadSetGlobalTheme(Name$)        ; o RadSetGadgetTheme(#G, Name$)
+  RadApplyThemeToWindow(0)
+EndIf
+```
+
+Formato del archivo (se puede editar a mano):
+
+```ini
+; Tema de Radget 0.7.1
+[Theme]
+Name = Azul
+Font =
+[Colors]
+WindowBack = #1E1F22FF        ; #RRGGBBAA
+Accent = #2878DCFF
+...
+[Values]
+Radius = 8.00
+...
+```
+
+`examples/Fase7/Fase7_EditorTemas.pb` es un editor visual de temas: edita todos los colores y valores, guarda y carga, y muestra una vista previa con todos los gadgets y estilos.
+
+---
+
+## 5. Estilos
+
+Un estilo cambia solo algunos colores o valores del tema del gadget, así que sigue funcionando al cambiar de tema. Un gadget puede llevar varios estilos separados por espacios (`"Chip Soft"`). Si chocan, se impone el último.
+
+| Función | Descripción |
+|---|---|
+| `RadSetGadgetStyle(Gadget, Style$)` | Estilos del gadget, separados por espacios. `""` = ninguno. |
+| `RadGetGadgetStyle(Gadget)` | Estilos del gadget. |
+| `RadStyleSetColor(Style$, ColorType, Color [, Theme$])` | Color fijo. |
+| `RadStyleSetColorRef(Style$, ColorType, FromColorType [, Theme$])` | El color pasa a ser otro color del tema (p. ej. `Control` = `Accent`). |
+| `RadStyleSetColorMix(Style$, ColorType, ColorTypeA, ColorTypeB, PercentA.d [, Theme$])` | Mezcla de dos colores del tema: `PercentA` % de A y el resto de B. |
+| `RadStyleSetValue(Style$, ValueType, Value.d [, Theme$])` | Valor numérico. |
+| `RadStyleSetFont(Style$, FontName$ [, Theme$])` | Fuente por nombre. El tamaño es `#RadValue_FontSize` del estilo o del tema. |
+| `RadStyleClear(Style$ [, Theme$])` | Borra lo definido en el estilo. |
+| `RadStyleExists(Style$)` | `#True` si el estilo existe. |
+
+`Theme$ = ""` define el estilo para todos los temas. Con un nombre de tema, solo para ese, y tiene prioridad sobre la definición general. Así un estilo puede verse distinto en `"Light"` y en `"Dark"`.
+
+```purebasic
+RadStyleSetColorRef("Aviso", #RadColor_Text, #RadColor_Warning)
+RadStyleSetColorMix("Aviso", #RadColor_Control, #RadColor_Warning, #RadColor_Control, 15)
+RadSetGadgetStyle(#Etiqueta, "Aviso Chip")
+```
+
+### Estilos predefinidos
+
+| Estilo | Efecto | Uso típico |
+|---|---|---|
+| `Primary` | relleno, borde y texto con los colores de acento | botón principal |
+| `Flat` | sin fondo ni borde hasta pasar el ratón | botones de barra de herramientas |
+| `Chip` | radio de pastilla (extremos redondos) | etiquetas, filtros |
+| `Card` | fondo `Control` en lugar de `Surface`, radio 8 | tarjetas (Container) |
+| `Dashed` | borde discontinuo, sin fondo | zonas de "soltar aquí", huecos |
+| `Muted` | texto secundario | notas |
+| `Soft` | tinte suave con el acento, texto de acento | elementos destacados sin llegar a Primary |
+| `Caption` | texto secundario | títulos de sección |
+| `Key` | radio 4, fuente monoespaciada de 9 pt, texto secundario. En un `RadTextGadget` con `#PB_Text_Border`, fondo `Control`. | tecla de atajo: `"Ctrl B"` |
+| `Square` | radio 0 | esquinas rectas. Se combina: `"Chip Square"`, `"Card Square"`. Necesario encima de una vista 3D. |
+
+---
+
+## 6. Funciones genéricas
+
+Equivalen a los comandos estándar. Usándolas con gadgets nativos llaman al comando nativo.
+
+### Gadget
+
+| Función | Descripción |
+|---|---|
+| `RadIsRadget(Gadget)` | `#True` si el gadget es Radget. |
+| `RadSetGadgetText(Gadget, Text$)` / `RadGetGadgetText(Gadget)` | Texto. |
+| `RadSetGadgetState(Gadget, State)` / `RadGetGadgetState(Gadget)` | Estado. |
+| `RadSetGadgetAttribute(Gadget, Attribute, Value)` / `RadGetGadgetAttribute(Gadget, Attribute)` | Atributos (ver cada gadget). |
+| `RadDisableGadget(Gadget, State)` | Deshabilita. En un contenedor, también deshabilita los hijos. |
+| `RadHideGadget(Gadget, State)` | Oculta un gadget con todos sus elementos (barras, pestañas, bandas del Frame…). |
+| `RadResizeGadget(Gadget, x, y, Width, Height)` | Mueve o redimensiona. `#PB_Ignore` conserva un valor. Recoloca piezas e hijos anclados, y vuelve a medir las distancias de anclaje. |
+| `RadSetGadgetFont(Gadget, FontID)` / `RadGetGadgetFont(Gadget)` | Fuente. `#PB_Default` vuelve a la del tema. |
+| `RadSetGadgetColor(Gadget, ColorType, Color)` / `RadGetGadgetColor(Gadget, ColorType)` | `#PB_Gadget_FrontColor` / `#PB_Gadget_BackColor`. `#PB_Default` vuelve al tema. Lo que colorea cada uno se indica en cada gadget. |
+| `RadGadgetToolTip(Gadget, Text$)` | Ayuda emergente nativa del sistema. |
+| `RadRefreshGadget(Gadget)` | Repinta el gadget ya. |
+| `RadFreeGadget(Gadget)` | Libera el gadget, sus piezas y su memoria interna. En un contenedor, también libera los hijos. |
+
+### Elementos
+
+| Función | Descripción |
+|---|---|
+| `RadAddGadgetItem(Gadget, Position, Text$ [, ImageID [, Flags]])` | Añade un elemento (`-1` = al final). Devuelve su índice. `ImageID` admite también el número de imagen. En Tree, `Flags` es el nivel. En Panel, abre la lista de la pestaña nueva. |
+| `RadRemoveGadgetItem(Gadget, Item)` | Quita un elemento. |
+| `RadClearGadgetItems(Gadget)` | Quita todos los elementos. |
+| `RadCountGadgetItems(Gadget)` | Número de elementos. |
+| `RadSetGadgetItemText(Gadget, Item, Text$ [, Column])` / `RadGetGadgetItemText(…)` | Texto. ListIcon: `Item = -1` es el título de la columna. |
+| `RadSetGadgetItemState(Gadget, Item, State)` / `RadGetGadgetItemState(…)` | Estado del elemento. |
+| `RadSetGadgetItemData(Gadget, Item, Value)` / `RadGetGadgetItemData(…)` | Dato del programa asociado. |
+| `RadSetGadgetItemAttribute(Gadget, Item, Attribute, Value [, Column])` / `RadGetGadgetItemAttribute(…)` | Atributos de elemento o columna. |
+| `RadSetGadgetItemImage(Gadget, Item, ImageID)` | Imagen del elemento. |
+| `RadSetGadgetItemColor(Gadget, Item, ColorType, Color [, Column])` / `RadGetGadgetItemColor(…)` | `#PB_Gadget_FrontColor` / `#PB_Gadget_BackColor` de un elemento. `#PB_Default` vuelve al tema. |
+| `RadAddGadgetColumn(Gadget, Position, Title$, Width)` | Añade una columna (ListIcon). |
+| `RadRemoveGadgetColumn(Gadget, Column)` | Quita una columna (ListIcon). |
+
+### Listas de gadgets (contenedores)
+
+| Función | Descripción |
+|---|---|
+| `RadOpenGadgetList(Gadget [, Item])` | Reabre la lista de un contenedor. En un Panel, la de la pestaña `Item`. En un ScrollArea, la del área interior. |
+| `RadCloseGadgetList()` | Cierra la lista abierta. Hay que usarla siempre con contenedores Radget, no `CloseGadgetList()` nativo (ver [Diferencias](#14-diferencias-con-los-gadgets-estándar)). |
+
+### Campos de texto
+
+| Función | Descripción |
+|---|---|
+| `RadSetGadgetPlaceholder(Gadget, Text$)` | Texto de sugerencia con el campo vacío: String, Editor, Spin, ComboBox editable y Number. |
+| `RadSetEditMenuText(Undo$, Cut$, Copy$, Paste$, Delete$, SelectAll$)` | Textos del menú contextual de edición. Por defecto en español. |
+| `RadSetWheelLines(Lines)` | Líneas que avanza la rueda en las listas (1 por defecto). |
+
+---
+
+## 7. Iconos, insignias y colores de elementos
+
+| Función / constante | Descripción |
+|---|---|
+| `RadSetGadgetIcon(Gadget, Image [, Flags [, Size]])` | Icono en Button, String y Text. `Image` = número de imagen o ImageID. `#PB_Default` lo quita. `Size` en unidades lógicas; 0 = altura de línea de la fuente. |
+| `#RadIcon_Tint` | Flag: tiñe el icono con el color del texto. Para iconos de un color. |
+| `#RadIcon_Right` | Flag: En Button el icono va después del texto. |
+| `RadSetGadgetItemIcon(Gadget, Item, Image [, Flags [, Color]])` | Tree: icono del elemento. Con `#RadIcon_Tint` se tiñe con `Color`, o, si no se da, con el color del texto del elemento. |
+| `RadSetGadgetItemBadge(Gadget, Item, Text$ [, Color])` | Tree: etiqueta a la derecha. Segment: insignia tras el texto; con `Text$ = ""` es un punto. `Color = #PB_Default` usa el acento. `#RadBadge_None` la quita (Segment). |
+
+Para que un icono se vea nítido con DPI alto, usar una imagen mayor que el tamaño lógico (p. ej. 32 px para un icono de 16).
+
+---
+
+## 8. Anclajes
+
+Al cambiar el tamaño del padre (ventana o contenedor Radget), el gadget se recoloca. Solo funciona con gadgets Radget.
+
+| Constante | Valor |
+|---|---|
+| `#RadAnchor_Left` | 1 |
+| `#RadAnchor_Top` | 2 |
+| `#RadAnchor_Right` | 4 |
+| `#RadAnchor_Bottom` | 8 |
+| `#RadAnchor_HCenter` | 16 |
+| `#RadAnchor_VCenter` | 32 |
+| `#RadAnchor_All` | Left \| Top \| Right \| Bottom |
+
+Por eje:
+
+- un borde: el gadget se mueve con él;
+- los dos bordes: se estira;
+- centrado: conserva su centro relativo;
+- ninguno: queda fijo.
+
+| Función | Descripción |
+|---|---|
+| `RadSetGadgetAnchor(Gadget, Anchor)` | Combina `#RadAnchor_*`; 0 los quita. Las distancias se toman de la posición actual. |
+| `RadGetGadgetAnchor(Gadget)` | Anclajes actuales. |
+
+```purebasic
+RadEditorGadget(#Texto, 10, 10, 380, 240)
+RadSetGadgetAnchor(#Texto, #RadAnchor_All)                        ; se estira
+RadButtonGadget(#Ok, 300, 260, 90, 30, "Aceptar")
+RadSetGadgetAnchor(#Ok, #RadAnchor_Right | #RadAnchor_Bottom)     ; esquina inferior derecha
+```
+
+---
+
+## 9. Animaciones
+
+Los cambios de color al pasar el ratón, el toggle y el avance de ProgressBar son transiciones suaves.
+
+| Función | Descripción |
+|---|---|
+| `RadSetAnimations(State)` | `#True` (por defecto) o `#False`. |
+| `RadGetAnimations()` | Estado actual. |
+| `RadSetAnimationTime(Ms)` | Duración de una transición (140 ms por defecto). |
+
+---
+
+## 10. Navegación con Tab
+
+Tab y Mayús+Tab recorren los gadgets Radget por orden de creación. Entran en los contenedores y saltan los deshabilitados y ocultos. Option entra solo en la opción elegida.
+
+En GTK el canvas no recibe Tab. Por eso, mientras un gadget Radget tiene el foco, Radget pone dos atajos de teclado en su ventana y los quita al pasar el foco a un gadget nativo (ver [12](#12-identificadores-que-usa-radget)).
+
+| Función | Descripción |
+|---|---|
+| `RadSetTabNavigation(State)` | `#False` desactiva la navegación propia y quita los atajos. Editar celdas del ListIcon sigue usando Tab. |
+
+---
+
+## 11. Dibujo y rendimiento
+
+Los cambios hechos desde el programa se dibujan **una sola vez, al volver al bucle de eventos**, aunque se hagan muchos seguidos. Entran ahí crear gadgets, `SetGadgetText`, `SetGadgetState`, atributos, fuentes, colores, estilos, iconos, temas y `AddGadgetItem`. `RadResizeGadget`, `RadHideGadget` y `RadSetGlobalTheme` dibujan en el momento.
+
+| Función | Descripción |
+|---|---|
+| `RadFlushRedraws()` | Dibuja ya lo pendiente. Útil en un bucle largo que llama a `WindowEvent()` por su cuenta, o antes de capturar la ventana. |
+| `RadGetDrawCount()` | Canvas dibujados desde el último reinicio. |
+| `RadGetDrawTime()` | Milisegundos dibujando (aproximado). |
+| `RadResetDrawStats()` | Pone los contadores a cero. |
+
+```purebasic
+RadResetDrawStats()
+For i = 1 To 1000 : RadAddGadgetItem(#Lista, -1, "Elemento " + i) : Next
+RadFlushRedraws()
+Debug Str(RadGetDrawCount()) + " dibujados en " + RadGetDrawTime() + " ms"
+```
+
+---
+
+## 12. Identificadores que usa Radget
+
+Estos eventos llegan también al bucle del programa. Se pueden ignorar, pero hay que tener en cuenta no usar los mismos valores.
+
+| Tipo | Identificadores | Uso |
+|---|---|---|
+| Temporizadores de ventana (`EventTimer()`) | `$5AD00001` | repetición al mantener pulsado |
+| | `$5AD00002` | parpadeo del cursor |
+| | `$5AD00003` | comprobaciones aplazadas |
+| | `$5AD00004` | animaciones |
+| | `$5AD00005` | devolver el foco tras Tab |
+| Eventos propios (`Event()`) | `#PB_Event_FirstCustomValue + 60000` | dibujo aplazado |
+| | `+ 60001`, `+ 60002` | lista desplegable del ComboBox |
+| | `+ 60003`, `+ 60004` | calendario desplegable del Date |
+| | `+ 60005` | devolver el foco a un gadget |
+| Menús (`EventMenu()`) | `$5AD0`–`$5AD5` | menú contextual de los campos de texto |
+| | `$5AD8`, `$5AD9` | atajos de Tab y Mayús+Tab |
+| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`, `$5ADB` | ver cada gadget |
+
+---
+
+## 13. Gadgets
+
+Para todos los gadgets:
+
+- `#Gadget` admite `#PB_Any`, como en el estándar.
+- Lo que no se indica funciona como en PureBasic.
+- "Eventos" son los que devuelve `RadEventType()`.
+
+### Resumen
+
+| Gadget | Estándar equivalente |
+|---|---|
+| [RadButtonGadget](#radbuttongadget) / [RadButtonImageGadget](#radbuttonimagegadget) | `ButtonGadget` / `ButtonImageGadget` |
+| [RadCheckBoxGadget](#radcheckboxgadget) | `CheckBoxGadget` |
+| [RadOptionGadget](#radoptiongadget) | `OptionGadget` |
+| [RadToggleGadget](#radtogglegadget) | *nuevo*: interruptor |
+| [RadTextGadget](#radtextgadget) | `TextGadget` |
+| [RadFrameGadget](#radframegadget) | `FrameGadget` |
+| [RadHyperLinkGadget](#radhyperlinkgadget) | `HyperLinkGadget` |
+| [RadProgressBarGadget](#radprogressbargadget) | `ProgressBarGadget` |
+| [RadScrollBarGadget](#radscrollbargadget) | `ScrollBarGadget` |
+| [RadTrackBarGadget](#radtrackbargadget) | `TrackBarGadget` |
+| [RadSpinGadget](#radspingadget) | `SpinGadget` |
+| [RadStringGadget](#radstringgadget) | `StringGadget` |
+| [RadNumberGadget](#radnumbergadget) | *nuevo*: número con decimales y etiqueta arrastrable |
+| [RadEditorGadget](#radeditorgadget) | `EditorGadget` |
+| [RadListViewGadget](#radlistviewgadget) | `ListViewGadget` |
+| [RadComboBoxGadget](#radcomboboxgadget) | `ComboBoxGadget` |
+| [RadListIconGadget](#radlisticongadget) | `ListIconGadget` |
+| [RadTreeGadget](#radtreegadget) | `TreeGadget` |
+| [RadSegmentGadget](#radsegmentgadget) | *nuevo*: botones agrupados |
+| [RadCalendarGadget](#radcalendargadget) | `CalendarGadget` |
+| [RadDateGadget](#raddategadget) | `DateGadget` |
+| [RadImageGadget](#radimagegadget) | `ImageGadget` |
+| [RadContainerGadget](#radcontainergadget) | `ContainerGadget` |
+| [RadPanelGadget](#radpanelgadget) | `PanelGadget` |
+| [RadScrollAreaGadget](#radscrollareagadget) | `ScrollAreaGadget` |
+| [RadSplitterGadget](#radsplittergadget) | `SplitterGadget` |
+
+### Flag común `#RadGadget_BorderLess`
+
+Valor `$40000000`. Es un flag de creación para ListView, ListIcon, Tree, Editor y Container: el gadget no lleva borde ni anillo de foco. En un Container con estilo (`"Card"`…) conserva el fondo y las esquinas, sin la línea. En String se usa el estándar `#PB_String_BorderLess`.
+
+---
+
+### RadButtonGadget
+
+`RadButtonGadget(#Gadget, x, y, Width, Height, Text$ [, Flags])`
+
+| Flag | Efecto |
+|---|---|
+| `#PB_Button_Left`, `#PB_Button_Right` | alineación del texto (centrado por defecto) |
+| `#PB_Button_Default` | botón por defecto (color de acento) |
+| `#PB_Button_Toggle` | conmutable (`Get/SetGadgetState`) |
+| `#PB_Button_MultiLine` | texto en varias líneas si no cabe |
+
+- **Eventos:** `#PB_EventType_LeftClick` (ratón soltado dentro, Espacio o Intro).
+- **Extras:**
+  - `RadSetGadgetIcon` (con `#RadIcon_Right`);
+  - estilos `Primary`, `Flat`, `Soft`, `Chip`…
+
+### RadButtonImageGadget
+
+`RadButtonImageGadget(#Gadget, x, y, Width, Height, ImageID [, Flags])`
+
+- Acepta `ImageID(#Imagen)` o el número `#Imagen`.
+- Si la imagen se creó con `#PB_Any`, pasar el número. Con su ImageID, Radget no puede saber su tamaño y la ajusta a un cuadrado.
+- **Flags:** `#PB_Button_Toggle`.
+- **Atributos:** `#PB_Button_Image`, `#PB_Button_PressedImage`.
+- **Eventos:** `#PB_EventType_LeftClick`.
+
+### RadCheckBoxGadget
+
+`RadCheckBoxGadget(#Gadget, x, y, Width, Height, Text$ [, Flags])`
+
+- **Flags:**
+  - `#PB_CheckBox_Right` / `#PB_CheckBox_Center`: alineación del texto;
+  - `#PB_CheckBox_ThreeState`: admite `#PB_Checkbox_Inbetween`. Como en el estándar, solo se pone por código; un clic pasa a marcado.
+- **Estado:** `#PB_Checkbox_Unchecked`, `#PB_Checkbox_Checked`, `#PB_Checkbox_Inbetween`.
+- **Eventos:** `#PB_EventType_LeftClick` (clic o Espacio).
+- **Colores:** Front = texto, Back = fondo.
+
+### RadOptionGadget
+
+`RadOptionGadget(#Gadget, x, y, Width, Height, Text$)`
+
+- Las opciones creadas seguidas forman un grupo. Crear otro gadget Radget, o cambiar de lista de gadgets, empieza uno nuevo. Un gadget **nativo** creado en medio no corta el grupo.
+- **Teclado:** flechas dentro del grupo; Tab entra solo en la opción elegida.
+- **Eventos:** `#PB_EventType_LeftClick` (al seleccionar con ratón, Espacio o flechas).
+- **Colores:** Front = texto, Back = fondo.
+
+### RadToggleGadget
+
+`RadToggleGadget(#Gadget, x, y, Width, Height, Text$ [, Flags])` — *nuevo*.
+
+- Interruptor deslizante con texto.
+- **Flags:** `#RadToggle_TextLeft` pone el texto a la izquierda y el interruptor a la derecha.
+- **Estado:** 0 / 1.
+- **Eventos:** `#PB_EventType_LeftClick` (clic o Espacio).
+- **Colores:** Front = texto, Back = fondo.
+
+### RadTextGadget
+
+`RadTextGadget(#Gadget, x, y, Width, Height, Text$ [, Flags])`
+
+- **Flags:**
+  - `#PB_Text_Center`, `#PB_Text_Right`: alineación;
+  - `#PB_Text_Border`: borde.
+- Como el estándar, parte el texto en líneas si no cabe y respeta los saltos de línea. Empieza arriba.
+- No recibe foco ni manda eventos.
+- **Extras:**
+  - `RadSetGadgetIcon`;
+  - estilos `Caption`, `Muted` y `Key`:
+
+```purebasic
+RadTextGadget(#Atajo, x, y, 52, 22, "Ctrl B", #PB_Text_Border | #PB_Text_Center)
+RadSetGadgetStyle(#Atajo, "Key")
+```
+
+- **Colores:** Front = texto, Back = fondo.
+
+### RadFrameGadget
+
+`RadFrameGadget(#Gadget, x, y, Width, Height, Text$ [, Flags])`
+
+- Marco decorativo con título. No es contenedor.
+- **Flags:** `#PB_Frame_Single`, `_Double`, `_Flat` se aceptan; el aspecto lo da el tema.
+- Para no tapar lo que hay dentro, está hecho con 4 canvas. El número de gadget es la banda superior:
+  - moverlo u ocultarlo con las funciones `Rad*` (o las macros);
+  - `GadgetHeight()` devuelve la altura de la banda del título.
+- No recibe foco ni manda eventos.
+
+### RadHyperLinkGadget
+
+`RadHyperLinkGadget(#Gadget, x, y, Width, Height, Text$, Color [, Flags])`
+
+- `Color`: color con el ratón encima. `#PB_Default` = acento del tema.
+- **Flags:** `#PB_HyperLink_Underline` subraya con el ratón encima.
+- **Mejora:** recibe foco con Tab y se activa con Espacio o Intro.
+- **Eventos:** `#PB_EventType_LeftClick`.
+- **Colores:** Front = texto normal, Back = fondo.
+
+### RadProgressBarGadget
+
+`RadProgressBarGadget(#Gadget, x, y, Width, Height, Minimum, Maximum [, Flags])`
+
+- **Flags:**
+  - `#PB_ProgressBar_Smooth` se acepta; la barra siempre es continua;
+  - `#PB_ProgressBar_Vertical` se llena de abajo arriba.
+- **Estado:** el valor. `#PB_ProgressBar_Unknown` = indeterminado (un tramo recorre la pista).
+- **Atributos:** `#PB_ProgressBar_Minimum`, `#PB_ProgressBar_Maximum`.
+- Los cambios se animan.
+- No recibe foco ni manda eventos.
+- **Colores:** Front = barra, Back = pista.
+
+### RadScrollBarGadget
+
+`RadScrollBarGadget(#Gadget, x, y, Width, Height, Minimum, Maximum, PageLength [, Flags])`
+
+- **Flags:** `#PB_ScrollBar_Vertical`.
+- **Estado:** de `Minimum` a `Maximum - PageLength + 1`, como el estándar.
+- **Atributos:** `#PB_ScrollBar_Minimum`, `_Maximum`, `_PageLength`.
+- **Ratón:** flechas y pista con repetición, arrastre, rueda.
+- No recibe foco.
+- **Eventos:** `#PB_EventType_Change` cuando el usuario cambia el valor.
+
+### RadTrackBarGadget
+
+`RadTrackBarGadget(#Gadget, x, y, Width, Height, Minimum, Maximum [, Flags])`
+
+- **Flags:**
+  - `#PB_TrackBar_Ticks`: marcas;
+  - `#PB_TrackBar_Vertical`: el mínimo queda abajo.
+- **Atributos:** `#PB_TrackBar_Minimum`, `_Maximum`.
+- **Atributos propios** (`#True` / `#False`):
+  - `#RadTrackBar_ShowValue` (`$5AD2`): valor a la derecha (horizontal);
+  - `#RadTrackBar_Thin` (`$5AD3`): carril y botón finos.
+- **Ratón:** un clic salta a ese valor; también arrastre y rueda.
+- **Teclado:** flechas (±1), RePág/AvPág (±10 % del rango), Inicio/Fin.
+- **Eventos:** `#PB_EventType_Change`.
+- **Colores:** Front = parte rellena, Back = fondo.
+
+### RadSpinGadget
+
+`RadSpinGadget(#Gadget, x, y, Width, Height, Minimum, Maximum [, Flags])`
+
+- **Flags:**
+  - `#PB_Spin_Numeric`: el texto muestra el valor y al escribir se actualiza el estado;
+  - `#PB_Spin_ReadOnly`: el texto no se escribe.
+- **Estado:** el valor. **Texto:** `Get/SetGadgetText`.
+- **Atributos:** `#PB_Spin_Minimum`, `_Maximum`.
+- Con Numeric, al pulsar Intro o perder el foco el valor se ajusta a los límites.
+- **Eventos:**
+  - `#PB_EventType_Up` / `_Down`: botones, rueda y flechas;
+  - `#PB_EventType_Change`: al escribir.
+- **Colores:** Front = texto, Back = campo.
+
+### RadStringGadget
+
+`RadStringGadget(#Gadget, x, y, Width, Height, Text$ [, Flags])`
+
+| Flag | Efecto |
+|---|---|
+| `#PB_String_Password` | texto oculto |
+| `#PB_String_ReadOnly` | solo lectura (se puede seleccionar y copiar) |
+| `#PB_String_Numeric` | solo dígitos |
+| `#PB_String_UpperCase` / `_LowerCase` | convierte a mayúsculas / minúsculas |
+| `#PB_String_BorderLess` | sin borde |
+| `#RadString_ClearButton` (`$10000000`) | botón × para borrar |
+| `#RadString_PasswordToggle` (`$20000000`) | botón para ver u ocultar la contraseña |
+
+- **Atributos:** `#PB_String_MaximumLength`.
+- **Extras:**
+  - `RadSetGadgetPlaceholder`;
+  - `RadSetGadgetIcon`: icono a la izquierda; con `#RadIcon_Tint` toma el color del texto secundario.
+- **Teclado:**
+  - edición completa, con Ctrl+Z / Ctrl+Y, Ctrl+A/C/X/V y Ctrl+flechas;
+  - al entrar con Tab se selecciona todo.
+- **Eventos:** `Change`, `Focus`, `LostFocus`.
+- **Colores:** Front = texto, Back = campo.
+
+### RadNumberGadget
+
+`RadNumberGadget(#Gadget, x, y, Width, Height, Minimum.d, Maximum.d [, Decimals [, Flags]])` — *nuevo*.
+
+- Campo para valores con decimales, como los de un inspector de propiedades (`X 4.00`).
+- Se escribe el valor, o se arrastra la etiqueta en horizontal: cada píxel es un paso. Mayús ×10, Ctrl ×0.1.
+- Rueda y flechas arriba/abajo: ± un paso.
+
+| Función | Descripción |
+|---|---|
+| `RadSetNumberLabel(#G, Label$ [, Color])` | Etiqueta a la izquierda. `Color = #PB_Default`: texto secundario. |
+| `RadSetNumberStep(#G, Step.d)` | Paso. Por defecto 1 sin decimales, 0.1 con decimales. |
+| `RadSetGadgetValue(#G, Value.d)` / `RadGetGadgetValue(#G)` | Valor con decimales. |
+
+- **Estado:** el valor redondeado a entero. **Texto:** el valor como texto.
+- **Eventos:**
+  - `Change`: al arrastrar, con la rueda o las flechas, y al confirmar lo escrito con Intro o al salir;
+  - `Focus`, `LostFocus`.
+- **Colores:** Front = texto, Back = campo.
+
+### RadEditorGadget
+
+`RadEditorGadget(#Gadget, x, y, Width, Height [, Flags])`
+
+- **Flags** (también como atributos): `#PB_Editor_ReadOnly`, `#PB_Editor_WordWrap`. Sin WordWrap, desplazamiento horizontal.
+- **Texto:** `Get/SetGadgetText`.
+  - Al leer, los saltos son `#LF$`.
+  - Al escribir se aceptan `#CRLF$`, `#CR$` y `#LF$`.
+- **Líneas:** `AddGadgetItem` (añade una línea), `Get/SetGadgetItemText`, `RemoveGadgetItem`, `CountGadgetItems`, `ClearGadgetItems`.
+- **Ratón:** clic, arrastre, doble clic (palabra), rueda (Mayús: horizontal), menú contextual.
+- **Teclado:**
+  - flechas, Ctrl+flechas, Inicio/Fin, Ctrl+Inicio/Fin, RePág/AvPág;
+  - Retroceso/Supr (con Ctrl: palabra), Ctrl+A/C/X/V, Ctrl+Z / Ctrl+Y;
+  - Tab pasa al gadget siguiente.
+- **Extras:** `RadSetGadgetPlaceholder`, `#RadGadget_BorderLess`.
+- Preparado para textos grandes.
+- Un solo estilo de texto (sin formato enriquecido).
+- **Eventos:** `Change`, `Focus`, `LostFocus`.
+- **Colores:** Front = texto, Back = fondo.
+
+### RadListViewGadget
+
+`RadListViewGadget(#Gadget, x, y, Width, Height [, Flags])`
+
+- **Flags:**
+  - `#PB_ListView_MultiSelect`: con Ctrl y Mayús;
+  - `#PB_ListView_ClickSelect`: cada clic marca o desmarca.
+- **Elementos:**
+  - `Add/Remove/ClearGadgetItems`, `CountGadgetItems`;
+  - `Get/SetGadgetItemText`, `Get/SetGadgetItemState` (1 = seleccionado), `Get/SetGadgetItemData`;
+  - `SetGadgetItemColor`;
+  - `AddGadgetItem` admite imagen.
+- **Estado:** el elemento seleccionado (-1 = ninguno). En multiselección, el elemento activo si está seleccionado.
+- **Texto:** el del elemento seleccionado.
+- **Teclado:** flechas, RePág/AvPág, Inicio/Fin, letra inicial.
+  - En MultiSelect: Mayús+flechas amplía; Ctrl+flechas mueve el cursor y Espacio marca; Ctrl+A selecciona todo.
+  - En ClickSelect: las flechas mueven el cursor y Espacio marca.
+- **Eventos:**
+  - `LeftClick`, `LeftDoubleClick`, `RightClick` sobre un elemento;
+  - `Change` al cambiar la selección con el teclado.
+- **Colores:** Front = texto, Back = fondo.
+
+### RadComboBoxGadget
+
+`RadComboBoxGadget(#Gadget, x, y, Width, Height [, Flags])`
+
+- **Flags:**
+  - `#PB_ComboBox_Editable`;
+  - `#PB_ComboBox_UpperCase` / `_LowerCase` (con Editable);
+  - `#PB_ComboBox_Image`: icono del elemento elegido.
+- **Elementos:** como ListView.
+- **Estado:** el elemento elegido (-1 = ninguno).
+- **Texto:** el texto mostrado. `SetGadgetText`:
+  - en editable, cambia el texto;
+  - si no, elige el elemento con ese texto.
+- **Lista desplegable:** ventana propia con el tema, con esquinas rectas. Se cierra al elegir, con Escape, al hacer clic fuera, al mover la ventana o al cambiar el foco.
+- **Teclado:**
+  - cerrado: flechas, RePág/AvPág, Inicio/Fin; Alt+Abajo o F4 abre; sin Editable, también letra inicial y Espacio;
+  - abierto: flechas, Intro elige, Escape cierra.
+- **Eventos:** `Change` (y `Focus` / `LostFocus` si es editable).
+- **Colores:** Front = texto, Back = fondo.
+
+### RadListIconGadget
+
+`RadListIconGadget(#Gadget, x, y, Width, Height, Title$, TitleWidth [, Flags])`
+
+| Flag | Efecto |
+|---|---|
+| `#PB_ListIcon_CheckBoxes` | casilla en la primera columna |
+| `#PB_ListIcon_ThreeState` | casillas de tres estados |
+| `#PB_ListIcon_MultiSelect` | selección múltiple |
+| `#PB_ListIcon_FullRowSelect` | la selección ocupa toda la fila |
+| `#PB_ListIcon_GridLines` | líneas de rejilla |
+| `#PB_ListIcon_AlwaysShowSelection` | se acepta (la selección siempre se ve) |
+| `#PB_ListIcon_HeaderDragDrop` | se acepta (pendiente) |
+
+**Modos** (`Set/GetGadgetAttribute(#G, #PB_ListIcon_DisplayMode)`):
+
+- `#PB_ListIcon_Report`: el modo por defecto;
+- `#PB_ListIcon_LargeIcon`: icono grande con el texto debajo;
+- `#PB_ListIcon_SmallIcon`: rejilla por filas;
+- `#PB_ListIcon_List`: rejilla por columnas.
+
+En los modos de iconos se ve la primera columna, sin cabecera ni casillas.
+
+**Columnas:**
+
+- `AddGadgetColumn` / `RemoveGadgetColumn`;
+- ancho: `Set/GetGadgetItemAttribute(#G, 0, #PB_ListIcon_ColumnWidth, Ancho, Columna)`;
+- título: `SetGadgetItemText(#G, -1, Título$, Columna)`;
+- número: `GetGadgetAttribute(#G, #PB_ListIcon_ColumnCount)`;
+- el ancho se cambia arrastrando el borde en la cabecera.
+
+**Elementos:**
+
+- `AddGadgetItem(#G, Pos, "col0" + #LF$ + "col1"… [, ImageID])`;
+- `Get/SetGadgetItemText` con columna;
+- `Get/SetGadgetItemState` con `#PB_ListIcon_Selected | _Checked | _Inbetween`;
+- `Get/SetGadgetItemData`, `Set/GetGadgetItemColor`.
+
+**Estado:** el elemento seleccionado (-1 = ninguno).
+
+**Orden:**
+
+- un clic en una cabecera manda `#RadEventType_ColumnClick`;
+- la flecha de orden la pone el programa;
+- **Radget no ordena los datos.**
+
+| Función / constante | Descripción |
+|---|---|
+| `RadGetGadgetClickedColumn(#G)` | Columna del último `ColumnClick`. |
+| `RadSetColumnSort(#G, Column, Direction)` | Flecha de orden: `#RadSort_None`, `#RadSort_Ascending`, `#RadSort_Descending`. |
+| `RadGetColumnSort(#G, Column)` | Dirección actual. |
+| `#RadListIcon_IconSize` (`$5AD6`) | Atributo: tamaño de los iconos grandes (32 por defecto). |
+
+**Edición de celdas** (mejora de Radget, solo en modo informe):
+
+| Función / constante | Descripción |
+|---|---|
+| `#RadListIcon_Editable` (`$5AD7`) | Atributo: `#True` activa la celda activa y la edición. |
+| `#RadListIcon_Column` (`$5AD9`) | Atributo: columna de la celda activa. La fila es el estado. |
+| `#RadListIcon_CellEdit` (`$5AD8`) | Atributo de columna: `SetGadgetItemAttribute(#G, 0, #RadListIcon_CellEdit, Modo, Columna)`. |
+| `#RadCell_Text` / `#RadCell_Numeric` / `#RadCell_ReadOnly` | Modos: texto (por defecto); dígitos, signo y punto; no editable. |
+| `#RadEventType_CellChanged` | Se manda al cambiar el texto de una celda. |
+| `RadGetEditedItem(#G)` / `RadGetEditedColumn(#G)` | Celda del último `CellChanged`. |
+| `RadEditGadgetCell(#G, Item, Column)` | Empieza a editar una celda desde el programa. |
+
+La celda activa se mueve con las flechas.
+
+- **Para empezar a editar:** doble clic, F2, Intro, o teclear (lo tecleado sustituye el texto).
+- **Mientras se edita:**
+  - Intro confirma y baja;
+  - Tab / Mayús+Tab confirma y cambia de columna;
+  - Arriba/Abajo confirma y cambia de fila;
+  - Esc cancela;
+  - al perder el foco, se confirma.
+- **Sin editar:** Supr vacía la celda; Ctrl+C / Ctrl+V copian y pegan su texto.
+
+```purebasic
+RadSetGadgetAttribute(#Lista, #RadListIcon_Editable, #True)
+RadSetGadgetItemAttribute(#Lista, 0, #RadListIcon_CellEdit, #RadCell_Numeric, 2)
+...
+If EventGadget() = #Lista And RadEventType() = #RadEventType_CellChanged
+  Debug GetGadgetItemText(#Lista, RadGetEditedItem(#Lista), RadGetEditedColumn(#Lista))
+EndIf
+```
+
+**Teclado:**
+
+- como ListView;
+- Izquierda/Derecha desplazan en horizontal (con edición, mueven la celda);
+- Espacio marca la casilla o la selección;
+- Mayús+rueda: desplazamiento horizontal.
+
+**Eventos:**
+
+- `LeftClick`, `LeftDoubleClick`, `RightClick` sobre un elemento;
+- `Change`: selección por teclado o casilla;
+- `#RadEventType_ColumnClick`, `#RadEventType_CellChanged`.
+
+### RadTreeGadget
+
+`RadTreeGadget(#Gadget, x, y, Width, Height [, Flags])`
+
+- **Flags:**
+  - `#PB_Tree_NoLines`: sin guías de nivel;
+  - `#PB_Tree_NoButtons`: sin flechas; el doble clic despliega;
+  - `#PB_Tree_CheckBoxes`;
+  - `#PB_Tree_ThreeState`;
+  - `#PB_Tree_AlwaysShowSelection`: se acepta.
+- **Elementos:** `AddGadgetItem(#G, Pos, Texto$ [, ImageID [, Nivel]])`.
+  - El nivel es el último parámetro; 0 = raíz.
+  - Los índices cuentan también los elementos ocultos en nodos cerrados.
+  - `RemoveGadgetItem` quita también los hijos.
+  - Funcionan `ClearGadgetItems`, `CountGadgetItems`, `Get/SetGadgetItemText/Data`, `SetGadgetItemImage` y `Set/GetGadgetItemColor`.
+- **Estados de elemento:** `#PB_Tree_Selected`, `_Expanded`, `_Collapsed`, `_Checked`, `_Inbetween`.
+- `GetGadgetItemAttribute(#G, Item, #PB_Tree_SubLevel)`: nivel.
+- **Estado:** el elemento seleccionado. `SetGadgetState` abre los nodos necesarios para que se vea.
+- **Texto:** el del seleccionado.
+- **Teclado:**
+  - flechas: Derecha abre o baja al hijo; Izquierda cierra o sube al padre;
+  - RePág/AvPág, Inicio/Fin;
+  - `+` / `-` / `*`;
+  - Espacio marca la casilla;
+  - letra inicial.
+- **Mejoras:**
+  - `RadSetGadgetItemBadge`: etiqueta a la derecha;
+  - `RadSetGadgetItemIcon` con color de tinte por elemento;
+  - `#RadList_SoftSelect` (`$5AD4`): atributo; selección con tono suave y borde de acento;
+  - `#RadGadget_BorderLess`.
+- **Eventos:**
+  - `LeftClick`, `LeftDoubleClick`, `RightClick` sobre un elemento;
+  - `Change` al cambiar la selección o una casilla.
+- **Colores:** Front = texto, Back = fondo.
+
+### RadSegmentGadget
+
+`RadSegmentGadget(#Gadget, x, y, Width, Height [, Flags])` — *nuevo*.
+
+Una fila de botones de los que solo uno está elegido, como un grupo de Option con forma de botón. Sirve para opciones (`Mundo | Local`), herramientas o pestañas de documento.
+
+| Flag | Efecto |
+|---|---|
+| `#RadSegment_Fit` | ancho de cada botón según su contenido (por defecto, iguales) |
+| `#RadSegment_Subtle` | el elegido con un tono suave (por defecto, acento) |
+| `#RadSegment_Tint` | iconos con el color del texto |
+| `#RadSegment_Plain` | sin caja ni separadores: botones sueltos (pestañas de documento, barras de herramientas) |
+
+| Atributo | Descripción |
+|---|---|
+| `#RadSegment_Gap` (`$5ADA`) | Separación entre botones (0; con Plain, 4). |
+| `#RadSegment_ContentWidth` (`$5ADB`) | Solo lectura: ancho que ocupan los botones, para colocar algo justo detrás (con Fit, tras dibujarse). |
+
+- **Elementos:**
+  - `AddGadgetItem(#G, Pos, Texto$ [, ImageID])`; con texto `""` el botón lleva solo icono;
+  - `Remove/ClearGadgetItems`, `CountGadgetItems`;
+  - `Set/GetGadgetItemText`, `SetGadgetItemImage`, `Set/GetGadgetItemData`.
+- **Insignias:** `RadSetGadgetItemBadge(#G, Item, Texto$ [, Color])`.
+  - `""` = punto, p. ej. para "sin guardar";
+  - `#RadBadge_None` la quita.
+- **Estado:** el elemento elegido (-1 = ninguno).
+- **Texto:** el del elegido.
+- **Teclado:** Izquierda/Derecha, Inicio/Fin.
+- **Eventos:** `Change`.
+
+### RadCalendarGadget
+
+`RadCalendarGadget(#Gadget, x, y, Width, Height [, Date [, Flags]])`
+
+- `Date = 0`: hoy.
+- **Flags:** `#PB_Calendar_Borderless`.
+- **Estado:** la fecha elegida, a las 00:00:00.
+- **Atributos:** `#PB_Calendar_Minimum`, `#PB_Calendar_Maximum` (0 = sin límite).
+- **Días marcados:** `SetGadgetItemState(#G, Fecha, #RadCalendar_Marked)` pone un punto bajo el número; `#RadCalendar_Normal` lo quita. PureBasic quitó `#PB_Calendar_Bold` en la 6.1x.
+- **Ratón:** flechas de mes, clic en un día (también de los meses vecinos), rueda.
+- **Teclado:** flechas (día / semana), RePág/AvPág (mes), Inicio/Fin.
+- **Eventos:** `Change`.
+
+| Función | Descripción |
+|---|---|
+| `RadSetCalendarText(Months$, Days$)` | Nombres separados por comas; los días empiezan por domingo, como `DayOfWeek()`. Por defecto en español. Vale también para el Date. |
+| `RadSetCalendarFirstDay(Day)` | Primer día de la semana: 0 = domingo, 1 = lunes (por defecto). |
+
+### RadDateGadget
+
+`RadDateGadget(#Gadget, x, y, Width, Height [, Mask$ [, Date [, Flags]]])`
+
+- `Mask$` como `FormatDate()`: `%yyyy %yy %mm %dd %hh %ii %ss`. Por defecto `"%dd/%mm/%yyyy"`.
+- `Date = 0`: ahora.
+- **Flags:**
+  - `#PB_Date_UpDown`: botones arriba/abajo en lugar del calendario;
+  - `#PB_Date_CheckBox`: casilla para dejar la fecha sin valor; `GetGadgetState` devuelve 0 si está desmarcada.
+- **Estado:** la fecha.
+- **Texto:** la fecha con la máscara; `SetGadgetText` la lee con la máscara.
+- **Atributos:** `#PB_Date_Minimum`, `#PB_Date_Maximum`.
+- **Edición por partes:**
+  - clic o Izquierda/Derecha elige la parte;
+  - Arriba/Abajo y la rueda la cambian;
+  - se pueden escribir los dígitos.
+- **Calendario desplegable** (esquinas rectas):
+  - se abre con el botón, Alt+Abajo o F4;
+  - dentro: flechas, RePág/AvPág; Intro elige; Escape cierra.
+- **Eventos:** `Change`.
+- **Colores:** Front = texto, Back = campo.
+
+### RadImageGadget
+
+`RadImageGadget(#Gadget, x, y, Width, Height, ImageID [, Flags])`
+
+- `ImageID` o número de imagen; 0 = sin imagen.
+- **Flags:** `#PB_Image_Border`.
+- La imagen se dibuja a su tamaño, arriba a la izquierda, como el estándar.
+- **Atributo propio:** `#RadImage_Fit` (`$5AD5`) ajusta la imagen al gadget sin deformarla, centrada. También la amplía.
+- **Estado:** el ImageID mostrado.
+- **Eventos:** `LeftClick`, `LeftDoubleClick`, `RightClick`, `RightDoubleClick`.
+
+### RadContainerGadget
+
+`RadContainerGadget(#Gadget, x, y, Width, Height [, Flags])`
+
+- Después se crean los gadgets de dentro (coordenadas relativas) y se termina con `RadCloseGadgetList()`.
+- **Flags:**
+  - `#PB_Container_BorderLess`: el valor por defecto;
+  - `_Flat`, `_Single`, `_Raised`: borde de 1 px;
+  - `_Double`: borde de 2 px;
+  - `#RadGadget_BorderLess`: sin línea aunque tenga estilo. `#PB_Container_BorderLess` vale 0 y no sirve para esto.
+- **Fondo:**
+  - con borde o estilo (`"Card"`), `#RadColor_Surface`;
+  - sin ellos, transparente (el de lo que tiene detrás).
+- Los gadgets Radget de dentro heredan su tema y se deshabilitan u ocultan con él.
+- No manda eventos.
+- **Colores:** Back = fondo.
+
+### RadPanelGadget
+
+`RadPanelGadget(#Gadget, x, y, Width, Height)`
+
+```purebasic
+RadPanelGadget(#Panel, 10, 10, 400, 300)
+  RadAddGadgetItem(#Panel, -1, "General")       ; abre la lista de la pestaña
+    RadButtonGadget(#PB_Any, 10, 10, 100, 30, "Uno")
+  RadAddGadgetItem(#Panel, -1, "Avanzado")      ; cierra la anterior y abre esta
+    RadButtonGadget(#PB_Any, 10, 10, 100, 30, "Dos")
+RadCloseGadgetList()                            ; uno solo al final
+```
+
+- Para añadir más tarde: `RadOpenGadgetList(#Panel, Pestaña)` … `RadCloseGadgetList()`.
+- **Estado:** la pestaña activa.
+- **Elementos:** `Count/Remove/ClearGadgetItems`, `Get/SetGadgetItemText`.
+- **Atributos de lectura:** `#PB_Panel_ItemWidth`, `#PB_Panel_ItemHeight`, `#PB_Panel_TabHeight`.
+- **Atributo propio** `#RadPanel_TabStyle` (`$5AD1`): `#RadTabs_Classic` (por defecto), `#RadTabs_Pills` o `#RadTabs_Underline`.
+- Si las pestañas no caben, se estrechan.
+- **Teclado** (con el foco en las pestañas): Izquierda/Derecha, Inicio/Fin.
+- **Eventos:** `Change`.
+
+### RadScrollAreaGadget
+
+`RadScrollAreaGadget(#Gadget, x, y, Width, Height, InnerWidth, InnerHeight [, ScrollStep [, Flags]])`
+
+- Después se crean los gadgets del área interior y se termina con `RadCloseGadgetList()`.
+- **Flags:** `#PB_ScrollArea_*` se aceptan; el aspecto lo da el tema.
+- **Atributos:** `#PB_ScrollArea_InnerWidth`, `_InnerHeight`, `_X`, `_Y`, `_ScrollStep`.
+- **Ratón:**
+  - barras;
+  - rueda sobre el área y sobre los gadgets Radget de dentro que no la usan; Mayús+rueda desplaza en horizontal;
+  - sobre un gadget nativo la rueda no llega.
+- **Eventos:** `Change` al desplazarse.
+
+### RadSplitterGadget
+
+`RadSplitterGadget(#Gadget, x, y, Width, Height, #Gadget1, #Gadget2 [, Flags])`
+
+- **Flags:**
+  - `#PB_Splitter_Vertical`: gadgets a izquierda y derecha;
+  - `#PB_Splitter_Separator`: se acepta;
+  - `#PB_Splitter_FirstFixed` / `_SecondFixed`: ese gadget conserva su tamaño al redimensionar. Sin ellos, se mantiene la proporción.
+- Los dos gadgets (estándar o Radget) deben estar en la misma lista que el splitter. Se colocan a sus lados; no se reparentan.
+- **Estado:** posición del separador, es decir, el tamaño del primer gadget.
+- **Atributos:** `#PB_Splitter_FirstMinimumSize`, `_SecondMinimumSize`, `_FirstGadget`, `_SecondGadget`.
+- El gadget es el separador. Moverlo con `RadResizeGadget`, que recoloca los dos.
+- **Eventos:** `Change`.
+
+---
+
+## 14. Diferencias con los gadgets estándar
+
+- **Eventos de más:** el canvas Radget manda eventos que el nativo no manda. Usar `RadEventType()`, o `EventType()` con las macros.
+- **Contenedores:** se cierran con `RadCloseGadgetList()` y se reabren con `RadOpenGadgetList()`. Con las macros, `CloseGadgetList()` y `OpenGadgetList()` ya los llaman.
+  - Radget lleva su propia pila de listas, porque PureBasic no distingue la lista de un contenedor de la de la ventana.
+  - Cerrar un contenedor Radget con el comando nativo descoloca esa pila.
+- **Gadgets de varias piezas** (Frame, Panel, ScrollArea, Splitter, listas con barras): moverlos, ocultarlos y liberarlos con las funciones `Rad*` o las macros, no con los comandos nativos.
+- **Option:** un gadget nativo creado entre dos opciones no corta el grupo.
+- **Dibujo aplazado:** los cambios desde el programa se ven al volver al bucle de eventos (ver [11](#11-dibujo-y-rendimiento)).
+- **Tab:**
+  - solo recorre gadgets Radget; los nativos se alcanzan con el ratón o con Tab desde otro nativo;
+  - un atajo propio del programa con Tab en esa ventana se pierde mientras un gadget Radget tiene el foco.
+- **Ventanas desplegables** (ComboBox, Date): tienen esquinas rectas porque son una ventana emergente.
+- **Encima de una vista 3D** (`OpenWindowedScreen`): los gadgets Radget se ven encima sin parpadeo, pero sus esquinas no pueden ser transparentes. Usar el estilo `Square` en todo lo que vaya encima. Los gadgets nativos quedan debajo de la vista.
+- **ListIcon:** Radget no ordena los datos; solo pinta la flecha. `#PB_ListIcon_HeaderDragDrop` está pendiente.
+- **Editor:** sin formato enriquecido. Tab no escribe un tabulador.
+- **Calendar / Date:** textos en español y semana desde el lunes por defecto. Para marcar días se usa `#RadCalendar_Marked`.
+- **Al cerrar una ventana**, conviene liberar sus gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros).

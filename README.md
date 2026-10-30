@@ -40,9 +40,11 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadSegmentGadget` | *(nuevo)* botones agrupados, uno elegido (Mundo / Local, herramientas...) |
 | `RadNumberGadget` | *(nuevo)* campo numérico con decimales y etiqueta arrastrable (X / Y / Z) |
 
+La referencia completa de funciones, constantes, eventos y atributos está en [`docs/API.md`](docs/API.md).
+
 ## Requisitos
 
-- PureBasic **6.50** o superior.
+- Desarrollado con PureBasic **6.50 beta**, pero es posible que funciones con versiones anteriores.
 - Los archivos fuente están en UTF-8 con BOM (necesario para que el IDE y el compilador lean bien los acentos).
 - Recomendado: activar *Enable DPI aware executable* en las opciones del compilador.
 
@@ -96,7 +98,7 @@ RadThemeSave("MiTema", "mitema.radtheme")      ; archivo de texto (preferencias)
 Nombre$ = RadThemeLoad("mitema.radtheme")      ; devuelve el nombre del tema cargado
 ```
 
-`examples/Fase7_EditorTemas.pb` es un editor de temas con vista previa: guarda y carga archivos `.radtheme` y copia al portapapeles el código PureBasic que crea el tema. `RadThemeColorName()` / `RadThemeValueName()` dan el nombre de cada color y valor ("Accent", "Radius"...) y `RadThemeGetFont()` la fuente de un tema.
+`examples/Fase7/Fase7_EditorTemas.pb` es un editor de temas con vista previa: guarda y carga archivos `.radtheme` y copia al portapapeles el código PureBasic que crea el tema. `RadThemeColorName()` / `RadThemeValueName()` dan el nombre de cada color y valor ("Accent", "Radius"...) y `RadThemeGetFont()` la fuente de un tema.
 
 ### Estilos
 
@@ -168,15 +170,17 @@ RadTextGadget(#Tecla, x, y, 56, 22, "Ctrl B", #PB_Text_Border | #PB_Text_Center)
 RadSetGadgetStyle(#Tecla, "Key")
 ```
 
-Ver `examples/Fase7_Piezas.pb`.
+Ver `examples/Fase7/Fase7_Piezas.pb`.
 
 ### Demo
 
-`examples/Demo_Editor.pb` es un editor de escenas completo hecho con Radget y una vista 3D de OGRE: pestañas de documento, árbol de escena con iconos de color, vista 3D con piezas flotantes, recursos / registro / consola, inspector con tarjetas (posición, rotación y escala mueven el objeto en 3D) y barra de estado. Con `#Demo3D = #False` funciona sin OGRE.
+`examples/Demo/Demo_Editor.pb` es un prototipo de editor de escenas completo hecho con Radget y una vista 3D de OGRE: pestañas de documento, árbol de escena con iconos de color, vista 3D con piezas flotantes, recursos / registro / consola, inspector con tarjetas (posición, rotación y escala mueven el objeto en 3D) y barra de estado. Con `#Demo3D = #False` funciona sin OGRE.
+
+![Demo del editor de escenas hecha con Radget](docs/images/demo-editor.png)
 
 ### Encima de una vista 3D
 
-Los gadgets Radget se pueden poner encima de una vista 3D (`OpenWindowedScreen` con OGRE): se ven sin parpadeo y sin restar fotogramas (probado en Linux). Los gadgets nativos quedan debajo de la vista. Las esquinas no pueden ser transparentes, así que encima del 3D conviene usar esquinas rectas con el estilo `Square` ("Chip Square", "Card Square"...). Ver `examples/Fase7_Superposicion3D.pb`.
+Los gadgets Radget se pueden poner encima de una vista 3D (`OpenWindowedScreen` con OGRE): se ven sin parpadeo y sin restar fotogramas (probado en Linux). Los gadgets nativos quedan debajo de la vista. Las esquinas no pueden ser transparentes, así que encima del 3D conviene usar esquinas rectas con el estilo `Square` ("Chip Square", "Card Square"...). Ver `examples/Fase7/Fase7_Superposicion3D.pb`.
 
 ### Animaciones
 
@@ -230,7 +234,7 @@ Debug RadGetDrawCount()         ; canvas dibujados
 Debug RadGetDrawTime()          ; ms dibujando (aproximado)
 ```
 
-`examples/Fase7_Rendimiento.pb` mide los casos típicos (crear muchos gadgets, cambiar de tema, listas grandes, Editor).
+`examples/Fase7/Fase7_Rendimiento.pb` mide los casos típicos (crear muchos gadgets, cambiar de tema, listas grandes, Editor).
 
 ## Estructura
 
@@ -239,7 +243,8 @@ Radget.pbi          punto de entrada (módulo Radget)
 RadgetMacros.pbi    macros opcionales con los nombres estándar
 core/               núcleo: utilidades, DPI, temas, registro y eventos, dibujo
 gadgets/            un archivo por gadget
-examples/           programas de prueba
+examples/           programas de prueba: una carpeta por fase (Fase0…Fase7, Fase55)
+                    y Demo/ con la demo del editor de escenas
 ```
 
 ## Diferencias conocidas con los gadgets estándar

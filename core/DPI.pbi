@@ -8,7 +8,7 @@
 ;    Así todo el código de dibujo usa unidades lógicas y queda nítido.
 ;  - Las coordenadas del ratón del canvas se asumen en píxeles físicos y se
 ;    dividen por esa misma escala. (PENDIENTE DE VERIFICAR con escalado > 100 %
-;    en las tres plataformas: ver examples/Fase0_Test.pb)
+;    en las tres plataformas: ver examples/Fase0/Fase0_Test.pb)
 ;==============================================================================
 
 ; Escala del escritorio (1.0 si el ejecutable no es DPI aware)

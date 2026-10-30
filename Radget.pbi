@@ -13,8 +13,8 @@
 ; compilador para que los gadgets se dibujen nítidos con escalado > 100 %.
 ;==============================================================================
 
-CompilerIf #PB_Compiler_Version < 650
-  CompilerError "Radget requiere PureBasic 6.50 o superior."
+CompilerIf #PB_Compiler_Version < 640
+  CompilerError "Radget requiere PureBasic 6.40 o superior."
 CompilerEndIf
 
 DeclareModule Radget
@@ -347,3 +347,10 @@ Module Radget
 EndModule
 
 UseModule Radget
+
+; IDE Options = PureBasic 6.50 beta 4 (Linux - x64)
+; CursorPosition = 16
+; FirstLine = 12
+; Folding = -
+; EnableXP
+; DPIAware
