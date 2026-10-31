@@ -316,6 +316,18 @@ DeclareModule Radget
   Declare   RadSetGadgetItemBadge(Gadget, Item, Text$, Color = #PB_Default)
   Declare   RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0, Color = #PB_Default)
   #RadList_SoftSelect = $5AD4     ; atributo: selección con tono suave y borde de acento
+  ; Tree: arrastrar y soltar elementos dentro del árbol (ver gadgets/Tree.pbi)
+  #RadTree_DragDrop = $5ADD       ; atributo: #True = se pueden arrastrar los elementos
+  #RadEventType_ItemDrop = #PB_EventType_FirstCustomValue + 60004   ; se ha soltado un elemento
+  Enumeration RadDrop
+    #RadDrop_Before               ; antes del destino (mismo nivel)
+    #RadDrop_Inside               ; dentro del destino (primer hijo)
+    #RadDrop_After                ; después del destino y de toda su rama (mismo nivel)
+  EndEnumeration
+  Declare.i RadGetDragItem(Gadget)                   ; elemento arrastrado
+  Declare.i RadGetDropItem(Gadget)                   ; elemento de destino
+  Declare.i RadGetDropPosition(Gadget)               ; #RadDrop_*
+  Declare.i RadMoveTreeItem(Gadget, Item, Target, Position)   ; nuevo índice o -1
 
   ; Calendar: ver gadgets/Calendar.pbi
   Declare.i RadCalendarGadget(Gadget, x, y, Width, Height, Date = 0, Flags = 0)

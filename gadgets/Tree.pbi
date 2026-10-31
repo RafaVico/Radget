@@ -31,6 +31,13 @@
 ;     se tiñe con Color (o, sin él, con el color del texto del elemento)
 ;     (toma el color del texto del elemento)
 ;   Atributo #RadList_SoftSelect: selección con tono suave y borde de acento.
+;   Arrastrar y soltar: SetGadgetAttribute(#G, #RadTree_DragDrop, #True). Se arrastra
+;     un elemento a otro: antes (cuarto superior de la fila), dentro (centro: primer
+;     hijo) o después (cuarto inferior); una línea o un recuadro de acento lo marca.
+;     Escape cancela. Al soltar se manda #RadEventType_ItemDrop; RadGetDragItem(),
+;     RadGetDropItem() y RadGetDropPosition() (#RadDrop_Before / _Inside / _After)
+;     dicen qué y dónde. Radget no mueve nada: el programa decide, y
+;     RadMoveTreeItem(#G, Elemento, Destino, Posición) mueve la rama entera.
 ; SetGadgetColor: FrontColor = texto, BackColor = fondo
 ;==============================================================================
 
@@ -70,6 +77,18 @@ Structure RadTree Extends RadGadget
   *Scroll.RadScrollBar
   ScrollW.i
   ScrollVisible.i
+  ; arrastrar y soltar (#RadTree_DragDrop)
+  DragDrop.i
+  DragArmed.i         ; botón pulsado sobre un elemento (aún sin arrastrar)
+  Dragging.i
+  DragSrc.i           ; elemento que se arrastra
+  PressX.d
+  PressY.d
+  DropTarget.i        ; elemento bajo el ratón (-1 = no se puede soltar ahí)
+  DropPos.i           ; #RadDrop_*
+  DragItem.i          ; último #RadEventType_ItemDrop: origen, destino y posición
+  DropItem.i
+  DropItemPos.i
 EndStructure
 
 Enumeration TreePart
@@ -155,6 +174,22 @@ Procedure.i TreeParent(*g.RadTree, Index)
     If *p\Level < *it\Level : ProcedureReturn i : EndIf
   Next
   ProcedureReturn -1
+EndProcedure
+
+; Índice siguiente a la rama de Index (el elemento y todos sus descendientes)
+Procedure.i TreeBranchEnd(*g.RadTree, Index)
+  Protected *it.RadTreeItem = TreeItem(*g, Index), i, *nx.RadTreeItem
+  If *it = 0 : ProcedureReturn Index : EndIf
+  For i = Index + 1 To *g\AllCount - 1
+    *nx = *g\All(i)
+    If *nx\Level <= *it\Level : ProcedureReturn i : EndIf
+  Next
+  ProcedureReturn *g\AllCount
+EndProcedure
+
+; ¿Está Index en la rama de Branch (el propio elemento o un descendiente)?
+Procedure.i TreeInBranch(*g.RadTree, Branch, Index)
+  ProcedureReturn Bool(Index >= Branch And Index < TreeBranchEnd(*g, Branch))
 EndProcedure
 
 Procedure.d TreeRowHeight(*g.RadTree, *t.RadTheme)
@@ -264,6 +299,84 @@ Procedure TreeLayout(*g.RadTree)
     *g\Scroll\Hidden = Bool(Need = #False Or *g\Hidden)
     HideGadget(*g\Scroll\Gadget, *g\Scroll\Hidden)
   EndIf
+EndProcedure
+
+;--- Arrastrar y soltar ------------------------------------------------------------------
+; Con #RadTree_DragDrop se arrastra un elemento (a partir de 4 px). La posición del
+; ratón en la fila de destino decide dónde caería: cuarto superior = antes, centro
+; = dentro (primer hijo), cuarto inferior = después (tras toda su rama). "Después"
+; de un nodo abierto con hijos se ve justo encima de su primer hijo: cuenta como
+; "dentro". No se puede soltar en el propio elemento ni dentro de su rama. Al
+; soltar se manda #RadEventType_ItemDrop; Radget no mueve nada (RadMoveTreeItem).
+
+Procedure TreeDropCalc(*g.RadTree)
+  Protected *t.RadTheme = ThemeOf(*g), RowH.d = TreeRowHeight(*g, *t), bw.d = TreeBorder(*g, *t)
+  Protected my.d = CanvasMouseY(*g) - bw - 1, f.d, Row, *it.RadTreeItem, Pos
+  *g\DropTarget = -1
+  TreeEnsure(*g)
+  If *g\VisCount = 0 : ProcedureReturn : EndIf
+  If my < 0 : my = 0 : EndIf
+  Row = *g\Top + Round(my / RowH, #PB_Round_Down)
+  f = my / RowH - Round(my / RowH, #PB_Round_Down)
+  If Row >= *g\VisCount : Row = *g\VisCount - 1 : f = 1 : EndIf
+  *it = *g\Vis(Row)
+  If f < 0.25
+    Pos = #RadDrop_Before
+  ElseIf f > 0.75
+    Pos = #RadDrop_After
+  Else
+    Pos = #RadDrop_Inside
+  EndIf
+  If Pos = #RadDrop_After And *it\HasKids And *it\Expanded : Pos = #RadDrop_Inside : EndIf
+  If TreeInBranch(*g, *g\DragSrc, *it\Index) : ProcedureReturn : EndIf
+  *g\DropTarget = *it\Index
+  *g\DropPos = Pos
+EndProcedure
+
+Procedure TreeDragEnd(*g.RadTree, Drop)
+  If *g\Dragging And Drop And *g\DropTarget >= 0
+    *g\DragItem = *g\DragSrc : *g\DropItem = *g\DropTarget : *g\DropItemPos = *g\DropPos
+    PostGadgetEvent(*g, #RadEventType_ItemDrop)
+  EndIf
+  *g\Dragging = #False : *g\DragArmed = #False : *g\DropTarget = -1
+  Redraw(*g)
+EndProcedure
+
+; Mueve la rama de Item junto a Target (#RadDrop_*). Devuelve el nuevo índice de
+; Item, o -1 si no se puede (Target dentro de la rama de Item, índices no válidos).
+Procedure.i TreeMoveItem(*g.RadTree, Item, Target, Position)
+  Protected *src.RadTreeItem, *dst.RadTreeItem, *sel.RadTreeItem, *it.RadTreeItem, *rel, SrcEnd, Idx, NewLevel, Delta, i, n
+  TreeEnsure(*g)
+  *src = TreeItem(*g, Item) : *dst = TreeItem(*g, Target)
+  If *src = 0 Or *dst = 0 Or TreeInBranch(*g, Item, Target) : ProcedureReturn -1 : EndIf
+  SrcEnd = TreeBranchEnd(*g, Item)
+  n = SrcEnd - Item
+  Select Position
+    Case #RadDrop_Before : Idx = Target                     : NewLevel = *dst\Level
+    Case #RadDrop_Inside : Idx = Target + 1                 : NewLevel = *dst\Level + 1
+    Case #RadDrop_After  : Idx = TreeBranchEnd(*g, Target)  : NewLevel = *dst\Level
+    Default : ProcedureReturn -1
+  EndSelect
+  *sel = TreeItem(*g, *g\State)
+  Delta = NewLevel - *src\Level
+  Protected Dim Block.i(n - 1)
+  For i = 0 To n - 1 : Block(i) = *g\All(Item + i) : Next
+  ; posición: si el hueco está dentro o junto a la rama, no se mueve (solo el nivel)
+  If Idx < Item Or Idx > SrcEnd
+    If Idx < *g\AllCount : *rel = *g\All(Idx) : Else : *rel = 0 : EndIf
+    For i = 0 To n - 1
+      ChangeCurrentElement(*g\Items(), Block(i))
+      If *rel : MoveElement(*g\Items(), #PB_List_Before, *rel) : Else : MoveElement(*g\Items(), #PB_List_Last) : EndIf
+    Next
+  EndIf
+  For i = 0 To n - 1
+    *it = Block(i) : *it\Level = *it\Level + Delta
+  Next
+  If Position = #RadDrop_Inside : *dst\Expanded = #True : EndIf
+  TreeRebuildStruct(*g)
+  If *sel : *g\State = *sel\Index : EndIf
+  TreeEnsure(*g)
+  ProcedureReturn *src\Index
 EndProcedure
 
 ;--- Dibujo -------------------------------------------------------------------------------
@@ -446,6 +559,27 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
     y = y + RowH
   Next
 
+  ; arrastrando: dónde caería (línea antes / después, recuadro dentro)
+  If ShapePass() And *g\Dragging And *g\DropTarget >= 0
+    *it = TreeItem(*g, *g\DropTarget)
+    If *it And *it\Row >= *g\Top
+      y = y0 + (*it\Row - *g\Top) * RowH
+      VectorSourceColor(*t\Color[#RadColor_Accent])
+      If *g\DropPos = #RadDrop_Inside
+        PathRoundBox(x0 + 2, y + 1, x1 - x0 - 4, RowH - 2, MinD(r, 5))
+        StrokePath(2)
+      Else
+        If *g\DropPos = #RadDrop_After : y = y + RowH : EndIf
+        y = MinD(MaxD(y, y0 + 3), y1 - 3)
+        x = TreeContentX(*g, *t, *it) + #TreeIndent - 2
+        AddPathCircle(x, y, 3)
+        StrokePath(2)
+        MovePathCursor(x + 3, y) : AddPathLine(x1 - 4, y)
+        StrokePath(2, #PB_Path_RoundEnd)
+      EndIf
+    EndIf
+  EndIf
+
   If ShapePass()
     RestoreVectorState()
   ElseIf DrawPass = #Pass_Text
@@ -503,14 +637,14 @@ Procedure.i TreeFilter(*g.RadTree, Type)
       If *g\DoubleValid : ProcedureReturn Type : EndIf
     Case #PB_EventType_RightClick
       If TreeHit(*g, @Row) <> #TreePart_None : ProcedureReturn Type : EndIf
-    Case #PB_EventType_Change
+    Case #PB_EventType_Change, #RadEventType_ItemDrop
       If IsRadPosted() : ProcedureReturn Type : EndIf
   EndSelect
   ProcedureReturn #RadEventType_Ignored
 EndProcedure
 
 Procedure TreeEvent(*g.RadTree, Type)
-  Protected Row.Integer, Part, *it.RadTreeItem, Key, Rows, c, p, *cur.RadTreeItem, CurRow
+  Protected Row.Integer, Part, *it.RadTreeItem, Key, Rows, c, p, *cur.RadTreeItem, CurRow, my.d, RowH.d
   TreeEnsure(*g)
   Select Type
     Case #PB_EventType_MouseEnter
@@ -520,8 +654,35 @@ Procedure TreeEvent(*g.RadTree, Type)
       *g\Hover = #False : *g\HoverRow = -1 : RedrawMain(*g)
 
     Case #PB_EventType_MouseMove
-      TreeHit(*g, @Row)
-      If Row\i <> *g\HoverRow : *g\HoverRow = Row\i : RedrawMain(*g) : EndIf
+      If *g\DragArmed And *g\Dragging = #False
+        If Abs(CanvasMouseX(*g) - *g\PressX) > 4 Or Abs(CanvasMouseY(*g) - *g\PressY) > 4
+          *g\Dragging = #True
+          *g\ClickValid = #False             ; al soltar no es un clic
+          *g\HoverRow = -1
+        EndIf
+      EndIf
+      If *g\Dragging
+        ; cerca de los bordes, desplazar
+        my = CanvasMouseY(*g)
+        RowH = TreeRowHeight(*g, ThemeOf(*g))
+        If my < RowH / 2
+          *g\Top = *g\Top - 1 : TreeClampTop(*g)
+        ElseIf my > *g\Height - RowH / 2
+          *g\Top = *g\Top + 1 : TreeClampTop(*g)
+        EndIf
+        TreeDropCalc(*g)
+        Redraw(*g)
+      Else
+        TreeHit(*g, @Row)
+        If Row\i <> *g\HoverRow : *g\HoverRow = Row\i : RedrawMain(*g) : EndIf
+      EndIf
+
+    Case #PB_EventType_LeftButtonUp
+      If *g\Dragging
+        TreeDragEnd(*g, #True)
+      Else
+        *g\DragArmed = #False
+      EndIf
 
     Case #PB_EventType_LeftButtonDown, #PB_EventType_RightButtonDown
       If *g\Focused = #False : SetActiveGadget(*g\Gadget) : EndIf
@@ -535,6 +696,10 @@ Procedure TreeEvent(*g.RadTree, Type)
         Else
           TreeSelect(*g, *it\Index, #True)
           If Part = #TreePart_Check And Type = #PB_EventType_LeftButtonDown : TreeToggleCheck(*g, *it\Index) : EndIf
+          If Part = #TreePart_Item And Type = #PB_EventType_LeftButtonDown And *g\DragDrop And *g\Disabled = #False
+            *g\DragArmed = #True : *g\DragSrc = *it\Index
+            *g\PressX = CanvasMouseX(*g) : *g\PressY = CanvasMouseY(*g)
+          EndIf
         EndIf
       EndIf
 
@@ -554,6 +719,10 @@ Procedure TreeEvent(*g.RadTree, Type)
 
     Case #PB_EventType_KeyDown
       Key  = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
+      If *g\Dragging
+        If Key = #PB_Shortcut_Escape : TreeDragEnd(*g, #False) : EndIf
+        ProcedureReturn
+      EndIf
       Rows = TreeVisibleRows(*g)
       *cur = TreeItem(*g, *g\State)
       CurRow = -1
@@ -636,6 +805,7 @@ EndProcedure
 Procedure TreeRemoveItem(*g.RadTree, Item)
   Protected *it.RadTreeItem = TreeItem(*g, Item), Level, Count = 1, i, *nx.RadTreeItem
   If *it = 0 : ProcedureReturn : EndIf
+  *g\Dragging = #False : *g\DragArmed = #False : *g\DropTarget = -1
   Level = *it\Level
   While Item + Count < *g\AllCount
     *nx = *g\All(Item + Count)
@@ -657,6 +827,7 @@ Procedure TreeRemoveItem(*g.RadTree, Item)
 EndProcedure
 
 Procedure TreeClearItems(*g.RadTree)
+  *g\Dragging = #False : *g\DragArmed = #False : *g\DropTarget = -1
   ForEach *g\Items() : TreeFreeIcon(@*g\Items()) : Next
   ClearList(*g\Items())
   *g\State = -1 : *g\Top = 0
@@ -776,10 +947,15 @@ EndProcedure
 
 Procedure TreeSetAttribute(*g.RadTree, Attribute, Value)
   If Attribute = #RadList_SoftSelect : *g\SoftSelect = Bool(Value) : EndIf
+  If Attribute = #RadTree_DragDrop
+    *g\DragDrop = Bool(Value)
+    If *g\DragDrop = #False And (*g\Dragging Or *g\DragArmed) : TreeDragEnd(*g, #False) : EndIf
+  EndIf
 EndProcedure
 
 Procedure.i TreeGetAttribute(*g.RadTree, Attribute)
   If Attribute = #RadList_SoftSelect : ProcedureReturn *g\SoftSelect : EndIf
+  If Attribute = #RadTree_DragDrop : ProcedureReturn *g\DragDrop : EndIf
   ProcedureReturn 0
 EndProcedure
 
@@ -812,6 +988,37 @@ Procedure RadSetGadgetItemIcon(Gadget, Item, Image, Flags = 0, Color = #PB_Defau
   EndIf
 EndProcedure
 
+; Último #RadEventType_ItemDrop: elemento arrastrado, elemento de destino y posición
+Procedure.i RadGetDragItem(Gadget)
+  Protected *g.RadTree = GetRad(Gadget)
+  If *g And *g\Type = #RadType_Tree : ProcedureReturn *g\DragItem : EndIf
+  ProcedureReturn -1
+EndProcedure
+
+Procedure.i RadGetDropItem(Gadget)
+  Protected *g.RadTree = GetRad(Gadget)
+  If *g And *g\Type = #RadType_Tree : ProcedureReturn *g\DropItem : EndIf
+  ProcedureReturn -1
+EndProcedure
+
+Procedure.i RadGetDropPosition(Gadget)
+  Protected *g.RadTree = GetRad(Gadget)
+  If *g And *g\Type = #RadType_Tree : ProcedureReturn *g\DropItemPos : EndIf
+  ProcedureReturn -1
+EndProcedure
+
+; Mueve un elemento con toda su rama (texto, iconos, colores, datos, casillas,
+; insignias y nodos abiertos) antes, dentro (primer hijo) o después de Target.
+; Devuelve su nuevo índice, o -1 si no se puede (Target en la rama de Item).
+Procedure.i RadMoveTreeItem(Gadget, Item, Target, Position)
+  Protected *g.RadTree = GetRad(Gadget), Result = -1
+  If *g And *g\Type = #RadType_Tree
+    Result = TreeMoveItem(*g, Item, Target, Position)
+    If Result >= 0 : TreeEnsureVisible(*g, Result) : RedrawLater(*g) : EndIf
+  EndIf
+  ProcedureReturn Result
+EndProcedure
+
 Procedure.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
   Protected *g.RadTree = AllocateStructure(RadTree), Result, Sb
   If *g = 0 : ProcedureReturn 0 : EndIf
@@ -820,6 +1027,11 @@ Procedure.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\Flags            = Flags
   *g\State            = -1
   *g\HoverRow         = -1
+  *g\DragSrc          = -1
+  *g\DropTarget       = -1
+  *g\DragItem         = -1
+  *g\DropItem         = -1
+  *g\DropItemPos      = -1
   *g\Focusable        = #True
   *g\Dirty            = #True
   *g\Draw             = @TreeDraw()

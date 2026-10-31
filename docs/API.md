@@ -100,6 +100,7 @@ Tipos de evento propios definidos para acciones que extienden la funcionalidad d
 | `#RadEventType_ColumnClick` | `#PB_EventType_FirstCustomValue + 60001` | ListIcon | clic en una cabecera de columna |
 | `#RadEventType_CellChanged` | `#PB_EventType_FirstCustomValue + 60002` | ListIcon | se ha cambiado el texto de una celda |
 | `#RadEventType_ColumnMoved` | `#PB_EventType_FirstCustomValue + 60003` | ListIcon | el usuario ha movido una columna arrastrando su cabecera |
+| `#RadEventType_ItemDrop` | `#PB_EventType_FirstCustomValue + 60004` | Tree | el usuario ha soltado un elemento arrastrado sobre otro |
 
 ---
 
@@ -476,7 +477,7 @@ Estos eventos llegan también al bucle del programa. Se pueden ignorar, pero hay
 | | `+ 60005` | devolver el foco a un gadget |
 | Menús (`EventMenu()`) | `$5AD0`–`$5AD5` | menú contextual de los campos de texto |
 | | `$5AD8`, `$5AD9` | atajos de Tab y Mayús+Tab |
-| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADC` | ver cada gadget |
+| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADD` | ver cada gadget |
 
 ---
 
@@ -933,11 +934,50 @@ EndIf
   - `RadSetGadgetItemBadge`: etiqueta a la derecha;
   - `RadSetGadgetItemIcon` con color de tinte por elemento;
   - `#RadList_SoftSelect` (`$5AD4`): atributo; selección con tono suave y borde de acento;
-  - `#RadGadget_BorderLess`.
+  - `#RadGadget_BorderLess`;
+  - arrastrar y soltar elementos (abajo).
 - **Eventos:**
   - `LeftClick`, `LeftDoubleClick`, `RightClick` sobre un elemento;
-  - `Change` al cambiar la selección o una casilla.
+  - `Change` al cambiar la selección o una casilla;
+  - `#RadEventType_ItemDrop` al soltar un elemento arrastrado.
 - **Colores:** Front = texto, Back = fondo.
+
+**Arrastrar y soltar** (mejora de Radget, dentro del propio árbol):
+
+- se activa con `SetGadgetAttribute(#G, #RadTree_DragDrop, #True)`;
+- el arrastre empieza al mover 4 px con el botón pulsado sobre un elemento, así que un clic corto sigue siendo un clic;
+- la posición del ratón en la fila de destino decide dónde caería:
+  - en el cuarto superior, **antes**, marcado con una línea de acento encima;
+  - en el centro, **dentro** como primer hijo, marcado con un recuadro de acento;
+  - en el cuarto inferior, **después** de toda su rama, marcado con una línea debajo;
+  - en un nodo abierto con hijos, la parte inferior cuenta como "dentro", porque se ve justo encima de su primer hijo;
+- no se puede soltar en el propio elemento ni dentro de su rama;
+- Escape cancela; cerca de los bordes, la lista se desplaza al mover el ratón;
+- al soltar se manda `#RadEventType_ItemDrop`;
+- **Radget no mueve nada**: el programa decide si acepta, y para moverlo usa `RadMoveTreeItem`.
+
+| Función / constante | Descripción |
+|---|---|
+| `#RadTree_DragDrop` (`$5ADD`) | Atributo: `#True` = se pueden arrastrar los elementos. |
+| `#RadEventType_ItemDrop` | Se ha soltado un elemento sobre un destino válido. |
+| `RadGetDragItem(#G)` | Elemento arrastrado (el del último `ItemDrop`). |
+| `RadGetDropItem(#G)` | Elemento de destino. |
+| `RadGetDropPosition(#G)` | `#RadDrop_Before`, `#RadDrop_Inside` o `#RadDrop_After`. |
+| `RadMoveTreeItem(#G, Item, Target, Position)` | Mueve `Item` con toda su rama antes, dentro (primer hijo) o después de `Target`. Conserva texto, iconos, colores, datos, casillas, insignias y nodos abiertos, y la selección sigue en el mismo elemento. Devuelve el nuevo índice de `Item`, o -1 si `Target` está en su rama. Sirve también sin arrastre, desde el programa. |
+
+```purebasic
+SetGadgetAttribute(#Arbol, #RadTree_DragDrop, #True)
+...
+If EventGadget() = #Arbol And EventType() = #RadEventType_ItemDrop
+  Origen = RadGetDragItem(#Arbol) : Destino = RadGetDropItem(#Arbol)
+  ; el programa decide: por ejemplo, nada dentro de un archivo
+  If RadGetDropPosition(#Arbol) <> #RadDrop_Inside Or GetGadgetItemData(#Arbol, Destino) = #Carpeta
+    RadMoveTreeItem(#Arbol, Origen, Destino, RadGetDropPosition(#Arbol))
+  EndIf
+EndIf
+```
+
+Los índices cambian al mover, así que conviene guardar en `SetGadgetItemData` lo que identifique cada elemento.
 
 ### RadSegmentGadget
 
