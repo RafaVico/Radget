@@ -8,7 +8,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 7 (pulido, en curso). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 8 (inspector de propiedades, en curso). Ver la hoja de ruta en el proyecto.
 
 | Radget | Equivale a |
 |---|---|
@@ -39,6 +39,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 | `RadToggleGadget` | *(nuevo)* interruptor deslizante |
 | `RadSegmentGadget` | *(nuevo)* botones agrupados, uno elegido (Mundo / Local, herramientas...) |
 | `RadNumberGadget` | *(nuevo)* campo numérico con decimales y etiqueta arrastrable (X / Y / Z) |
+| `RadPropertyGadget` | *(nuevo)* inspector de propiedades, compatible con la librería de usuario PropertyGadget |
 
 La referencia completa de funciones, constantes, eventos y atributos está en [`docs/API.md`](docs/API.md).
 
@@ -182,6 +183,22 @@ RadSetGadgetStyle(#Tecla, "Key")
 
 Ver `examples/Fase7/Fase7_Piezas.pb`.
 
+### Inspector de propiedades
+
+`RadPropertyGadget` es un inspector con filas «etiqueta | editor» agrupadas en separadores plegables: texto, información, números y decimales, combo, casilla, botón, sliders, colores (RGB y RGBA), vectores de 2, 3 y 4 componentes con proporciones bloqueables, archivo, carpeta y recursos con miniatura (se pueden soltar archivos). Tiene las mismas funciones, índices y eventos que la librería de usuario PropertyGadget, y con `RadgetMacros.pbi` se usa con sus mismos nombres. Además sigue el tema, se ve bien con DPI, las etiquetas numéricas se arrastran para cambiar el valor en los tres sistemas, las filas de información crecen en alto si el texto no cabe, y los grupos pueden ser una banda clásica o cajas con esquinas redondeadas.
+
+```purebasic
+RadPropertyGadget(#Props, 10, 10, 360, 500)
+RadSetGadgetAttribute(#Props, #RadProperty_SeparatorStyle, #RadSeparator_Box)
+RadAddPropertySeparator(#Props, "Transformación")
+Escala = RadAddPropertyVector3(#Props, "Escala", 1, 1, 1, 2, #RadProperty_Locked)
+RadAddPropertySeparator(#Props, "Material")
+RadAddPropertyColorAlpha(#Props, "Color", RGBA(80, 160, 255, 255))
+RadAddPropertyResource(#Props, "Textura", "", "Imágenes|*.png;*.jpg|Todos|*")
+```
+
+Referencia en [`docs/API.md`](docs/API.md#radpropertygadget); ejemplos en `examples/Fase8/` (`Fase8_Mejoras.pb` edita una forma dibujada al momento).
+
 ### Demo
 
 `examples/Demo/Demo_Editor.pb` es un prototipo de editor de escenas completo hecho con Radget y una vista 3D de OGRE: pestañas de documento, árbol de escena con iconos de color, vista 3D con piezas flotantes, recursos / registro / consola, inspector con tarjetas (posición, rotación y escala mueven el objeto en 3D) y barra de estado. Con `#Demo3D = #False` funciona sin OGRE.
@@ -254,7 +271,7 @@ RadgetMacros.pbi    macros opcionales con los nombres estándar
 core/               núcleo: utilidades, DPI, temas, registro y eventos, dibujo
 gadgets/            un archivo por gadget
 tools/simbolos/     definición de los iconos vectoriales y generador de core/Symbols.pbi
-examples/           programas de prueba: una carpeta por fase (Fase0…Fase7, Fase55)
+examples/           programas de prueba: una carpeta por fase (Fase0…Fase8, Fase55)
                     y Demo/ con la demo del editor de escenas
 ```
 

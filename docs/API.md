@@ -76,8 +76,9 @@ Las funciones genéricas detectan si el gadget es Radget. Si no lo es, llaman al
 | Columnas | `AddGadgetColumn`, `RemoveGadgetColumn` |
 | Gadget | `DisableGadget`, `HideGadget`, `ResizeGadget`, `SetGadgetFont`, `GetGadgetFont`, `SetGadgetColor`, `GetGadgetColor`, `FreeGadget`, `GadgetToolTip` |
 | Listas de gadgets | `OpenGadgetList`, `CloseGadgetList` |
+| Inspector de propiedades | Todas las de la librería de usuario PropertyGadget: `PropertyGadget`, `AddProperty*`, `Get/SetProperty*`… (ver [RadPropertyGadget](#radpropertygadget)) |
 
-Las funciones nuevas que no tienen nada equivalente en PureBasic, no tienen macros, y se llaman con su nombre `Rad*`: temas, estilos, iconos, anclajes y gadgets nuevos (`RadToggleGadget`, `RadSegmentGadget`, `RadNumberGadget`).
+Las funciones nuevas que no tienen nada equivalente en PureBasic (salvo el inspector de propiedades, que imita una librería de usuario), no tienen macros, y se llaman con su nombre `Rad*`: temas, estilos, iconos, anclajes y gadgets nuevos (`RadToggleGadget`, `RadSegmentGadget`, `RadNumberGadget`).
 
 > `GadgetX()`, `GadgetY()`, `GadgetWidth()`, `GadgetHeight()`, `GadgetID()`, `IsGadget()` y `SetActiveGadget()` funcionan tal cual sobre el canvas del gadget, salvo los casos de varios elementos indicados en cada gadget (Frame).
 
@@ -479,7 +480,7 @@ Estos eventos llegan también al bucle del programa. Se pueden ignorar, pero hay
 | | `+ 60005` | devolver el foco a un gadget |
 | Menús (`EventMenu()`) | `$5AD0`–`$5AD5` | menú contextual de los campos de texto |
 | | `$5AD8`, `$5AD9` | atajos de Tab y Mayús+Tab |
-| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADD` | ver cada gadget |
+| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADE` | ver cada gadget |
 
 ---
 
@@ -521,6 +522,7 @@ Para todos los gadgets:
 | [RadPanelGadget](#radpanelgadget) | `PanelGadget` |
 | [RadScrollAreaGadget](#radscrollareagadget) | `ScrollAreaGadget` |
 | [RadSplitterGadget](#radsplittergadget) | `SplitterGadget` |
+| [RadPropertyGadget](#radpropertygadget) | *nuevo*: inspector de propiedades, compatible con la librería de usuario PropertyGadget |
 
 ### Flag común `#RadGadget_BorderLess`
 
@@ -1128,6 +1130,128 @@ RadCloseGadgetList()                            ; uno solo al final
 - **Atributos:** `#PB_Splitter_FirstMinimumSize`, `_SecondMinimumSize`, `_FirstGadget`, `_SecondGadget`.
 - El gadget es el separador. Moverlo con `RadResizeGadget`, que recoloca los dos.
 - **Eventos:** `Change`.
+
+### RadPropertyGadget
+
+`RadPropertyGadget(#Gadget, x, y, Width, Height [, Flags])` — *nuevo*: inspector de propiedades.
+
+Un contenedor con filas «etiqueta | editor», agrupadas por separadores plegables. Hace lo mismo que la librería de usuario **PropertyGadget** (escrita en C), con las mismas funciones, índices, constantes y eventos, y añade lo propio de Radget: temas, estilos, DPI, separadores en caja y etiquetas arrastrables en todos los sistemas.
+
+- **Flags:** `#PB_ScrollArea_*`. El inspector es un `RadScrollAreaGadget`: se desplaza con la barra o la rueda.
+- Como el nativo, no deja su lista de gadgets abierta: no hace falta `RadCloseGadgetList()`.
+- Las filas se crean con los gadgets Radget (`RadNumberGadget`, `RadStringGadget`, `RadComboBoxGadget`, `RadTrackBarGadget`…), así que siguen el tema y se recorren con Tab.
+- Con `RadgetMacros.pbi`, las funciones se llaman con los nombres del nativo (`PropertyGadget`, `AddPropertyText`…), aunque la librería nativa esté instalada. Las constantes `#Property_*` se definen solo si no existen; tienen los mismos valores que las `#RadProperty_*`.
+
+```purebasic
+RadPropertyGadget(#Props, 10, 10, 360, 500)
+RadSetGadgetAttribute(#Props, #RadProperty_SeparatorStyle, #RadSeparator_Box)
+
+RadAddPropertySeparator(#Props, "Transformación")
+Pos   = RadAddPropertyVector3(#Props, "Posición", 0, 1.5, 0)
+Scale = RadAddPropertyVector3(#Props, "Escala", 1, 1, 1, 2, #RadProperty_Locked)
+RadAddPropertySeparator(#Props, "Material")
+Color = RadAddPropertyColorAlpha(#Props, "Color", RGBA(80, 160, 255, 255))
+Tex   = RadAddPropertyResource(#Props, "Textura", "", "Imágenes|*.png;*.jpg|Todos|*")
+
+; en el bucle de eventos
+If EventGadget() = #Props And RadEventType() = #PB_EventType_Change
+  Item = RadPropertyEventItem(#Props)
+  Debug RadGetPropertyLabel(#Props, Item) + " = " + RadGetPropertyText(#Props, Item)
+EndIf
+```
+
+#### Tipos de fila
+
+Cada `RadAddProperty*` devuelve el índice de la fila, o -1 si falla. Los separadores también cuentan como fila.
+
+| Función | Fila |
+|---|---|
+| `RadAddPropertySeparator(#G, Text$)` | Cabecera de un grupo, que llega hasta el siguiente separador. Plegable. |
+| `RadAddPropertyText(#G, Label$, Text$)` | Texto editable. |
+| `RadAddPropertyInfo(#G, Label$, Text$)` | Texto de solo lectura. Si no cabe en el ancho, la fila crece en alto. |
+| `RadAddPropertyNumber(#G, Label$, Value, Min, Max)` | Número entero. |
+| `RadAddPropertyFloat(#G, Label$, Value.d, Min.d, Max.d [, Decimals])` | Decimal. `Decimals` por defecto 2 (0–10). |
+| `RadAddPropertyCombo(#G, Label$, Items$, Selected)` | Lista desplegable. Elementos separados por `\|`. |
+| `RadAddPropertyCheckBox(#G, Label$, State)` | Casilla. |
+| `RadAddPropertyButton(#G, Label$, Text$)` | Botón: al pulsarlo envía `#PB_EventType_LeftClick`. |
+| `RadAddPropertySlider(#G, Label$, Value, Min, Max)` | Slider entero con el valor editable al lado. |
+| `RadAddPropertySliderFloat(#G, Label$, Value.d, Min.d, Max.d [, Decimals])` | Slider decimal con el valor editable al lado. |
+| `RadAddPropertyColor(#G, Label$, Color)` | Color: muestra, `#RRGGBB` editable y botón del selector del sistema. |
+| `RadAddPropertyColorAlpha(#G, Label$, Color)` | Color con transparencia: `RGBA()`, `#RRGGBBAA` y campo de alfa. |
+| `RadAddPropertyVector2(#G, Label$, x.d, y.d [, Decimals [, Flags]])` | Vector de 2 componentes (X, Y). |
+| `RadAddPropertyVector3(#G, Label$, x.d, y.d, z.d [, Decimals [, Flags]])` | Vector de 3 (X, Y, Z). |
+| `RadAddPropertyVector4(#G, Label$, x.d, y.d, z.d, w.d [, Decimals [, Flags]])` | Vector de 4 (X, Y, Z, W). |
+| `RadAddPropertyFile(#G, Label$, Path$ [, Pattern$ [, Flags]])` | Archivo: ruta editable y botón con `OpenFileRequester()`. `Pattern$` como en el requester (por defecto todos los archivos). `#RadProperty_FileSave` usa `SaveFileRequester()`. |
+| `RadAddPropertyFolder(#G, Label$, Path$)` | Carpeta: ruta editable y botón con `PathRequester()`. |
+| `RadAddPropertyResource(#G, Label$, Path$ [, Pattern$])` | Recurso (textura, malla, material…): miniatura, ruta, botón e información. Ocupa dos filas. Admite soltar archivos. |
+
+Flags de los vectores: `#RadProperty_Lockable` añade el candado para bloquear las proporciones; `#RadProperty_Locked` igual, y empieza bloqueado.
+
+#### Consulta y cambio
+
+| Función | Descripción |
+|---|---|
+| `RadGetPropertyValue(#G, Index)` / `RadSetPropertyValue(#G, Index, Value)` | Valor entero: número, posición del slider, índice del combo, color `RGB` o `RGBA`, estado de la casilla, separador plegado (1) o no (0). |
+| `RadGetPropertyFloat(#G, Index)` / `RadSetPropertyFloat(#G, Index, Value.d)` | Valor decimal. En las filas que no son decimales, convierte desde y hacia el valor entero. |
+| `RadGetPropertyText(#G, Index)` / `RadSetPropertyText(#G, Index, Text$)` | Valor como texto: el texto, el elemento del combo, `"#RRGGBB"` / `"#RRGGBBAA"`, `"1.50"`, la ruta, el texto del botón, `"1.00, 2.50, -3.00"` para un vector… |
+| `RadGetPropertyLabel(#G, Index)` / `RadSetPropertyLabel(#G, Index, Label$)` | Etiqueta (en un separador, su texto). |
+| `RadGetPropertyType(#G, Index)` | `#RadProperty_Separator`, `_Text`, `_Number`, `_Combo`, `_Slider`, `_Color`, `_CheckBox`, `_Float`, `_Button`, `_File`, `_Folder`, `_Vector3`, `_Vector2`, `_SliderFloat`, `_ColorAlpha`, `_Info`, `_Vector4`, `_Resource`, o -1. |
+| `RadCountProperties(#G)` | Número de filas. |
+| `RadPropertyEventItem(#G)` | Índice de la última fila que ha cambiado el usuario. |
+| `RadGetPropertyVector(#G, Index, Component)` | Componente `#RadProperty_X`, `_Y`, `_Z` o `_W` de un vector (0 si no existe). |
+| `RadSetPropertyVector2(#G, Index, x.d, y.d)` / `…Vector3(…, z.d)` / `…Vector4(…, z.d, w.d)` | Cambia un vector. Se ignora si la fila tiene otro número de componentes. |
+| `RadSetPropertyVectorNames(#G, Index, Names$)` | Nombres de los componentes, separados por `\|`: `"X\|Y\|W\|H"`, `"U\|V"`… |
+| `RadSetPropertyVectorLock(#G, Index, State)` / `RadGetPropertyVectorLock(#G, Index)` | Bloquea o consulta las proporciones de un vector (aunque no tenga candado). |
+| `RadSetPropertyResourceImage(#G, Index, Image)` | Vista previa propia para un recurso (se guarda una copia). `#PB_Default` vuelve a la automática; cambiar la ruta, también. |
+| `RadSetPropertyCollapsed(#G, Index, State)` / `RadGetPropertyCollapsed(#G, Index)` | Pliega, despliega o consulta el grupo de un separador. |
+| `RadDisableProperty(#G, Index, State)` | Deshabilita una fila (o la cabecera de un grupo). |
+| `RadRemoveProperty(#G, Index)` / `RadClearProperties(#G)` | Quita una fila / todas. Al quitar un separador, sus filas pasan al grupo anterior. |
+| `RadFreePropertyGadget(#G)` / `RadResizePropertyGadget(#G, x, y, Width, Height)` | Como `RadFreeGadget` / `RadResizeGadget`, que también valen. |
+
+Las filas de un grupo plegado siguen existiendo: se leen y se cambian por código normalmente. Los cambios por código no mandan eventos.
+
+#### Aspecto
+
+| Función / atributo | Descripción |
+|---|---|
+| `#RadProperty_SeparatorStyle` (`$5ADE`) | Atributo (`RadSetGadgetAttribute`) para todo el inspector: `#RadSeparator_Classic` (por defecto, banda de lado a lado como el nativo) o `#RadSeparator_Box` (cada grupo es una caja con esquinas redondeadas, estilo `Card`). |
+| `RadSetPropertyLabelWidth(#G, Width)` | Ancho de la columna de etiquetas (por defecto 120). |
+| `RadSetPropertyRowHeight(#G, Height)` | Alto de las filas (por defecto 30). |
+| `RadSetPropertySeparatorColor(#G, FrontColor, BackColor)` | Colores de las cabeceras. `#PB_Default` vuelve al tema. |
+
+El resto del aspecto lo da el tema del inspector, que se aplica a todas sus filas (`RadSetGadgetTheme`, `RadSetGlobalTheme`).
+
+#### Eventos
+
+- `#PB_EventType_Change` cuando el usuario cambia un valor, con `RadPropertyEventItem()` apuntando a la fila.
+- `#PB_EventType_LeftClick` al pulsar una fila de botón.
+- Plegar o desplegar un grupo no manda eventos. El desplazamiento del inspector tampoco: `RadEventType()` devuelve `#RadEventType_Ignored`.
+- Funciona igual con `BindGadgetEvent()`.
+
+#### Manejo
+
+- **Grupos:** clic en la cabecera, o Espacio / Intro con el foco en ella, pliega o despliega el grupo con una animación. Izquierda pliega y Derecha despliega. Plegado, Tab no entra en sus filas.
+- **Arrastrar para cambiar valores:** en las filas de número y de decimal, arrastrando la etiqueta en horizontal. En los vectores, arrastrando el nombre de cada componente.
+  - Cada píxel suma 1 en los enteros y 0.1 en los decimales.
+  - Mayús: 10 veces más fino. Ctrl (Cmd en macOS): 10 veces más rápido. Es como el nativo, al revés que en un `RadNumberGadget` suelto.
+- **Rueda:** sobre un campo numérico desplaza el inspector, para no cambiar valores sin querer.
+- **Decimales:** se aceptan `.` o `,` como separador (y `1e-3`). El valor se ajusta a Min/Max y a los decimales y avisa al confirmar (Intro o al salir del campo) o al arrastrar.
+- **Vectores:** con `RadSetPropertyText()` se aceptan `"1.5, 2, 3"`, `"1,5; 2; 3"` o `"1.5 2 3"`: la coma solo separa si la sigue un espacio; si no, es coma decimal. Con las proporciones bloqueadas, al cambiar un componente los demás se escalan respecto a los valores del inicio de la edición, para que escribir `0.5` (pasando por `0`) no las pierda. Un componente que vale 0 sigue en 0.
+- **Colores:** el hexadecimal solo cuenta cuando es un color válido, y al salir del campo se normaliza. Clic en la muestra o en el botón: `ColorRequester()`. El selector del sistema no tiene alfa, así que se conserva el actual. La muestra se dibuja sobre un damero para que se vea la transparencia.
+- **Archivo y carpeta:** el botón abre el requester con la etiqueta como título y la ruta actual. Si se cancela, no cambia nada. Escribir la ruta también manda `Change`.
+- **Recursos:**
+  - La miniatura es la propia imagen (PNG o JPEG: el inspector registra esos decodificadores; BMP siempre se lee). Si no es una imagen, se dibuja una hoja con la extensión.
+  - La información muestra `512 × 256 · 12.3 KB` para una imagen, `OBJ · 12.3 KB` para otro archivo, o «No encontrado», «Carpeta» o «Ninguno».
+  - Un clic en la miniatura o en el botón abre `OpenFileRequester()` con el patrón.
+  - Se pueden soltar archivos del sistema, o texto arrastrado con `DragText()`, sobre la miniatura o la ruta. Se usa el primero, y solo si cumple los filtros del patrón (`*` y `?`, sin distinguir mayúsculas) y no es una carpeta.
+
+Diferencias con la librería nativa:
+- Los decimales avisan al confirmar o al arrastrar, no en cada tecla.
+- Arrastrar las etiquetas funciona en los tres sistemas (en el nativo, solo en Linux).
+- Soltar una carpeta sobre un recurso no se acepta.
+- Se añaden: separadores en caja, filas de información de alto variable, temas, estilos y DPI.
+
+Ejemplos: `examples/Fase8/Fase8_Propiedades.pb`, `Fase8_Compuestas.pb`, `Fase8_Archivos.pb` y `Fase8_Mejoras.pb`.
 
 ---
 
