@@ -922,7 +922,7 @@ EndIf
   - Los índices cuentan también los elementos ocultos en nodos cerrados.
   - `RemoveGadgetItem` quita también los hijos.
   - Funcionan `ClearGadgetItems`, `CountGadgetItems`, `Get/SetGadgetItemText/Data`, `SetGadgetItemImage` y `Set/GetGadgetItemColor`.
-- **Estados de elemento:** `#PB_Tree_Selected`, `_Expanded`, `_Collapsed`, `_Checked`, `_Inbetween`.
+- **Estados de elemento:** `#PB_Tree_Selected`, `_Expanded`, `_Collapsed`, `_Checked`, `_Inbetween`. Como en el nativo, `SetGadgetItemState` deja la casilla como dice el estado: sin `_Checked` ni `_Inbetween` se desmarca, aunque lleve `_Expanded` o `_Selected`.
 - `GetGadgetItemAttribute(#G, Item, #PB_Tree_SubLevel)`: nivel.
 - **Estado:** el elemento seleccionado. `SetGadgetState` abre los nodos necesarios para que se vea.
 - **Texto:** el del seleccionado.

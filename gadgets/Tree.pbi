@@ -14,7 +14,9 @@
 ;   Get/SetGadgetItemText, Get/SetGadgetItemData, SetGadgetItemImage,
 ;   Set/GetGadgetItemColor (#PB_Gadget_FrontColor / #PB_Gadget_BackColor).
 ;   Get/SetGadgetItemState: #PB_Tree_Selected, #PB_Tree_Expanded,
-;     #PB_Tree_Collapsed, #PB_Tree_Checked, #PB_Tree_Inbetween.
+;     #PB_Tree_Collapsed, #PB_Tree_Checked, #PB_Tree_Inbetween. Como el
+;     nativo, la casilla queda como dice el estado: sin #PB_Tree_Checked ni
+;     #PB_Tree_Inbetween se desmarca (también con _Expanded o _Selected).
 ;   GetGadgetItemAttribute(#G, Elemento, #PB_Tree_SubLevel): nivel.
 ; Estado: Get/SetGadgetState = elemento seleccionado (-1 = ninguno);
 ;   SetGadgetState abre los nodos necesarios para que se vea.
@@ -854,11 +856,12 @@ Procedure TreeSetItemState(*g.RadTree, Item, State)
   If *it = 0 : ProcedureReturn : EndIf
   If State & #PB_Tree_Expanded  : TreeSetExpanded(*g, Item, #True)  : EndIf
   If State & #PB_Tree_Collapsed : TreeSetExpanded(*g, Item, #False) : EndIf
+  ; La casilla, como en el nativo: siempre la que dice el estado
   If State & #PB_Tree_Inbetween
     *it\Checked = 2
   ElseIf State & #PB_Tree_Checked
     *it\Checked = 1
-  ElseIf (State & (#PB_Tree_Expanded | #PB_Tree_Collapsed | #PB_Tree_Selected)) = 0
+  Else
     *it\Checked = 0
   EndIf
   If State & #PB_Tree_Selected
