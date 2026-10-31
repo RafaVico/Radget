@@ -62,6 +62,14 @@ Global DatePopupWindow.i = -1, DatePopupCalGadget.i = -1, DatePopupParent.i = -1
 Global DatePopupOwnerWindow.i = -1, DatePopupPicked.q, DatePopupClosing.i
 Global DatePopupClosedGadget.i = -1, DatePopupClosedTime.i
 
+; #True si está abierta la lista de un ComboBox o el calendario de un Date
+; (ventanas sin borde propias). Sirve al programa para no quitarles el foco,
+; por ejemplo capturando el ratón mientras están abiertas.
+Procedure.i RadPopupOpen()
+  ProcedureReturn Bool((PopupWindow <> -1 And IsWindow(PopupWindow)) Or
+                       (DatePopupWindow <> -1 And IsWindow(DatePopupWindow)))
+EndProcedure
+
 Declare DateClose(Picked)
 
 ;--- Máscara y partes -------------------------------------------------------------

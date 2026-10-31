@@ -17,6 +17,9 @@
 ; Eventos: #PB_EventType_Change, #PB_EventType_Focus, #PB_EventType_LostFocus
 ; RadSetGadgetPlaceholder(): texto de sugerencia con el editor vacío.
 ; Atributos: #PB_Editor_ReadOnly, #PB_Editor_WordWrap (Set/GetGadgetAttribute)
+; Estado (Get/SetGadgetState): posición del cursor en el texto (0 = principio).
+;   SetGadgetState(#G, -1) lo lleva al final y desplaza hasta él (un registro
+;   que siga a la última línea).
 ; SetGadgetColor: FrontColor = texto, BackColor = fondo
 ;==============================================================================
 
@@ -799,6 +802,19 @@ Procedure.i EditorGetAttribute(*g.RadEditor, Attribute)
   ProcedureReturn 0
 EndProcedure
 
+; Estado: posición del cursor (-1 o más allá del final = al final); quita la
+; selección y desplaza la vista hasta el cursor
+Procedure EditorSetState(*g.RadEditor, State)
+  If State < 0 Or State > Len(*g\Text$) : State = Len(*g\Text$) : EndIf
+  *g\EditData\Caret  = State
+  *g\EditData\Anchor = State
+  *g\EnsureCaret = #True
+EndProcedure
+
+Procedure.i EditorGetState(*g.RadEditor)
+  ProcedureReturn *g\EditData\Caret
+EndProcedure
+
 Procedure.i RadEditorGadget(Gadget, x, y, Width, Height, Flags = 0)
   Protected *g.RadEditor = AllocateStructure(RadEditor), Result, Sb
   If *g = 0 : ProcedureReturn 0 : EndIf
@@ -825,6 +841,8 @@ Procedure.i RadEditorGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\GetItemText = @EditorGetItemText()
   *g\SetAttribute = @EditorSetAttribute()
   *g\GetAttribute = @EditorGetAttribute()
+  *g\SetState    = @EditorSetState()
+  *g\GetState    = @EditorGetState()
   Result = CreateRad(*g, Gadget, x, y, Width, Height)
   If Result
     SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_IBeam)

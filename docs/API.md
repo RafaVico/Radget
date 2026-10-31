@@ -313,6 +313,7 @@ Equivalen a los comandos estándar. Usándolas con gadgets nativos llaman al com
 | `RadSetGadgetPlaceholder(Gadget, Text$)` | Texto de sugerencia con el campo vacío: String, Editor, Spin, ComboBox editable y Number. |
 | `RadSetEditMenuText(Undo$, Cut$, Copy$, Paste$, Delete$, SelectAll$)` | Textos del menú contextual de edición. Por defecto en español. |
 | `RadSetWheelLines(Lines)` | Líneas que avanza la rueda en las listas (1 por defecto). |
+| `RadPopupOpen()` | `#True` si está abierta la lista de un ComboBox o el calendario de un Date (son ventanas sin borde que no se activan). Sirve para no quitarles el foco, por ejemplo al capturar el ratón sobre una vista 3D. |
 
 ---
 
@@ -731,6 +732,7 @@ RadSetGadgetStyle(#Atajo, "Key")
   - Al leer, los saltos son `#LF$`.
   - Al escribir se aceptan `#CRLF$`, `#CR$` y `#LF$`.
 - **Líneas:** `AddGadgetItem` (añade una línea), `Get/SetGadgetItemText`, `RemoveGadgetItem`, `CountGadgetItems`, `ClearGadgetItems`.
+- **Estado:** `Get/SetGadgetState` = posición del cursor en el texto (0 = principio). `SetGadgetState(#G, -1)` lo lleva al final y desplaza hasta él: un registro que siga a la última línea hace `AddGadgetItem(#G, -1, Linea$)` y después `SetGadgetState(#G, -1)`.
 - **Ratón:** clic, arrastre, doble clic (palabra), rueda (Mayús: horizontal), menú contextual.
 - **Teclado:**
   - flechas, Ctrl+flechas, Inicio/Fin, Ctrl+Inicio/Fin, RePág/AvPág;

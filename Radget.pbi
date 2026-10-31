@@ -263,6 +263,7 @@ DeclareModule Radget
   ; Texto
   Declare RadSetGadgetPlaceholder(Gadget, Text$)
   Declare RadSetEditMenuText(Undo$, Cut$, Copy$, Paste$, Delete$, SelectAll$)
+  Declare.i RadPopupOpen()                       ; lista de un ComboBox o calendario de un Date abiertos
   
   Declare.i RadButtonGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   Declare.i RadButtonImageGadget(Gadget, x, y, Width, Height, ImageID, Flags = 0)
