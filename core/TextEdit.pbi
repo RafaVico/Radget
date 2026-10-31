@@ -145,9 +145,14 @@ Procedure EditNotify(*g.RadGadget, *e.RadEdit)
   If *e\Changed : *e\Changed(*g) : EndIf
 EndProcedure
 
-; Aplica mayúsculas/minúsculas, solo dígitos y quita saltos de línea
-Procedure.s EditFilterText(*g.RadGadget, *e.RadEdit, s$, InsertPos)
-  Protected Result$, c$, i, n
+; Aplica mayúsculas/minúsculas, solo dígitos y quita saltos de línea.
+; RemoveFrom..RemoveTo: parte del texto que se va a sustituir (la selección), que no
+; cuenta al comprobar si ya hay signo o punto decimal.
+Procedure.s EditFilterText(*g.RadGadget, *e.RadEdit, s$, InsertPos, RemoveFrom = -1, RemoveTo = -1)
+  Protected Result$, c$, i, n, Base$ = *g\Text$
+  If RemoveFrom >= 0 And RemoveTo >= RemoveFrom
+    Base$ = Left(Base$, RemoveFrom) + Mid(Base$, RemoveTo + 1)
+  EndIf
   If *e\MultiLine
     s$ = ReplaceString(s$, #CRLF$, #LF$)
     s$ = ReplaceString(s$, #CR$, #LF$)
@@ -166,9 +171,9 @@ Procedure.s EditFilterText(*g.RadGadget, *e.RadEdit, s$, InsertPos)
       c$ = Mid(s$, i, 1)
       If c$ >= "0" And c$ <= "9"
         Result$ = Result$ + c$
-      ElseIf c$ = "-" And *e\Numeric >= 2 And InsertPos + Len(Result$) = 0 And Left(*g\Text$, 1) <> "-"
+      ElseIf c$ = "-" And *e\Numeric >= 2 And InsertPos + Len(Result$) = 0 And Left(Base$, 1) <> "-"
         Result$ = Result$ + c$
-      ElseIf (c$ = "." Or c$ = ",") And *e\Numeric = 3 And FindString(*g\Text$ + Result$, ".") = 0
+      ElseIf (c$ = "." Or c$ = ",") And *e\Numeric = 3 And FindString(Base$ + Result$, ".") = 0
         Result$ = Result$ + "."
       EndIf
     Next
@@ -179,9 +184,12 @@ EndProcedure
 
 ; Sustituye la selección por s$ (o inserta en el cursor si no hay selección)
 Procedure EditReplace(*g.RadGadget, *e.RadEdit, s$, Kind)
-  Protected a = EditSelMin(*e), b = EditSelMax(*e), Room
+  Protected a = EditSelMin(*e), b = EditSelMax(*e), Room, Typed = Bool(s$ <> "")
   If *e\ReadOnly : ProcedureReturn : EndIf
-  s$ = EditFilterText(*g, *e, s$, a)
+  s$ = EditFilterText(*g, *e, s$, a, a, b)
+  ; algo escrito o pegado que el filtro no acepta (una letra en un campo numérico):
+  ; no se toca nada, ni siquiera la selección
+  If Typed And s$ = "" : ProcedureReturn : EndIf
   If *e\MaxLength > 0
     Room = MaxI(*e\MaxLength - (Len(*g\Text$) - (b - a)), 0)
     If Len(s$) > Room : s$ = Left(s$, Room) : EndIf

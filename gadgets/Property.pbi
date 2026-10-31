@@ -583,13 +583,6 @@ EndProcedure
 
 ;--- Vectores --------------------------------------------------------------------------------
 
-; Nombres de componente arrastrables con los modificadores del nativo
-; (Mayús: más fino; Ctrl: más rápido)
-Procedure PropNumberModSwap(Gadget)
-  Protected *n.RadNumber = GetRad(Gadget)
-  If *n And *n\Type = #RadType_Number : *n\ModSwap = #True : EndIf
-EndProcedure
-
 Procedure PropLockIcon(*r.RadPropRow)
   If *r\Button = 0 : ProcedureReturn : EndIf
   If *r\Locked
@@ -1232,7 +1225,6 @@ Procedure PropBuildRow(*d.RadPropData, *r.RadPropRow, Box)
       For k = 0 To *r\Components - 1
         *r\Fields[k] = RadNumberGadget(#PB_Any, 0, 0, 10, 10, -1.0e15, 1.0e15, *r\Decimals)
         RadSetNumberLabel(*r\Fields[k], PropVectorName(*r, k))
-        PropNumberModSwap(*r\Fields[k])
         RadSetGadgetValue(*r\Fields[k], *r\V[k])
         *r\V[k] = RadGetGadgetValue(*r\Fields[k])
       Next

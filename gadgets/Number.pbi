@@ -4,7 +4,8 @@
 ; RadNumberGadget(#Gadget, x, y, Ancho, Alto, Mínimo.d, Máximo.d [, Decimales [, Flags]])
 ;   Campo para valores con decimales, como los de un inspector de propiedades
 ;   ("X 4.00"). Se escribe el valor, o se arrastra la etiqueta en horizontal:
-;   cada píxel suma o resta un paso (Mayús: x10, Ctrl: x0.1).
+;   cada píxel suma o resta un paso (Mayús: x0.1, más fino; Ctrl, Cmd en macOS:
+;   x10, más rápido).
 ;   Rueda y flechas arriba/abajo: ± un paso.
 ; RadSetNumberLabel(#G, Etiqueta$ [, Color])   etiqueta a la izquierda ("X", "Ancho"...)
 ;   Color = #PB_Default: texto secundario del tema.
@@ -32,7 +33,6 @@ Structure RadNumber Extends RadGadget
   DragX.d
   DragValue.d
   CursorLabel.i       ; el cursor muestra las flechas de arrastre
-  ModSwap.i           ; interno: Mayús más fino y Ctrl más rápido (como el PropertyGadget nativo)
 EndStructure
 
 Procedure.s NumberFormat(*g.RadNumber, Value.d)
@@ -63,13 +63,13 @@ EndProcedure
 
 Procedure.d NumberStepFactor(*g.RadNumber)
   Protected m = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Modifiers)
-  If *g\ModSwap
-    If m & #PB_Canvas_Shift : ProcedureReturn 0.1 : EndIf
+  ; Mayús: más fino; Ctrl (Cmd en macOS): más rápido. Como el PropertyGadget nativo.
+  If m & #PB_Canvas_Shift : ProcedureReturn 0.1 : EndIf
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    If m & #PB_Canvas_Command : ProcedureReturn 10 : EndIf
+  CompilerElse
     If m & #PB_Canvas_Control : ProcedureReturn 10 : EndIf
-  Else
-    If m & #PB_Canvas_Shift : ProcedureReturn 10 : EndIf
-    If m & #PB_Canvas_Control : ProcedureReturn 0.1 : EndIf
-  EndIf
+  CompilerEndIf
   ProcedureReturn 1
 EndProcedure
 

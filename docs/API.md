@@ -711,7 +711,7 @@ RadSetGadgetStyle(#Atajo, "Key")
 `RadNumberGadget(#Gadget, x, y, Width, Height, Minimum.d, Maximum.d [, Decimals [, Flags]])` — *nuevo*.
 
 - Campo para valores con decimales, como los de un inspector de propiedades (`X 4.00`).
-- Se escribe el valor, o se arrastra la etiqueta en horizontal: cada píxel es un paso. Mayús ×10, Ctrl ×0.1.
+- Se escribe el valor, o se arrastra la etiqueta en horizontal: cada píxel es un paso. Mayús ×0.1 (más fino), Ctrl ×10 (más rápido; Cmd en macOS), como en el inspector de propiedades.
 - Rueda y flechas arriba/abajo: ± un paso.
 
 | Función | Descripción |
@@ -1233,7 +1233,7 @@ El resto del aspecto lo da el tema del inspector, que se aplica a todas sus fila
 - **Grupos:** clic en la cabecera, o Espacio / Intro con el foco en ella, pliega o despliega el grupo con una animación. Izquierda pliega y Derecha despliega. Plegado, Tab no entra en sus filas.
 - **Arrastrar para cambiar valores:** en las filas de número y de decimal, arrastrando la etiqueta en horizontal. En los vectores, arrastrando el nombre de cada componente.
   - Cada píxel suma 1 en los enteros y 0.1 en los decimales.
-  - Mayús: 10 veces más fino. Ctrl (Cmd en macOS): 10 veces más rápido. Es como el nativo, al revés que en un `RadNumberGadget` suelto.
+  - Mayús: 10 veces más fino. Ctrl (Cmd en macOS): 10 veces más rápido. Es como el nativo, y como en un `RadNumberGadget` suelto.
 - **Rueda:** sobre un campo numérico desplaza el inspector, para no cambiar valores sin querer.
 - **Decimales:** se aceptan `.` o `,` como separador (y `1e-3`). El valor se ajusta a Min/Max y a los decimales y avisa al confirmar (Intro o al salir del campo) o al arrastrar.
 - **Vectores:** con `RadSetPropertyText()` se aceptan `"1.5, 2, 3"`, `"1,5; 2; 3"` o `"1.5 2 3"`: la coma solo separa si la sigue un espacio; si no, es coma decimal. Con las proporciones bloqueadas, al cambiar un componente los demás se escalan respecto a los valores del inicio de la edición, para que escribir `0.5` (pasando por `0`) no las pierda. Un componente que vale 0 sigue en 0.
