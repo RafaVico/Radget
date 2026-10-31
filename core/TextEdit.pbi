@@ -324,10 +324,15 @@ Procedure EditDraw(*g.RadGadget, *e.RadEdit, *t.RadTheme, X0.d, X1.d, Height.d, 
   Total = *e\CharX(n)
   cx    = *e\CharX(*e\Caret)
   
-  ; mantener el cursor a la vista
-  If cx - *e\ScrollX > W - 1 : *e\ScrollX = cx - W + 1 : EndIf
-  If cx - *e\ScrollX < 0     : *e\ScrollX = cx         : EndIf
-  If Total - *e\ScrollX < W - 1 : *e\ScrollX = MaxD(Total - W + 1, 0) : EndIf
+  ; con el foco, mantener el cursor a la vista; sin él, el texto que no cabe se
+  ; ve desde el principio (como los campos del sistema)
+  If *g\Focused
+    If cx - *e\ScrollX > W - 1 : *e\ScrollX = cx - W + 1 : EndIf
+    If cx - *e\ScrollX < 0     : *e\ScrollX = cx         : EndIf
+    If Total - *e\ScrollX < W - 1 : *e\ScrollX = MaxD(Total - W + 1, 0) : EndIf
+  Else
+    *e\ScrollX = 0
+  EndIf
   
   th = LineHeight()
   ty = Snap((Height - th) / 2)
