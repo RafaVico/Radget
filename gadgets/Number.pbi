@@ -32,6 +32,7 @@ Structure RadNumber Extends RadGadget
   DragX.d
   DragValue.d
   CursorLabel.i       ; el cursor muestra las flechas de arrastre
+  ModSwap.i           ; interno: Mayús más fino y Ctrl más rápido (como el PropertyGadget nativo)
 EndStructure
 
 Procedure.s NumberFormat(*g.RadNumber, Value.d)
@@ -62,8 +63,13 @@ EndProcedure
 
 Procedure.d NumberStepFactor(*g.RadNumber)
   Protected m = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Modifiers)
-  If m & #PB_Canvas_Shift : ProcedureReturn 10 : EndIf
-  If m & #PB_Canvas_Control : ProcedureReturn 0.1 : EndIf
+  If *g\ModSwap
+    If m & #PB_Canvas_Shift : ProcedureReturn 0.1 : EndIf
+    If m & #PB_Canvas_Control : ProcedureReturn 10 : EndIf
+  Else
+    If m & #PB_Canvas_Shift : ProcedureReturn 10 : EndIf
+    If m & #PB_Canvas_Control : ProcedureReturn 0.1 : EndIf
+  EndIf
   ProcedureReturn 1
 EndProcedure
 

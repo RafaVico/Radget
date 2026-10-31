@@ -206,6 +206,8 @@ DeclareModule Radget
     #RadSymbol_Play
     #RadSymbol_Pause
     #RadSymbol_Stop
+    ; añadidos después
+    #RadSymbol_LockOpen
     #RadSymbol_Count
   EndEnumeration
   Declare.i RadSymbolImage(Symbol, Size = 16, Color = #PB_Default)   ; número de imagen (de Radget: no liberarla)
@@ -382,6 +384,90 @@ DeclareModule Radget
   Declare.i RadGetEditedColumn(Gadget)
   Declare   RadEditGadgetCell(Gadget, Item, Column)
 
+  ;--- PropertyGadget (inspector de propiedades): ver gadgets/Property.pbi -------
+  ; Compatible con el PropertyGadget nativo: mismas funciones con el prefijo Rad,
+  ; mismos parámetros, índices y eventos (con RadgetMacros.pbi, también con sus
+  ; nombres). Tipos de fila (mismos valores que #Property_*):
+  Enumeration RadProperty
+    #RadProperty_Separator
+    #RadProperty_Text
+    #RadProperty_Number
+    #RadProperty_Combo
+    #RadProperty_Slider
+    #RadProperty_Color
+    #RadProperty_CheckBox
+    #RadProperty_Float
+    #RadProperty_Button
+    #RadProperty_File
+    #RadProperty_Folder
+    #RadProperty_Vector3
+    #RadProperty_Vector2
+    #RadProperty_SliderFloat
+    #RadProperty_ColorAlpha
+    #RadProperty_Info
+    #RadProperty_Vector4
+    #RadProperty_Resource
+  EndEnumeration
+  #RadProperty_X = 0              ; componentes de RadGetPropertyVector
+  #RadProperty_Y = 1
+  #RadProperty_Z = 2
+  #RadProperty_W = 3
+  #RadProperty_FileSave = 1       ; RadAddPropertyFile: SaveFileRequester
+  #RadProperty_Lockable = 2       ; vectores: botón para bloquear las proporciones
+  #RadProperty_Locked   = 4       ; igual, y empieza bloqueado
+  ; Forma de los separadores, para todo el gadget (Set/GetGadgetAttribute)
+  #RadProperty_SeparatorStyle = $5ADE
+  #RadSeparator_Classic = 0       ; banda de lado a lado (como el nativo)
+  #RadSeparator_Box     = 1       ; cada grupo es una caja con esquinas redondeadas
+  Declare.i RadPropertyGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Declare   RadFreePropertyGadget(Gadget)
+  Declare   RadResizePropertyGadget(Gadget, x, y, Width, Height)
+  Declare.i RadAddPropertySeparator(Gadget, Text$)
+  Declare.i RadAddPropertyText(Gadget, Label$, Text$)
+  Declare.i RadAddPropertyInfo(Gadget, Label$, Text$)
+  Declare.i RadAddPropertyNumber(Gadget, Label$, Value, Min, Max)
+  Declare.i RadAddPropertyFloat(Gadget, Label$, Value.d, Min.d, Max.d, Decimals = 2)
+  Declare.i RadAddPropertyCombo(Gadget, Label$, Items$, Selected)
+  Declare.i RadAddPropertyCheckBox(Gadget, Label$, State)
+  Declare.i RadAddPropertyButton(Gadget, Label$, Text$)
+  Declare.i RadAddPropertySlider(Gadget, Label$, Value, Min, Max)
+  Declare.i RadAddPropertySliderFloat(Gadget, Label$, Value.d, Min.d, Max.d, Decimals = 2)
+  Declare.i RadAddPropertyColor(Gadget, Label$, Color)
+  Declare.i RadAddPropertyColorAlpha(Gadget, Label$, Color)
+  Declare.i RadAddPropertyVector2(Gadget, Label$, x.d, y.d, Decimals = 2, Flags = 0)
+  Declare.i RadAddPropertyVector3(Gadget, Label$, x.d, y.d, z.d, Decimals = 2, Flags = 0)
+  Declare.i RadAddPropertyVector4(Gadget, Label$, x.d, y.d, z.d, w.d, Decimals = 2, Flags = 0)
+  Declare.d RadGetPropertyVector(Gadget, Index, Component)
+  Declare   RadSetPropertyVector2(Gadget, Index, x.d, y.d)
+  Declare   RadSetPropertyVector3(Gadget, Index, x.d, y.d, z.d)
+  Declare   RadSetPropertyVector4(Gadget, Index, x.d, y.d, z.d, w.d)
+  Declare   RadSetPropertyVectorNames(Gadget, Index, Names$)
+  Declare   RadSetPropertyVectorLock(Gadget, Index, State)
+  Declare.i RadGetPropertyVectorLock(Gadget, Index)
+  Declare.i RadAddPropertyFile(Gadget, Label$, Path$, Pattern$ = "", Flags = 0)
+  Declare.i RadAddPropertyFolder(Gadget, Label$, Path$)
+  Declare.i RadAddPropertyResource(Gadget, Label$, Path$, Pattern$ = "")
+  Declare   RadSetPropertyResourceImage(Gadget, Index, Image)
+  Declare.i RadCountProperties(Gadget)
+  Declare.i RadGetPropertyType(Gadget, Index)
+  Declare.i RadPropertyEventItem(Gadget)
+  Declare.i RadGetPropertyValue(Gadget, Index)
+  Declare   RadSetPropertyValue(Gadget, Index, Value)
+  Declare.d RadGetPropertyFloat(Gadget, Index)
+  Declare   RadSetPropertyFloat(Gadget, Index, Value.d)
+  Declare.s RadGetPropertyText(Gadget, Index)
+  Declare   RadSetPropertyText(Gadget, Index, Text$)
+  Declare.s RadGetPropertyLabel(Gadget, Index)
+  Declare   RadSetPropertyLabel(Gadget, Index, Label$)
+  Declare   RadSetPropertyCollapsed(Gadget, Index, State)
+  Declare.i RadGetPropertyCollapsed(Gadget, Index)
+  Declare   RadDisableProperty(Gadget, Index, State)
+  Declare   RadRemoveProperty(Gadget, Index)
+  Declare   RadClearProperties(Gadget)
+  Declare   RadSetPropertyLabelWidth(Gadget, Width)
+  Declare   RadSetPropertyRowHeight(Gadget, Height)
+  Declare   RadSetPropertySeparatorColor(Gadget, FrontColor, BackColor)
+
 EndDeclareModule
 
 Module Radget
@@ -421,6 +507,7 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Date.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Editor.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Image.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "gadgets/Property.pbi"
 
 EndModule
 

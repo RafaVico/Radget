@@ -69,4 +69,6 @@ ICONS = [
  ("Play", [P((7,4.5),(19.5,12),(7,19.5),close=True,mode="fs")]),
  ("Pause", [R(6,5,4,14,1,"fs"), R(14,5,4,14,1,"fs")]),
  ("Stop", [R(6,6,12,12,2,"fs")]),
+ # añadidos después (al final, para no cambiar los números de los anteriores)
+ ("LockOpen", [R(5,11,14,10,2), ("path",[("M",8,11),("L",8,7),("A",12,7,4,180,360,False),("L",16,8)],"s"), dot(12,16)]),
 ]

@@ -140,7 +140,7 @@ RadSetGadgetItemThemeColor(#Lista, 4, #PB_Gadget_FrontColor, #RadColor_Danger) ;
 
 ### Iconos vectoriales
 
-Radget trae 39 iconos propios (`#RadSymbol_*`: archivo, edición, acciones, flechas, estado, ajustes, reproducción…) dibujados en vectorial, sin archivos de imagen. `RadSymbolImage()` los convierte en una imagen al tamaño real de la pantalla, para usarla donde se acepte una imagen; con `#RadIcon_Tint` siguen el color del texto y del tema. Lista y uso en [`docs/API.md`](docs/API.md#iconos-vectoriales-radsymbol_); ejemplo en `examples/Fase7/Fase7_Simbolos.pb`.
+Radget trae 40 iconos propios (`#RadSymbol_*`: archivo, edición, acciones, flechas, estado, ajustes, reproducción…) dibujados en vectorial, sin archivos de imagen. `RadSymbolImage()` los convierte en una imagen al tamaño real de la pantalla, para usarla donde se acepte una imagen; con `#RadIcon_Tint` siguen el color del texto y del tema. Lista y uso en [`docs/API.md`](docs/API.md#iconos-vectoriales-radsymbol_); ejemplo en `examples/Fase7/Fase7_Simbolos.pb`.
 
 ```purebasic
 RadSetGadgetIcon(#Guardar, RadSymbolImage(#RadSymbol_Save), #RadIcon_Tint)

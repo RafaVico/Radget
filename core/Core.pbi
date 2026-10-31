@@ -74,6 +74,10 @@ Enumeration RadType
   #RadType_Date
   #RadType_Editor
   #RadType_Image
+  #RadType_PropLabel     ; PropertyGadget: etiqueta de una fila
+  #RadType_PropHeader    ; PropertyGadget: cabecera de un grupo (separador)
+  #RadType_PropSwatch    ; PropertyGadget: muestra de una fila de color
+  #RadType_PropThumb     ; PropertyGadget: miniatura de una fila de recurso
 EndEnumeration
 
 ; Estructura base: todos los gadgets la extienden con "Extends RadGadget"
@@ -600,9 +604,11 @@ Procedure PostGadgetEvent(*g.RadGadget, EventType)
   EndIf
 EndProcedure
 
-; El evento actual lo ha enviado Radget (no el canvas)
+; El evento actual lo ha enviado Radget (no el canvas). Las marcas van de
+; #RadEventTag a #RadEventTag + 15: el PropertyGadget usa la suya para separar sus
+; eventos (cambios de una fila) de los del área que lo contiene (desplazarse).
 Procedure.i IsRadPosted()
-  ProcedureReturn Bool(EventData() = #RadEventTag)
+  ProcedureReturn Bool((EventData() & ~$F) = #RadEventTag)
 EndProcedure
 
 ;--- Repetición al mantener pulsado (flechas de ScrollBar, Spin...) --------------
