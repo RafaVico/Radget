@@ -1225,7 +1225,9 @@ Procedure PropBuildRow(*d.RadPropData, *r.RadPropRow, Box)
         RadSetNumberLabel(*r\Extra2, "A")
         RadSetGadgetValue(*r\Extra2, Alpha(*r\Value))
       EndIf
-      *r\Button = RadButtonGadget(#PB_Any, 0, 0, 10, 10, Chr(8230))
+      ; "…" como icono: el texto no cabe con el margen del botón en 32 px
+      *r\Button = RadButtonGadget(#PB_Any, 0, 0, 10, 10, "")
+      RadSetGadgetIcon(*r\Button, RadSymbolImage(#RadSymbol_More), #RadIcon_Tint, 16)
     Case #RadProperty_Vector2, #RadProperty_Vector3, #RadProperty_Vector4
       For k = 0 To *r\Components - 1
         *r\Fields[k] = RadNumberGadget(#PB_Any, 0, 0, 10, 10, -1.0e15, 1.0e15, *r\Decimals)

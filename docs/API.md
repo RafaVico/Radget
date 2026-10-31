@@ -340,7 +340,7 @@ Debug RadGetGadgetItemThemeColor(#Lista, 4, #PB_Gadget_FrontColor)              
 
 ### Iconos vectoriales (`#RadSymbol_*`)
 
-Radget trae 40 iconos propios dibujados con la librería vectorial (rejilla de 24×24, trazo de 2, extremos redondeados), sin archivos de imagen.
+Radget trae 41 iconos propios dibujados con la librería vectorial (rejilla de 24×24, trazo de 2, extremos redondeados), sin archivos de imagen.
 
 ![Iconos de Radget](images/simbolos.png)
 
@@ -353,7 +353,7 @@ Radget trae 40 iconos propios dibujados con la librería vectorial (rejilla de 2
 | Estado | `Info`, `Warning`, `Error`, `Help` |
 | Varios | `Settings`, `Menu`, `Eye`, `EyeOff`, `Lock` |
 | Reproducción | `Play`, `Pause`, `Stop` |
-| Añadidos después | `LockOpen` (candado abierto) |
+| Añadidos después | `LockOpen` (candado abierto), `More` (tres puntos: más opciones, abrir un selector) |
 
 | Función | Descripción |
 |---|---|

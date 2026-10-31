@@ -164,6 +164,10 @@ Procedure SymbolDraw(Symbol)
       SymRoundBox(5, 11, 14, 10, 2) : SymStroke()
       MovePathCursor(8, 11) : AddPathLine(8, 7) : AddPathCircle(12, 7, 4, 180, 360, #PB_Path_Connected) : AddPathLine(16, 8) : SymStroke()
       AddPathCircle(12, 16, 1.25) : FillPath()
+    Case #RadSymbol_More
+      AddPathCircle(5, 12, 1.75) : FillPath()
+      AddPathCircle(12, 12, 1.75) : FillPath()
+      AddPathCircle(19, 12, 1.75) : FillPath()
   EndSelect
 EndProcedure
 
@@ -215,5 +219,5 @@ DataSection
   Data.s "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ChevronUp", "ChevronDown"
   Data.s "ChevronLeft", "ChevronRight", "Home", "Info", "Warning", "Error"
   Data.s "Help", "Settings", "Menu", "Eye", "EyeOff", "Lock"
-  Data.s "Play", "Pause", "Stop", "LockOpen"
+  Data.s "Play", "Pause", "Stop", "LockOpen", "More"
 EndDataSection

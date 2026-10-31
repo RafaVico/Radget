@@ -71,4 +71,5 @@ ICONS = [
  ("Stop", [R(6,6,12,12,2,"fs")]),
  # añadidos después (al final, para no cambiar los números de los anteriores)
  ("LockOpen", [R(5,11,14,10,2), ("path",[("M",8,11),("L",8,7),("A",12,7,4,180,360,False),("L",16,8)],"s"), dot(12,16)]),
+ ("More", [dot(5,12,1.75), dot(12,12,1.75), dot(19,12,1.75)]),
 ]

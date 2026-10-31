@@ -208,6 +208,7 @@ DeclareModule Radget
     #RadSymbol_Stop
     ; añadidos después
     #RadSymbol_LockOpen
+    #RadSymbol_More             ; tres puntos (…): más opciones, abrir un selector
     #RadSymbol_Count
   EndEnumeration
   Declare.i RadSymbolImage(Symbol, Size = 16, Color = #PB_Default)   ; número de imagen (de Radget: no liberarla)
