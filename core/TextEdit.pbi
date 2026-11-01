@@ -372,7 +372,7 @@ Procedure EditDraw(*g.RadGadget, *e.RadEdit, *t.RadTheme, X0.d, X1.d, Height.d, 
   EndSelect
 EndProcedure
 
-;--- Menú contextual nativo ---------------------------------------------------------
+;--- Menú contextual (menú emergente de Radget, con el tema del gadget) ----------------
 
 Enumeration EditMenuItem $5AD0
   #EditMenu_Undo
@@ -392,6 +392,10 @@ EditMenuLabel(3) = "Pegar"
 EditMenuLabel(4) = "Eliminar"
 EditMenuLabel(5) = "Seleccionar todo"
 
+; menus/Menu.pbi y menus/MenuPopup.pbi (se incluyen después)
+Declare.i MenuSetBuilding(*m)
+Declare.i MenuGadgetHasPopup(Gadget)
+
 Procedure EditMenuAction()
   Protected *g.RadGadget = GetRad(EditMenuGadget), *e.RadEdit
   If *g = 0 Or *g\Edit = 0 : ProcedureReturn : EndIf
@@ -407,31 +411,49 @@ Procedure EditMenuAction()
 EndProcedure
 
 Procedure EditContextMenu(*g.RadGadget, *e.RadEdit)
-  Protected Sel = EditHasSelection(*e), i
+  Protected Sel = EditHasSelection(*e), i, *Old, *t.RadTheme, Ctrl
   If *g\Window = -1 Or IsWindow(*g\Window) = 0 : ProcedureReturn : EndIf
-  If EditMenu = -1
-    EditMenu = CreatePopupMenu(#PB_Any)
-    If EditMenu = 0 : EditMenu = -1 : ProcedureReturn : EndIf
-    MenuItem(#EditMenu_Undo, EditMenuLabel(0))
-    MenuBar()
-    MenuItem(#EditMenu_Cut, EditMenuLabel(1))
-    MenuItem(#EditMenu_Copy, EditMenuLabel(2))
-    MenuItem(#EditMenu_Paste, EditMenuLabel(3))
-    MenuItem(#EditMenu_Delete, EditMenuLabel(4))
-    MenuBar()
-    MenuItem(#EditMenu_SelectAll, EditMenuLabel(5))
+  If MenuGadgetHasPopup(*g\Gadget) : ProcedureReturn : EndIf   ; el programa le ha puesto su menú
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    Ctrl = #PB_Shortcut_Command
+  CompilerElse
+    Ctrl = #PB_Shortcut_Control
+  CompilerEndIf
+  If EditMenu = -1 Or RadIsMenu(EditMenu) = 0
+    *Old = MenuSetBuilding(0)               ; no cambiar el menú que el programa esté construyendo
+    EditMenu = RadCreatePopupImageMenu(#PB_Any, #RadMenu_TintIcons)
+    If EditMenu = 0 : EditMenu = -1 : MenuSetBuilding(*Old) : ProcedureReturn : EndIf
+    RadMenuItem(#EditMenu_Undo, EditMenuLabel(0), RadSymbolImage(#RadSymbol_Undo))
+    RadMenuBar()
+    RadMenuItem(#EditMenu_Cut, EditMenuLabel(1), RadSymbolImage(#RadSymbol_Cut))
+    RadMenuItem(#EditMenu_Copy, EditMenuLabel(2), RadSymbolImage(#RadSymbol_Copy))
+    RadMenuItem(#EditMenu_Paste, EditMenuLabel(3), RadSymbolImage(#RadSymbol_Paste))
+    RadMenuItem(#EditMenu_Delete, EditMenuLabel(4), RadSymbolImage(#RadSymbol_Delete))
+    RadMenuBar()
+    RadMenuItem(#EditMenu_SelectAll, EditMenuLabel(5))
+    MenuSetBuilding(*Old)
+    ; atajos: solo el texto (las teclas ya las atiende el campo)
+    RadSetMenuItemShortcut(EditMenu, #EditMenu_Undo, Ctrl | #PB_Shortcut_Z)
+    RadSetMenuItemShortcut(EditMenu, #EditMenu_Cut, Ctrl | #PB_Shortcut_X)
+    RadSetMenuItemShortcut(EditMenu, #EditMenu_Copy, Ctrl | #PB_Shortcut_C)
+    RadSetMenuItemShortcut(EditMenu, #EditMenu_Paste, Ctrl | #PB_Shortcut_V)
+    RadSetMenuItemShortcut(EditMenu, #EditMenu_Delete, #PB_Shortcut_Delete)
+    RadSetMenuItemShortcut(EditMenu, #EditMenu_SelectAll, Ctrl | #PB_Shortcut_A)
     For i = #EditMenu_Undo To #EditMenu_SelectAll
-      BindMenuEvent(EditMenu, i, @EditMenuAction())
+      RadBindMenuEvent(EditMenu, i, @EditMenuAction())
     Next
   EndIf
-  DisableMenuItem(EditMenu, #EditMenu_Undo,      Bool(*e\ReadOnly Or ListSize(*e\Undo()) = 0))
-  DisableMenuItem(EditMenu, #EditMenu_Cut,       Bool(*e\ReadOnly Or Sel = #False Or EditCanCopy(*e) = #False))
-  DisableMenuItem(EditMenu, #EditMenu_Copy,      Bool(Sel = #False Or EditCanCopy(*e) = #False))
-  DisableMenuItem(EditMenu, #EditMenu_Paste,     Bool(*e\ReadOnly))
-  DisableMenuItem(EditMenu, #EditMenu_Delete,    Bool(*e\ReadOnly Or Sel = #False))
-  DisableMenuItem(EditMenu, #EditMenu_SelectAll, Bool(Len(*g\Text$) = 0))
+  ; el tema del gadget (el suyo, el de su contenedor o el global)
+  *t = ThemeOf(*g)
+  RadSetMenuTheme(EditMenu, *t\Name$)
+  RadDisableMenuItem(EditMenu, #EditMenu_Undo,      Bool(*e\ReadOnly Or ListSize(*e\Undo()) = 0))
+  RadDisableMenuItem(EditMenu, #EditMenu_Cut,       Bool(*e\ReadOnly Or Sel = #False Or EditCanCopy(*e) = #False))
+  RadDisableMenuItem(EditMenu, #EditMenu_Copy,      Bool(Sel = #False Or EditCanCopy(*e) = #False))
+  RadDisableMenuItem(EditMenu, #EditMenu_Paste,     Bool(*e\ReadOnly))
+  RadDisableMenuItem(EditMenu, #EditMenu_Delete,    Bool(*e\ReadOnly Or Sel = #False))
+  RadDisableMenuItem(EditMenu, #EditMenu_SelectAll, Bool(Len(*g\Text$) = 0))
   EditMenuGadget = *g\Gadget
-  DisplayPopupMenu(EditMenu, WindowID(*g\Window))
+  RadDisplayPopupMenu(EditMenu, WindowID(*g\Window))
 EndProcedure
 
 ;--- Eventos ---------------------------------------------------------------------
@@ -605,8 +627,8 @@ Procedure RadSetEditMenuText(Undo$, Cut$, Copy$, Paste$, Delete$, SelectAll$)
   EditMenuLabel(3) = Paste$
   EditMenuLabel(4) = Delete$
   EditMenuLabel(5) = SelectAll$
-  If EditMenu <> -1 And IsMenu(EditMenu)
-    FreeMenu(EditMenu)
+  If EditMenu <> -1 And RadIsMenu(EditMenu)
+    RadFreeMenu(EditMenu)
   EndIf
   EditMenu = -1
 EndProcedure

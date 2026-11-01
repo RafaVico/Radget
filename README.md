@@ -8,7 +8,7 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Sin librerías ni APIs externas: solo comandos de PureBasic.
 - Linux, Windows y macOS.
 
-**Estado:** fase 8 (inspector de propiedades, en curso). Ver la hoja de ruta en el proyecto.
+**Estado:** fase 8 (inspector de propiedades) y fase 9 (menús: barra, emergentes y contextuales, probados en Linux; faltan Windows y macOS). Ver la hoja de ruta en el proyecto.
 
 | Radget | Equivale a |
 |---|---|
@@ -199,6 +199,18 @@ RadAddPropertyResource(#Props, "Textura", "", "Imágenes|*.png;*.jpg|Todos|*")
 
 Referencia en [`docs/API.md`](docs/API.md#radpropertygadget); ejemplos en `examples/Fase8/` (`Fase8_Mejoras.pb` edita una forma dibujada al momento).
 
+### Menús
+
+Barra de menú, menús emergentes y contextuales con las mismas funciones que los de PureBasic (`RadCreateMenu`, `RadMenuItem`, `RadDisplayPopupMenu`…; con `#RadgetMenus = #True` antes de `RadgetMacros.pbi`, con sus nombres de siempre), los mismos IDs y el mismo `#PB_Event_Menu`. Los dibuja Radget: siguen al tema, se ven bien con DPI, llevan iconos teñidos, atajos alineados, opciones excluyentes que se marcan solas, aparición y resaltado animados, y se manejan con el ratón y el teclado (F10, Alt+letra, flechas). La barra crea debajo un contenedor donde caen los gadgets, así que un programa nativo funciona sin tocar coordenadas. En macOS la barra es la del sistema.
+
+```purebasic
+RadCreateImageMenu(0, WindowID(0), #RadMenu_TintIcons)
+RadMenuTitle("&Archivo")
+RadMenuItem(1, "Guardar", RadSymbolImage(#RadSymbol_Save))
+RadSetMenuItemShortcut(0, 1, #PB_Shortcut_Control | #PB_Shortcut_S)   ; texto + atajo
+RadSetGadgetPopupMenu(#Lista, #MenuLista)                              ; clic derecho
+```
+
 ### Demo
 
 `examples/Demo/Demo_Editor.pb` es un prototipo de editor de escenas completo hecho con Radget y una vista 3D de OGRE: pestañas de documento, árbol de escena con iconos de color, vista 3D con piezas flotantes, recursos / registro / consola, inspector con tarjetas (posición, rotación y escala mueven el objeto en 3D) y barra de estado. Con `#Demo3D = #False` funciona sin OGRE.
@@ -270,8 +282,9 @@ Radget.pbi          punto de entrada (módulo Radget)
 RadgetMacros.pbi    macros opcionales con los nombres estándar
 core/               núcleo: utilidades, DPI, temas, registro y eventos, dibujo
 gadgets/            un archivo por gadget
+menus/              menús (barra, emergentes y contextuales; fase 9)
 tools/simbolos/     definición de los iconos vectoriales y generador de core/Symbols.pbi
-examples/           programas de prueba: una carpeta por fase (Fase0…Fase8, Fase55)
+examples/           programas de prueba: una carpeta por fase (Fase0…Fase9, Fase55)
                     y Demo/ con la demo del editor de escenas
 ```
 
@@ -285,7 +298,7 @@ examples/           programas de prueba: una carpeta por fase (Fase0…Fase8, Fa
 - `RadScrollBarGadget` y `RadTrackBarGadget` mandan `#PB_EventType_Change`; `RadSpinGadget` manda `#PB_EventType_Up` / `#PB_EventType_Down`.
 - `RadTrackBarGadget` vertical tiene el mínimo abajo.
 - Radget usa temporizadores de ventana con los números `$5AD00001` (repetición al mantener pulsado), `$5AD00002` (parpadeo del cursor) y `$5AD00003` (comprobaciones aplazadas), `$5AD00004` (animaciones) y `$5AD00005` (devolver el foco tras Tab). Sus eventos `#PB_Event_Timer` también llegan al bucle; basta con comprobar `EventTimer()`.
-- El menú contextual de los campos de texto es nativo (`CreatePopupMenu`) y usa los identificadores de menú `$5AD0`–`$5AD5`; sus eventos `#PB_Event_Menu` también llegan al bucle. Los textos se cambian con `RadSetEditMenuText()`.
+- El menú contextual de los campos de texto es un menú emergente de Radget (con el tema del gadget) y usa los identificadores de menú `$5AD0`–`$5AD5`; sus eventos `#PB_Event_Menu` también llegan al bucle. Los textos se cambian con `RadSetEditMenuText()`; `RadSetGadgetPopupMenu()` lo sustituye por un menú propio.
 - `RadStringGadget`: `#RadString_ClearButton`, `#RadString_PasswordToggle` y `RadSetGadgetPlaceholder()` son mejoras propias. Al entrar con Tab se selecciona todo el texto.
 - `RadListViewGadget` manda `LeftClick` / `LeftDoubleClick` / `RightClick` sobre un elemento y `Change` cuando la selección cambia con el teclado. Busca por la letra inicial al teclear. Con selección múltiple: Ctrl+flechas mueve el cursor y Espacio marca/desmarca (en ClickSelect basta con las flechas). La rueda avanza 1 línea por paso (`RadSetWheelLines()` lo cambia). Su barra de desplazamiento es un `RadScrollBarGadget` interno que se mueve, oculta y libera con la lista (usar las funciones `Rad*` o las macros para moverla).
 - `RadComboBoxGadget`: la lista desplegable es una ventana sin borde propia (con el tema). Manda `Change` (y `Focus`/`LostFocus` si es editable). Abre con clic, Alt+Abajo o F4 (y Espacio si no es editable); con el combo cerrado, las flechas cambian la selección. Usa también los eventos propios `#PB_Event_FirstCustomValue + 60001` y `+ 60002`.

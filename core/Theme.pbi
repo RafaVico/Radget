@@ -279,6 +279,11 @@ Procedure InitStyles()
   ; Square: esquinas rectas. Se combina con otros ("Chip Square", "Card Square");
   ; para lo que va encima de una vista 3D, donde las esquinas no pueden ser transparentes
   SetStyleNumber("Square", #RadValue_Radius, 0)
+  ; Compact: menos margen vertical (filas de los menús, barra de menú...)
+  SetStyleNumber("Compact", #RadValue_PaddingY, 2)
+  ; Subtle: el resaltado de los menús (y lo que use el acento) en gris suave
+  SetStyleRef("Subtle", #RadColor_Accent,     #RadColor_ControlHover)
+  SetStyleRef("Subtle", #RadColor_AccentText, #RadColor_Text)
   ; interno: campo que edita una celda del ListIcon (esquinas rectas)
   SetStyleNumber("RadCellEdit", #RadValue_Radius, 0)
 EndProcedure

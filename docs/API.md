@@ -6,7 +6,7 @@ Convenciones de esta referencia:
 
 - Los parámetros entre corchetes `[ ]` son opcionales.
 - Las medidas (posición, tamaño, radios, márgenes, tamaños de icono) van en **unidades lógicas**, como en PureBasic. Radget las escala según el DPI.
-- Los colores se pasan como `RGB()` o `RGBA()`, los opacos no llevan alfa. `#PB_Default` vuelve al color del tema. En 32 bits, el blanco opaco se pasa con `RGB(255, 255, 255)` (ver [Diferencias](#14-diferencias-con-los-gadgets-estándar)).
+- Los colores se pasan como `RGB()` o `RGBA()`, los opacos no llevan alfa. `#PB_Default` vuelve al color del tema. En 32 bits, el blanco opaco se pasa con `RGB(255, 255, 255)` (ver [Diferencias](#15-diferencias-con-los-gadgets-estándar)).
 - Las funciones con un número de gadget aceptan también gadgets **nativos**. Las genéricas (`RadSetGadgetText`, `RadHideGadget`…) llaman al comando estándar.
 
 ## Índice
@@ -24,7 +24,8 @@ Convenciones de esta referencia:
 11. [Dibujo y rendimiento](#11-dibujo-y-rendimiento)
 12. [Identificadores que usa Radget](#12-identificadores-que-usa-radget)
 13. [Gadgets](#13-gadgets)
-14. [Diferencias con los gadgets estándar](#14-diferencias-con-los-gadgets-estándar)
+14. [Menús](#14-menús)
+15. [Diferencias con los gadgets estándar](#15-diferencias-con-los-gadgets-estándar)
 
 ---
 
@@ -77,6 +78,7 @@ Las funciones genéricas detectan si el gadget es Radget. Si no lo es, llaman al
 | Gadget | `DisableGadget`, `HideGadget`, `ResizeGadget`, `SetGadgetFont`, `GetGadgetFont`, `SetGadgetColor`, `GetGadgetColor`, `FreeGadget`, `GadgetToolTip` |
 | Listas de gadgets | `OpenGadgetList`, `CloseGadgetList` |
 | Inspector de propiedades | Todas las de la librería de usuario PropertyGadget: `PropertyGadget`, `AddProperty*`, `Get/SetProperty*`… (ver [RadPropertyGadget](#radpropertygadget)) |
+| Menús (solo con `#RadgetMenus = #True`, ver [Menús](#14-menús)) | `CreateMenu`, `CreateImageMenu`, `CreatePopupMenu`, `CreatePopupImageMenu`, `MenuTitle`, `MenuItem`, `MenuBar`, `OpenSubMenu`, `CloseSubMenu`, `SetMenuItemState`, `GetMenuItemState`, `SetMenuItemText`, `GetMenuItemText`, `SetMenuTitleText`, `GetMenuTitleText`, `DisableMenuItem`, `HideMenu`, `FreeMenu`, `IsMenu`, `MenuID`, `MenuHeight`, `DisplayPopupMenu`, `BindMenuEvent`, `UnbindMenuEvent` |
 
 Las funciones nuevas que no tienen nada equivalente en PureBasic (salvo el inspector de propiedades, que imita una librería de usuario), no tienen macros, y se llaman con su nombre `Rad*`: temas, estilos, iconos, anclajes y gadgets nuevos (`RadToggleGadget`, `RadSegmentGadget`, `RadNumberGadget`).
 
@@ -257,6 +259,8 @@ RadSetGadgetStyle(#Etiqueta, "Aviso Chip")
 | `Caption` | texto secundario | títulos de sección |
 | `Key` | radio 4, fuente monoespaciada de 9 pt, texto secundario. En un `RadTextGadget` con `#PB_Text_Border`, fondo `Control`. | tecla de atajo: `"Ctrl B"` |
 | `Square` | radio 0 | esquinas rectas. Se combina: `"Chip Square"`, `"Card Square"`. Necesario encima de una vista 3D. |
+| `Compact` | margen vertical (`PaddingY`) 2 en lugar de 4 | menús y barra de menú más bajos |
+| `Subtle` | `Accent` = `ControlHover` y `AccentText` = `Text` | resaltado gris en los menús en vez del acento |
 
 ---
 
@@ -305,14 +309,14 @@ Equivalen a los comandos estándar. Usándolas con gadgets nativos llaman al com
 | Función | Descripción |
 |---|---|
 | `RadOpenGadgetList(Gadget [, Item])` | Reabre la lista de un contenedor. En un Panel, la de la pestaña `Item`. En un ScrollArea, la del área interior. |
-| `RadCloseGadgetList()` | Cierra la lista abierta. Hay que usarla siempre con contenedores Radget, no `CloseGadgetList()` nativo (ver [Diferencias](#14-diferencias-con-los-gadgets-estándar)). |
+| `RadCloseGadgetList()` | Cierra la lista abierta. Hay que usarla siempre con contenedores Radget, no `CloseGadgetList()` nativo (ver [Diferencias](#15-diferencias-con-los-gadgets-estándar)). |
 
 ### Campos de texto
 
 | Función | Descripción |
 |---|---|
 | `RadSetGadgetPlaceholder(Gadget, Text$)` | Texto de sugerencia con el campo vacío: String, Editor, Spin, ComboBox editable y Number. |
-| `RadSetEditMenuText(Undo$, Cut$, Copy$, Paste$, Delete$, SelectAll$)` | Textos del menú contextual de edición. Por defecto en español. |
+| `RadSetEditMenuText(Undo$, Cut$, Copy$, Paste$, Delete$, SelectAll$)` | Textos del menú contextual de edición (un menú emergente de Radget, con iconos, atajos y el tema del gadget). Por defecto en español. Con `RadSetGadgetPopupMenu` se sustituye por un menú propio. |
 | `RadSetWheelLines(Lines)` | Líneas que avanza la rueda en las listas (1 por defecto). |
 | `RadPopupOpen()` | `#True` si está abierta la lista de un ComboBox o el calendario de un Date (son ventanas sin borde que no se activan). Sirve para no quitarles el foco, por ejemplo al capturar el ratón sobre una vista 3D. |
 
@@ -474,12 +478,15 @@ Estos eventos llegan también al bucle del programa. Se pueden ignorar, pero hay
 | | `$5AD00003` | comprobaciones aplazadas |
 | | `$5AD00004` | animaciones |
 | | `$5AD00005` | devolver el foco tras Tab |
+| | `$5AD00006`, `$5AD00007` | menús emergentes: abrir submenús, desplazar |
 | Eventos propios (`Event()`) | `#PB_Event_FirstCustomValue + 60000` | dibujo aplazado |
 | | `+ 60001`, `+ 60002` | lista desplegable del ComboBox |
 | | `+ 60003`, `+ 60004` | calendario desplegable del Date |
 | | `+ 60005` | devolver el foco a un gadget |
+| | `+ 60006` | menús emergentes: comprobar el foco |
 | Menús (`EventMenu()`) | `$5AD0`–`$5AD5` | menú contextual de los campos de texto |
 | | `$5AD8`, `$5AD9` | atajos de Tab y Mayús+Tab |
+| | `$5AE0`–`$5AFE` | barra de menú: F10 y Alt+letra de cada título |
 | Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADE` | ver cada gadget |
 
 ---
@@ -1255,7 +1262,120 @@ Ejemplos: `examples/Fase8/Fase8_Propiedades.pb`, `Fase8_Compuestas.pb`, `Fase8_A
 
 ---
 
-## 14. Diferencias con los gadgets estándar
+## 14. Menús
+
+> **En desarrollo (fase 9).** Radget ya dibuja los **menús emergentes** (subfase 9.2) y la **barra de menú** (subfase 9.4, salvo en macOS, donde por defecto la barra es la del sistema). Funcionan como los menús de PureBasic.
+
+Mismas funciones que la librería Menu de PureBasic, con el prefijo `Rad`, los mismos parámetros, los mismos IDs de elemento y el mismo evento (`#PB_Event_Menu` + `EventMenu()`).
+
+```purebasic
+RadCreateImageMenu(0, WindowID(0))
+RadMenuTitle("&Archivo")
+RadMenuItem(1, "Abrir…", RadSymbolImage(#RadSymbol_Open))
+RadMenuItem(2, "Guardar", RadSymbolImage(#RadSymbol_Save))
+RadSetMenuItemShortcut(0, 2, #PB_Shortcut_Control | #PB_Shortcut_S)   ; texto + atajo
+```
+
+### Macros
+
+Las macros de menú **no** se activan solo con `RadgetMacros.pbi`: hay que definir antes la constante `#RadgetMenus`. Sin ella, los menús siguen siendo los nativos aunque los gadgets usen Radget.
+
+```purebasic
+XIncludeFile "Radget.pbi"
+#RadgetMenus = #True
+XIncludeFile "RadgetMacros.pbi"
+```
+
+### Funciones
+
+| Función | Notas |
+|---|---|
+| `RadCreateMenu(#Menu, WinID [, Flags])`, `RadCreateImageMenu(#Menu, WinID [, Flags])` | Barra de menú de una ventana. Admiten `#PB_Any`. |
+| `RadCreatePopupMenu(#Menu [, Flags])`, `RadCreatePopupImageMenu(#Menu [, Flags])` | Menú emergente. |
+| `RadMenuTitle(Title$)`, `RadMenuItem(ID, Text$ [, Imagen])`, `RadMenuBar()`, `RadOpenSubMenu(Text$ [, Imagen])`, `RadCloseSubMenu()` | Construyen el último menú creado con `Rad*`. El texto del atajo va tras `#TAB$`, como en el nativo. |
+| `RadSetMenuItemState`, `RadGetMenuItemState`, `RadSetMenuItemText`, `RadGetMenuItemText`, `RadSetMenuTitleText`, `RadGetMenuTitleText`, `RadDisableMenuItem` | Como las nativas. Con un ID repetido en el mismo menú, `Set*` cambia todas las entradas. |
+| `RadHideMenu`, `RadFreeMenu`, `RadIsMenu`, `RadMenuID`, `RadMenuHeight()` | Como las nativas. |
+| `RadDisplayPopupMenu(#Menu, WinID [, x, y])` | Posición en la pantalla; sin ella, donde está el ratón. |
+| `RadBindMenuEvent(#Menu, ID, @Callback())`, `RadUnbindMenuEvent` | Como las nativas. |
+
+Imagen: número de imagen o `ImageID` (como en el resto de Radget). `0` = sin imagen, como en el nativo, así que la imagen número 0 se pasa con `ImageID(0)`. Las imágenes de `RadSymbolImage()` valen tal cual.
+
+Con un número de menú que no es de Radget, las funciones llaman a la nativa.
+
+Flags propios de creación:
+
+| Flag | Efecto |
+|---|---|
+| `#RadMenu_Native` (`$10000000`) | El menú es siempre el nativo. |
+| `#RadMenu_Radget` (`$20000000`) | macOS: barra propia dentro de la ventana. Por defecto, en macOS la barra es la del sistema (arriba de la pantalla) y solo los menús emergentes son de Radget. |
+
+### Mejoras
+
+| Función | Descripción |
+|---|---|
+| `RadSetMenuItemGroup(#Menu, ID, Grupo)` / `RadGetMenuItemGroup` | Opciones excluyentes (`0` = ninguno). Al elegir una (ratón, teclado o atajo), Radget la marca y desmarca las demás de su grupo. `RadSetMenuItemState(..., 1)` también desmarca las demás. |
+| `RadSetMenuItemShortcut(#Menu, ID, Atajo [, Ventana])` / `RadGetMenuItemShortcut` | Escribe el texto del atajo (`"Ctrl+Mayús+S"`; en macOS `"⇧⌘S"`) y hace el `AddKeyboardShortcut` en la ventana de la barra. En un menú emergente, en la ventana indicada; sin ella, solo se escribe el texto. `0` quita el atajo. El atajo manda el mismo `EventMenu()` que el elemento. |
+| `RadMenuShortcutText(Atajo)` | Texto de un atajo `#PB_Shortcut_*`. |
+| `RadSetMenuKeyNames(Ctrl$, Mayús$, Alt$ [, Cmd$])` | Nombres de los modificadores (por defecto `Ctrl`, `Mayús`, `Alt`). |
+| `RadCountMenuEntries(#Menu)`, `RadGetMenuEntryInfo(#Menu, Índice)` | Recorren el modelo: `"Nivel\|Tipo\|ID\|Texto\|Atajo\|Estado\|Deshabilitado\|Grupo"` (Tipo: `Title`, `Item`, `Bar`, `Sub`). |
+
+### Menús emergentes propios
+
+`RadDisplayPopupMenu()` abre una ventana sin borde por nivel (el menú y cada submenú abierto), dibujada con el tema activo, nítida con DPI y con esquinas rectas.
+
+- **Contenido:** iconos (solo en los menús creados con `RadCreatePopupImageMenu`), marcas (`RadSetMenuItemState`), punto en las opciones de un grupo, atajos alineados a la derecha, flecha de submenú, separadores y elementos deshabilitados.
+- **Ratón:** el resaltado aparece y se desvanece. Pasar por un submenú lo abre a los 250 ms, y se puede ir en diagonal hacia un submenú abierto pasando por otras filas sin cerrarlo. Un clic elige, y también soltar el botón tras abrir el menú arrastrando.
+- **Teclado:** Arriba/Abajo (se saltan separadores y deshabilitados), Inicio/Fin, Derecha/Intro/Espacio abren un submenú, Izquierda cierra un submenú, Escape cierra un nivel, Intro/Espacio eligen. Al pulsar una tecla se subrayan las letras marcadas con `&`; pulsar una elige ese elemento (si hay varios con la misma letra, los recorre). Sin `&`, una letra recorre los que empiezan por ella.
+- **Pantalla:** si no cabe a la derecha o abajo, se abre hacia el otro lado (también los submenús). Si es más alto que la pantalla, aparecen flechas arriba y abajo: pasar el ratón por ellas, la rueda o el teclado desplazan.
+- **Cierre:** al elegir, con Escape, al hacer clic fuera o al mover o redimensionar la ventana. Tras elegir o con Escape, el foco vuelve a la ventana y al gadget que lo tenían.
+- **Evento:** `#PB_Event_Menu` en la ventana pasada a `RadDisplayPopupMenu`, con `EventMenu()` = ID del elemento y `EventData()` = `#RadMenuEventTag`. Antes se llaman los `RadBindMenuEvent` de ese menú, y los grupos (`RadSetMenuItemGroup`) se marcan solos.
+- Cambiar el texto, la marca o el estado de un elemento con el menú abierto lo redibuja.
+- **Aparición:** el contenido baja un poco y aparece sobre el fondo (unos 100 ms; la ventana no puede ser semitransparente sin APIs). Sigue a `RadSetAnimations`.
+
+### Barra de menú propia
+
+`RadCreateMenu` / `RadCreateImageMenu` crean en la ventana:
+
+- **la barra**, arriba y de lado a lado, dibujada con el tema;
+- **debajo, un contenedor sin borde que ocupa el resto de la ventana y queda abierto**: los gadgets que se creen después caen dentro, con `y = 0` justo debajo de la barra, igual que con el menú nativo.
+
+Los dos se anclan a la ventana. `RadMenuHeight()` (`MenuHeight()` con las macros) devuelve el alto de la barra, así que el código habitual `WindowHeight(#Win) - MenuHeight()` da el alto disponible. Hay que crear el menú **antes** que los gadgets, como se hace siempre.
+
+- **Ratón:** un clic en un título abre su menú debajo (y lo resalta con el color de acento); otro clic lo cierra. Con un menú abierto, pasar por otro título lo cambia. Pulsar en un título, arrastrar y soltar sobre un elemento lo elige.
+- **Teclado:** F10 entra en la barra (Izquierda/Derecha; Abajo, Intro o Espacio abren; una letra con `&` abre ese título; Escape o F10 salen y devuelven el foco). Alt+letra abre directamente el título con esa letra marcada con `&`. Con un menú de la barra abierto, Izquierda/Derecha pasan al título anterior/siguiente y Escape vuelve a la barra.
+- **Títulos que no caben:** pasan a un botón `»` al final, con cada título como submenú.
+- Con un menú abierto, la caja de acento del título se desliza al pasar a otro y el texto cambia de color según lo cubre.
+- Su alto depende del tema (fuente y `PaddingY`): al cambiar de tema, de fuente o de estilo, la barra cambia de alto y el contenedor se recoloca.
+- `RadHideMenu` oculta la barra y el contenedor sube a ocupar la ventana. `RadFreeMenu` quita la barra; el contenedor y sus gadgets se quedan.
+- Los clics en el fondo del contenedor llegan a la ventana como `#PB_Event_LeftClick` / `#PB_Event_RightClick`, igual que sin él.
+- En macOS la barra es la del sistema salvo con `#RadMenu_Radget`. Si Radget no conoce el número de la ventana (una ventana `#PB_Any` que no está activa ni pasada a `RadApplyThemeToWindow`), también se usa la nativa.
+
+### Aspecto
+
+| Función / flag | Descripción |
+|---|---|
+| `#RadMenu_NoClient` (`$04000000`) | Flag de creación de la barra: sin contenedor debajo. El programa coloca sus gadgets bajo la barra con `RadMenuHeight()`. Necesario con una vista 3D (`OpenWindowedScreen`), que el contenedor taparía. Ver la demo del editor de escenas. |
+| `#RadMenu_TintIcons` (`$08000000`) | Flag de creación: los iconos del menú se tiñen con el color del texto (siguen al tema, al resaltado y al deshabilitado). Pensado para los de `RadSymbolImage()`. |
+| `RadSetMenuItemIcon(#Menu, ID, Imagen [, Flags [, Color]])` | Cambia el icono de un elemento. `Flags` = `#RadIcon_Tint` (por defecto) o 0; `Color` = color propio del icono teñido (sobre el resaltado, el del texto resaltado). `#PB_Default` como imagen lo quita. No cambia el icono de una barra nativa (macOS). |
+| `RadSetMenuTheme(#Menu, Tema$)` / `RadGetMenuTheme` | Tema propio del menú y de su barra (`""` = el global). |
+| `RadSetMenuStyle(#Menu, Estilos$)` / `RadGetMenuStyle` | Estilos del menú y de su barra: `Compact`, `Subtle`, `Square` o propios (con `RadStyleSet*`). |
+
+### Menús contextuales
+
+| Función | Descripción |
+|---|---|
+| `RadSetGadgetPopupMenu(Gadget, #Menu)` | El menú se abre solo con el clic derecho sobre el gadget y, en un gadget Radget, también con la tecla Menú o Mayús+F10 (junto a la esquina del gadget). Vale para gadgets Radget y nativos, y para menús Radget y nativos. En los campos de texto sustituye al menú de edición. `#PB_Default` lo quita. |
+| `RadGetGadgetPopupMenu(Gadget)` | Menú asignado (`#PB_Default` = ninguno). |
+
+El menú de edición de los campos de texto (String, Editor, Spin, Number, ComboBox editable, celdas del ListIcon) es un menú emergente de Radget con el tema del gadget. Sus elementos usan los ID `$5AD0`–`$5AD5` y sus eventos llegan también al bucle.
+
+Colores que usan: fondo `Surface`, borde y separadores `Border`, resaltado `Accent` con texto `AccentText` (en un elemento deshabilitado, `ControlHover`), atajos `TextMuted`, deshabilitados `TextDisabled`; en la barra, el ratón `ControlHover`. Radio del resaltado: el del tema, como mucho 4. Alto de fila: línea de texto + 2 × `PaddingY` + 2.
+
+Ejemplos: `examples/Fase9/Fase9_Modelo.pb` (API `Rad*`), `Fase9_Macros.pb` (programa nativo con las macros), `Fase9_Emergentes.pb` (menús emergentes), `Fase9_Barra.pb` (barra de menú), `Fase9_Estilos.pb` (aspecto y animaciones) y `Fase9_Contextual.pb` (menús contextuales). La demo del editor de escenas (`examples/Demo/Demo_Editor.pb`) usa una barra con `#RadMenu_NoClient` sobre la vista 3D y un menú contextual en el árbol.
+
+---
+
+## 15. Diferencias con los gadgets estándar
 
 - **Eventos de más:** el canvas Radget manda eventos que el nativo no manda. Usar `RadEventType()`, o `EventType()` con las macros.
 - **Contenedores:** se cierran con `RadCloseGadgetList()` y se reabren con `RadOpenGadgetList()`. Con las macros, `CloseGadgetList()` y `OpenGadgetList()` ya los llaman.
@@ -1272,5 +1392,8 @@ Ejemplos: `examples/Fase8/Fase8_Propiedades.pb`, `Fase8_Compuestas.pb`, `Fase8_A
 - **ListIcon:** Radget no ordena los datos; solo pinta la flecha. Al reordenar columnas, los números de columna no cambian (como en el estándar).
 - **Editor:** sin formato enriquecido. Tab no escribe un tabulador.
 - **Calendar / Date:** textos en español y semana desde el lunes por defecto. Para marcar días se usa `#RadCalendar_Marked`.
+- **Menús emergentes:** mientras están abiertos, su ventana está activa (para recibir el teclado), así que la del programa se ve inactiva. Tienen esquinas rectas y sin sombra (son ventanas sin borde). El clic que cierra un menú al pulsar fuera llega también a lo que se ha pulsado. `DisplayPopupMenu()` no espera a que se cierre el menú (en Windows, el nativo sí).
+- **Barra de menú propia:** los gadgets creados después del menú quedan dentro de un contenedor Radget bajo la barra. F10 y Alt+letra de los títulos son atajos de la ventana: un atajo propio del programa con esas teclas se pierde.
+- **Menús:** las funciones de construcción (`RadMenuItem`…) trabajan sobre el último menú creado con `Rad*`; no mezclar en la misma construcción `CreateMenu` nativo con `RadMenuItem`.
 - **Al cerrar una ventana**, conviene liberar sus gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros).
 - **Blanco en ejecutables de 32 bits:** `RGBA(255, 255, 255, 255)` vale -1, igual que `#PB_Default`, así que pasado tal cual se entiende como "color del tema". Para un blanco opaco, usar `RGB(255, 255, 255)`. Internamente, Radget guarda ese blanco con alfa 254 (a la vista es igual), y `RadThemeGetColor` lo devuelve así. En 64 bits no pasa.

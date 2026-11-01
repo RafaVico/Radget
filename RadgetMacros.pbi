@@ -527,3 +527,113 @@ Macro SetPropertyResourceImage(Gadget, Index, Image)
   Radget::RadSetPropertyResourceImage(Gadget, Index, Image)
 EndMacro
 
+
+;--- Menús (opcional) ----------------------------------------------------------------
+; Solo si se define la constante #RadgetMenus = #True ANTES de incluir este archivo:
+;
+;   #RadgetMenus = #True
+;   XIncludeFile "RadgetMacros.pbi"
+;
+; Sin ella, los menús siguen siendo los nativos aunque se usen las demás macros.
+
+CompilerIf Defined(RadgetMenus, #PB_Constant)
+  CompilerIf #RadgetMenus
+
+    Macro CreateMenu(Menu, WinID)
+      Radget::RadCreateMenu(Menu, WinID)
+    EndMacro
+
+    Macro CreateImageMenu(Menu, WinID, Flags = 0)
+      Radget::RadCreateImageMenu(Menu, WinID, Flags)
+    EndMacro
+
+    Macro CreatePopupMenu(Menu)
+      Radget::RadCreatePopupMenu(Menu)
+    EndMacro
+
+    Macro CreatePopupImageMenu(Menu, Flags = 0)
+      Radget::RadCreatePopupImageMenu(Menu, Flags)
+    EndMacro
+
+    Macro MenuTitle(Title)
+      Radget::RadMenuTitle(Title)
+    EndMacro
+
+    Macro MenuItem(MenuItemID, Text, Image = 0)
+      Radget::RadMenuItem(MenuItemID, Text, Image)
+    EndMacro
+
+    Macro MenuBar()
+      Radget::RadMenuBar()
+    EndMacro
+
+    Macro OpenSubMenu(Text, Image = 0)
+      Radget::RadOpenSubMenu(Text, Image)
+    EndMacro
+
+    Macro CloseSubMenu()
+      Radget::RadCloseSubMenu()
+    EndMacro
+
+    Macro SetMenuItemState(Menu, ItemID, State)
+      Radget::RadSetMenuItemState(Menu, ItemID, State)
+    EndMacro
+
+    Macro GetMenuItemState(Menu, ItemID)
+      Radget::RadGetMenuItemState(Menu, ItemID)
+    EndMacro
+
+    Macro SetMenuItemText(Menu, ItemID, Text)
+      Radget::RadSetMenuItemText(Menu, ItemID, Text)
+    EndMacro
+
+    Macro GetMenuItemText(Menu, ItemID)
+      Radget::RadGetMenuItemText(Menu, ItemID)
+    EndMacro
+
+    Macro SetMenuTitleText(Menu, Index, Text)
+      Radget::RadSetMenuTitleText(Menu, Index, Text)
+    EndMacro
+
+    Macro GetMenuTitleText(Menu, Index)
+      Radget::RadGetMenuTitleText(Menu, Index)
+    EndMacro
+
+    Macro DisableMenuItem(Menu, ItemID, State)
+      Radget::RadDisableMenuItem(Menu, ItemID, State)
+    EndMacro
+
+    Macro HideMenu(Menu, State)
+      Radget::RadHideMenu(Menu, State)
+    EndMacro
+
+    Macro FreeMenu(Menu)
+      Radget::RadFreeMenu(Menu)
+    EndMacro
+
+    Macro IsMenu(Menu)
+      Radget::RadIsMenu(Menu)
+    EndMacro
+
+    Macro MenuID(Menu)
+      Radget::RadMenuID(Menu)
+    EndMacro
+
+    Macro MenuHeight()
+      Radget::RadMenuHeight()
+    EndMacro
+
+    Macro DisplayPopupMenu(Menu, WinID, x = #PB_Ignore, y = #PB_Ignore)
+      Radget::RadDisplayPopupMenu(Menu, WinID, x, y)
+    EndMacro
+
+    Macro BindMenuEvent(Menu, ItemID, Callback)
+      Radget::RadBindMenuEvent(Menu, ItemID, Callback)
+    EndMacro
+
+    Macro UnbindMenuEvent(Menu, ItemID, Callback)
+      Radget::RadUnbindMenuEvent(Menu, ItemID, Callback)
+    EndMacro
+
+  CompilerEndIf
+CompilerEndIf

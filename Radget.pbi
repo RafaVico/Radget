@@ -95,7 +95,8 @@ DeclareModule Radget
   ; que sigue funcionando al cambiar de tema. Theme$ = "" vale para todos los
   ; temas; con un nombre de tema, solo para ese (y tiene prioridad).
   ; Un gadget puede llevar varios estilos separados por espacios: "Chip Soft".
-  ; Predefinidos: Primary, Flat, Chip, Card, Dashed, Muted, Soft, Caption, Key, Square
+  ; Predefinidos: Primary, Flat, Chip, Card, Dashed, Muted, Soft, Caption, Key, Square,
+  ; Compact (menos margen vertical) y Subtle (acento en gris suave: menús)
   ; (los últimos se imponen: "Chip Square" = chip con esquinas rectas)
   Declare   RadStyleSetColor(Style$, ColorType, Color, Theme$ = "")
   Declare   RadStyleSetColorRef(Style$, ColorType, FromColorType, Theme$ = "")
@@ -469,6 +470,58 @@ DeclareModule Radget
   Declare   RadSetPropertyRowHeight(Gadget, Height)
   Declare   RadSetPropertySeparatorColor(Gadget, FrontColor, BackColor)
 
+  ;--- Menús (fase 9): ver menus/Menu.pbi ---------------------------------------
+  ; Mismas funciones que los menús de PureBasic, con el prefijo Rad, los mismos
+  ; parámetros, IDs y eventos (#PB_Event_Menu + EventMenu()). Con RadgetMacros.pbi
+  ; y #RadgetMenus = #True, también con los nombres nativos.
+  ; Imagen = número de imagen o ImageID (0 = ninguna).
+  #RadMenu_Native = $10000000     ; flag de creación: usar siempre el menú nativo
+  #RadMenu_Radget = $20000000     ; macOS: barra propia en la ventana (por defecto, la del sistema)
+  #RadMenuEventTag = $5AD0E002    ; EventData() de los #PB_Event_Menu de un menú propio
+  #RadMenu_TintIcons = $08000000  ; flag de creación: iconos del color del texto (siguen al tema)
+  #RadMenu_NoClient  = $04000000  ; barra sin contenedor debajo: el programa coloca sus gadgets
+                                  ; bajo la barra con RadMenuHeight() (p. ej. con una vista 3D)
+  Declare.i RadCreateMenu(Menu, WinID, Flags = 0)
+  Declare.i RadCreateImageMenu(Menu, WinID, Flags = 0)
+  Declare.i RadCreatePopupMenu(Menu, Flags = 0)
+  Declare.i RadCreatePopupImageMenu(Menu, Flags = 0)
+  Declare.i RadMenuTitle(Title$)
+  Declare.i RadMenuItem(MenuItemID, Text$, Image = 0)
+  Declare.i RadMenuBar()
+  Declare.i RadOpenSubMenu(Text$, Image = 0)
+  Declare   RadCloseSubMenu()
+  Declare   RadSetMenuItemState(Menu, ItemID, State)
+  Declare.i RadGetMenuItemState(Menu, ItemID)
+  Declare   RadSetMenuItemText(Menu, ItemID, Text$)
+  Declare.s RadGetMenuItemText(Menu, ItemID)
+  Declare   RadSetMenuTitleText(Menu, Index, Text$)
+  Declare.s RadGetMenuTitleText(Menu, Index)
+  Declare   RadDisableMenuItem(Menu, ItemID, State)
+  Declare   RadHideMenu(Menu, State)
+  Declare   RadFreeMenu(Menu)
+  Declare.i RadIsMenu(Menu)
+  Declare.i RadMenuID(Menu)
+  Declare.i RadMenuHeight()
+  Declare   RadDisplayPopupMenu(Menu, WinID, x = #PB_Ignore, y = #PB_Ignore)
+  Declare   RadBindMenuEvent(Menu, ItemID, *Callback)
+  Declare   RadUnbindMenuEvent(Menu, ItemID, *Callback)
+  ; mejoras
+  Declare   RadSetMenuItemGroup(Menu, ItemID, Group)          ; opciones excluyentes (0 = ninguno)
+  Declare.i RadGetMenuItemGroup(Menu, ItemID)
+  Declare   RadSetMenuItemShortcut(Menu, ItemID, Shortcut, Window = -1)  ; texto + AddKeyboardShortcut
+  Declare.i RadGetMenuItemShortcut(Menu, ItemID)
+  Declare.s RadMenuShortcutText(Shortcut)                     ; "Ctrl+Mayús+S"
+  Declare   RadSetMenuKeyNames(Control$, Shift$, Alt$, Command$ = "")
+  Declare.i RadCountMenuEntries(Menu)
+  Declare.s RadGetMenuEntryInfo(Menu, Index)                  ; "Nivel|Tipo|ID|Texto|Atajo|Estado|Deshabilitado|Grupo"
+  Declare   RadSetMenuItemIcon(Menu, ItemID, Image, Flags = #RadIcon_Tint, Color = #PB_Default)
+  Declare   RadSetMenuTheme(Menu, Theme$)                     ; "" = tema global
+  Declare.s RadGetMenuTheme(Menu)
+  Declare   RadSetMenuStyle(Menu, Style$)                     ; "Compact", "Subtle", "Square"...
+  Declare.s RadGetMenuStyle(Menu)
+  Declare   RadSetGadgetPopupMenu(Gadget, Menu)               ; #PB_Default lo quita
+  Declare.i RadGetGadgetPopupMenu(Gadget)
+
 EndDeclareModule
 
 Module Radget
@@ -509,6 +562,10 @@ Module Radget
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Editor.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Image.pbi"
   XIncludeFile #PB_Compiler_FilePath + "gadgets/Property.pbi"
+
+  XIncludeFile #PB_Compiler_FilePath + "menus/Menu.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "menus/MenuPopup.pbi"
+  XIncludeFile #PB_Compiler_FilePath + "menus/MenuBar.pbi"
 
 EndModule
 
