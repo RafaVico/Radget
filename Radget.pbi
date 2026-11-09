@@ -358,6 +358,7 @@ DeclareModule Radget
 
   ; Editor: ver gadgets/Editor.pbi
   Declare.i RadEditorGadget(Gadget, x, y, Width, Height, Flags = 0)
+  #RadEditor_LineNumbers = $5AE0  ; atributo: #True = números de línea en el margen izquierdo
 
   ; Image: ver gadgets/Image.pbi
   Declare.i RadImageGadget(Gadget, x, y, Width, Height, ImageID, Flags = 0)

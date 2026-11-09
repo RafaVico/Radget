@@ -17,6 +17,10 @@
 ; Eventos: #PB_EventType_Change, #PB_EventType_Focus, #PB_EventType_LostFocus
 ; RadSetGadgetPlaceholder(): texto de sugerencia con el editor vacío.
 ; Atributos: #PB_Editor_ReadOnly, #PB_Editor_WordWrap (Set/GetGadgetAttribute)
+;   #RadEditor_LineNumbers (mejora): #True = números de línea en un margen a la
+;   izquierda. Con ajuste de línea, el número va solo en la primera fila de cada
+;   línea; el de la línea del cursor se ve más marcado. Clic en el margen:
+;   selecciona la línea entera; arrastrando, varias (Mayús amplía la selección).
 ; Estado (Get/SetGadgetState): posición del cursor en el texto (0 = principio).
 ;   SetGadgetState(#G, -1) lo lleva al final y desplaza hasta él (un registro
 ;   que siga a la última línea).
@@ -81,6 +85,10 @@ Structure RadEditor Extends RadGadget
   ScrollW.i
   VVis.i
   HVis.i
+  LineNumbers.i       ; #RadEditor_LineNumbers: margen con los números de línea
+  GutterW.d           ; ancho del margen (0 = sin él)
+  GutterLine.i        ; arrastre en el margen: línea donde empezó (-1 = no)
+  InGutter.i          ; el ratón está sobre el margen (para el cursor)
 EndStructure
 
 Procedure.i EdWrap(*g.RadEditor)
@@ -357,9 +365,9 @@ Procedure EditorLayout(*g.RadEditor)
   *g\RowH = Round(GadgetLineHeight(*g, *t) + 2, #PB_Round_Nearest)
   ; zona de texto y barras (dos vueltas: una barra puede hacer necesaria la otra)
   For i = 1 To 2
-    *g\AreaX = bw + Pad
+    *g\AreaX = bw + *g\GutterW + Pad
     *g\AreaY = bw + 3
-    *g\AreaW = gw - 2 * bw - 2 * Pad
+    *g\AreaW = gw - 2 * bw - 2 * Pad - *g\GutterW
     *g\AreaH = gh - 2 * bw - 6
     If *g\VVis : *g\AreaW = *g\AreaW - *g\ScrollW : EndIf
     If *g\HVis : *g\AreaH = *g\AreaH - *g\ScrollW : EndIf
@@ -390,11 +398,27 @@ EndProcedure
 
 ;--- Dibujo ------------------------------------------------------------------------------
 
+; Ancho del margen de números (pasada de medida): las cifras de la última línea
+; (al menos dos) y un poco de aire a cada lado
+Procedure.d EdGutterWidth(*g.RadEditor, *t.RadTheme)
+  Protected Digits
+  If *g\LineNumbers = #False : ProcedureReturn 0 : EndIf
+  Digits = MaxI(Len(Str(*g\LineCount)), 2)
+  ProcedureReturn Round(MeasureNow(RSet("", Digits, "0")) + *t\Value[#RadValue_PaddingX] * 1.2, #PB_Round_Up)
+EndProcedure
+
+; Fin de la línea L con su salto (o el final del texto)
+Procedure.i EdLineNext(*g.RadEditor, L)
+  If L + 1 < *g\LineCount : ProcedureReturn *g\Lines(L + 1)\Start : EndIf
+  ProcedureReturn Len(*g\Text$)
+EndProcedure
+
 Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
   Protected *t.RadTheme = ThemeOf(*g), *e.RadEdit = @*g\EditData
   Protected bw.d = EditorBorder(*g, *t), BorderWidth.d = bw, r.d = *t\Value[#RadValue_Radius]
   Protected Field, Border, Text, Sel, Row, L, sr, a, b, y.d, x.d, *c.RadEdChars, s$, Base.d
   Protected SelA, SelB, sa, sb, Rows, OldTop, OldX.d, cl, cy.d, cx.d, FontKey, Pos, Limit, CaretRow
+  Protected gw.d, Num, GutterBack
 
   DrawBackground(ParentBack(*g), Width, Height)
   If *g\Disabled
@@ -443,6 +467,15 @@ Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
     If MapSize(*g\Info()) > Limit : ClearMap(*g\Info()) : *g\TotalRows = 0 : EndIf
     OldTop = *g\TopRow : OldX = *g\ScrollX
     Rows = *g\TotalRows
+    ; margen de números: su ancho depende de las cifras de la última línea
+    If *g\Text$ <> *g\SplitText$ : EdSplit(*g) : EndIf
+    gw = EdGutterWidth(*g, *t)
+    If gw <> *g\GutterW
+      *g\AreaX = *g\AreaX + gw - *g\GutterW            ; ya para este dibujo
+      *g\AreaW = MaxD(*g\AreaW - gw + *g\GutterW, 10)
+      *g\GutterW = gw
+      RedrawLater(*g)                                  ; y recolocar las barras
+    EndIf
     EdLayout(*g)
     *e\Caret  = ClampI(*e\Caret, 0, Len(*g\Text$))
     *e\Anchor = ClampI(*e\Anchor, 0, Len(*g\Text$))
@@ -464,6 +497,43 @@ Procedure EditorDraw(*g.RadEditor, Width.d, Height.d)
     EndIf
     ; si cambian las filas o el desplazamiento, recolocar las barras
     If Rows <> *g\TotalRows Or OldTop <> *g\TopRow Or OldX <> *g\ScrollX : RedrawLater(*g) : EndIf
+  EndIf
+
+  ; margen con los números de línea
+  If *g\GutterW > 0
+    If ShapePass()
+      SaveVectorState()
+      If (*g\Flags & #RadGadget_BorderLess) = 0 : ClipInnerRound(Width, Height, bw, r) : EndIf
+      GutterBack = MixColors(*t\Color[#RadColor_Text], Field, 4)
+      VectorSourceColor(GutterBack)
+      AddPathBox(bw, bw, *g\GutterW, Height - 2 * bw)
+      FillPath()
+      VectorSourceColor(MixColors(*t\Color[#RadColor_Text], Field, 14))
+      MovePathCursor(Snap(bw + *g\GutterW) - 0.5, bw) : AddPathLine(Snap(bw + *g\GutterW) - 0.5, Height - bw)
+      StrokePath(1)
+      RestoreVectorState()
+    ElseIf DrawPass = #Pass_Text
+      ClipOutput(ToPixel(bw), ToPixel(*g\AreaY), ToPixel(*g\GutterW), ToPixel(*g\AreaH))
+    EndIf
+    cl = EdLineOf(*g, *e\Caret)
+    y = *g\AreaY
+    Row = *g\TopRow
+    While Row < *g\TotalRows And y < *g\AreaY + *g\AreaH
+      L = EdLineOfRow(*g, Row)
+      If Row = *g\Lines(L)\FirstRow
+        If *g\Disabled
+          Num = *t\Color[#RadColor_TextDisabled]
+        ElseIf L = cl And *g\Focused
+          Num = Text
+        Else
+          Num = *t\Color[#RadColor_TextMuted]
+        EndIf
+        DrawTextBox(Str(L + 1), bw, y + 1, *g\GutterW - *t\Value[#RadValue_PaddingX] * 0.5, *g\RowH, #RadAlign_Right, Num)
+      EndIf
+      y = y + *g\RowH
+      Row + 1
+    Wend
+    If DrawPass = #Pass_Text : UnclipOutput() : EndIf
   EndIf
 
   If ShapePass()
@@ -558,6 +628,26 @@ Procedure.i EdMousePos(*g.RadEditor)
   ProcedureReturn EdPosAt(*g, Row, CanvasMouseX(*g) - *g\AreaX + *g\ScrollX)
 EndProcedure
 
+; El ratón está sobre el margen de números
+Procedure.i EdMouseInGutter(*g.RadEditor)
+  ProcedureReturn Bool(*g\GutterW > 0 And CanvasMouseX(*g) < EditorBorder(*g, ThemeOf(*g)) + *g\GutterW)
+EndProcedure
+
+; Selección de líneas enteras desde GutterLine hasta la línea de la fila del ratón
+Procedure EdGutterSelect(*g.RadEditor, Extend)
+  Protected *e.RadEdit = @*g\EditData, L, A
+  L = EdLineOfRow(*g, ClampI(EdMouseRow(*g), 0, *g\TotalRows - 1))
+  If Extend = #False : *g\GutterLine = L : EndIf
+  A = *g\GutterLine
+  If L >= A
+    *e\Anchor = *g\Lines(A)\Start
+    EditMoveTo(*g, *e, EdLineNext(*g, L), #True)
+  Else
+    *e\Anchor = EdLineNext(*g, A)
+    EditMoveTo(*g, *e, *g\Lines(L)\Start, #True)
+  EndIf
+EndProcedure
+
 Procedure EdMoveVertical(*g.RadEditor, Rows, Extend)
   Protected Row = EdCaretRow(*g) + Rows
   If Row < 0
@@ -621,10 +711,29 @@ Procedure EditorEvent(*g.RadEditor, Type)
       *e\Dragging = #True
       *g\KeepPrefX = #False
       *g\EnsureCaret = #True
-      EditMoveTo(*g, *e, EdMousePos(*g), Shift)
+      If EdMouseInGutter(*g)
+        ; margen de números: línea entera (con Mayús, desde la línea del cursor)
+        If Shift : *g\GutterLine = EdLineOf(*g, *e\Anchor) : EndIf
+        EdGutterSelect(*g, Shift)
+      Else
+        *g\GutterLine = -1
+        EditMoveTo(*g, *e, EdMousePos(*g), Shift)
+      EndIf
 
     Case #PB_EventType_MouseMove
-      If *e\Dragging
+      ; cursor: flecha sobre el margen de números
+      If EdMouseInGutter(*g) <> *g\InGutter
+        *g\InGutter = EdMouseInGutter(*g)
+        If *g\InGutter
+          SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_Default)
+        Else
+          SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_IBeam)
+        EndIf
+      EndIf
+      If *e\Dragging And *g\GutterLine >= 0
+        *g\EnsureCaret = #True
+        EdGutterSelect(*g, #True)
+      ElseIf *e\Dragging
         *g\KeepPrefX = #False
         *g\EnsureCaret = #True
         EditMoveTo(*g, *e, EdMousePos(*g), #True)
@@ -632,10 +741,11 @@ Procedure EditorEvent(*g.RadEditor, Type)
 
     Case #PB_EventType_LeftButtonUp
       *e\Dragging = #False
+      *g\GutterLine = -1
 
     Case #PB_EventType_LeftDoubleClick
       *e\Dragging = #False
-      EdSelectWord(*g, EdMousePos(*g))
+      If EdMouseInGutter(*g) = #False : EdSelectWord(*g, EdMousePos(*g)) : EndIf
 
     Case #PB_EventType_RightClick
       EditContextMenu(*g, *e)
@@ -791,6 +901,8 @@ Procedure EditorSetAttribute(*g.RadEditor, Attribute, Value)
     Case #PB_Editor_WordWrap
       If Value : *g\Flags = *g\Flags | #PB_Editor_WordWrap : Else : *g\Flags = *g\Flags & ~#PB_Editor_WordWrap : EndIf
       *g\TotalRows = 0 : *g\ScrollX = 0 : *g\EnsureCaret = #True
+    Case #RadEditor_LineNumbers
+      *g\LineNumbers = Bool(Value)
   EndSelect
 EndProcedure
 
@@ -798,6 +910,7 @@ Procedure.i EditorGetAttribute(*g.RadEditor, Attribute)
   Select Attribute
     Case #PB_Editor_ReadOnly : ProcedureReturn *g\EditData\ReadOnly
     Case #PB_Editor_WordWrap : ProcedureReturn EdWrap(*g)
+    Case #RadEditor_LineNumbers : ProcedureReturn *g\LineNumbers
   EndSelect
   ProcedureReturn 0
 EndProcedure
@@ -822,6 +935,7 @@ Procedure.i RadEditorGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\Flags       = Flags
   *g\Focusable   = #True
   *g\PendingRow  = -1
+  *g\GutterLine  = -1
   *g\ScrollW     = 14
   *g\Edit        = @*g\EditData
   *g\EditData\MultiLine = #True

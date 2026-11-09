@@ -488,7 +488,7 @@ Estos eventos llegan también al bucle del programa. Se pueden ignorar, pero hay
 | Menús (`EventMenu()`) | `$5AD0`–`$5AD5` | menú contextual de los campos de texto |
 | | `$5AD8`, `$5AD9` | atajos de Tab y Mayús+Tab |
 | | `$5AE0`–`$5AFE` | barra de menú: F10 y Alt+letra de cada título |
-| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADF` | ver cada gadget |
+| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADF`, `$5AE0` | ver cada gadget |
 
 ---
 
@@ -750,6 +750,11 @@ RadSetGadgetStyle(#Atajo, "Key")
   - Retroceso/Supr (con Ctrl: palabra), Ctrl+A/C/X/V, Ctrl+Z / Ctrl+Y;
   - Tab pasa al gadget siguiente.
 - **Extras:** `RadSetGadgetPlaceholder`, `#RadGadget_BorderLess`.
+- **Números de línea** (mejora): atributo `#RadEditor_LineNumbers` (`$5AE0`), `RadSetGadgetAttribute(#G, #RadEditor_LineNumbers, #True)`.
+  - Margen a la izquierda, con un tono suave y una línea de separación; su ancho crece con las cifras de la última línea (como mínimo, dos).
+  - Con `#PB_Editor_WordWrap`, el número va solo en la primera fila de cada línea.
+  - El número de la línea del cursor se ve con el color del texto; los demás, tenues.
+  - Clic en el margen: selecciona la línea entera (con su salto); arrastrando, varias; Mayús+clic, desde la línea del cursor. Sobre el margen, el cursor es una flecha.
 - Preparado para textos grandes.
 - Un solo estilo de texto (sin formato enriquecido).
 - **Eventos:** `Change`, `Focus`, `LostFocus`.
