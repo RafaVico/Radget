@@ -28,6 +28,10 @@
 ; GetGadgetText: texto del elegido.
 ; Teclado: Izquierda/Derecha (en vertical, Arriba/Abajo), Inicio/Fin.
 ; Eventos: #PB_EventType_Change al elegir con el ratón o el teclado.
+; RadSetGadgetItemToolTip(#G, Elemento, Texto$) (mejora): ayuda propia de cada
+;   botón; al pasar a otro botón la ayuda se cierra y sale la del nuevo. Los
+;   botones sin ayuda propia muestran la del gadget (RadGadgetToolTip).
+;   RadGetGadgetItemToolTip(#G, Elemento) la devuelve.
 ;==============================================================================
 
 Structure RadSegItem
@@ -39,6 +43,7 @@ Structure RadSegItem
   HasBadge.i          ; insignia tras el texto (Badge$ = "" -> punto)
   Badge$
   BadgeColor.i        ; -1 = acento
+  ToolTip$            ; ayuda propia del botón ("" = la del gadget)
 EndStructure
 
 Structure RadSegment Extends RadGadget
@@ -49,6 +54,8 @@ Structure RadSegment Extends RadGadget
   Fade.RadFade        ; resaltado del botón bajo el ratón
   Gap.i               ; #RadSegment_Gap (-1 = automático)
   ContentW.d          ; largo ocupado por los botones (último dibujado)
+  ToolTip$            ; ayuda del gadget (RadGadgetToolTip)
+  TipShown$           ; la que tiene puesta el canvas ahora
 EndStructure
 
 #SegDot = 6           ; diámetro del punto de una insignia sin texto
@@ -276,6 +283,25 @@ Procedure.i SegmentAtMouse(*g.RadSegment)
   Next
   ProcedureReturn -1
 EndProcedure
+; Ayuda del canvas según el botón bajo el ratón. Al cambiar se quita antes la
+; anterior: así se cierra y la nueva sale en su sitio, tras la espera normal.
+Procedure SegUpdateTip(*g.RadSegment)
+  Protected Tip$ = *g\ToolTip$
+  If *g\HoverItem >= 0 And SelectElement(*g\Items(), *g\HoverItem)
+    If *g\Items()\ToolTip$ <> "" : Tip$ = *g\Items()\ToolTip$ : EndIf
+  EndIf
+  If Tip$ = *g\TipShown$ Or IsGadget(*g\Gadget) = 0 : ProcedureReturn : EndIf
+  If *g\TipShown$ <> "" : GadgetToolTip(*g\Gadget, "") : EndIf
+  If Tip$ <> "" : GadgetToolTip(*g\Gadget, Tip$) : EndIf
+  *g\TipShown$ = Tip$
+EndProcedure
+
+; Ayuda del gadget (desde RadGadgetToolTip)
+Procedure SegmentSetToolTip(*g.RadSegment, Text$)
+  *g\ToolTip$ = Text$
+  SegUpdateTip(*g)
+EndProcedure
+
 Procedure SegmentSelect(*g.RadSegment, Item, Notify)
   If Item < 0 Or Item >= SegCount(*g) Or Item = *g\State : ProcedureReturn : EndIf
   *g\State = Item
@@ -294,10 +320,10 @@ Procedure SegmentEvent(*g.RadSegment, Type)
     Case #PB_EventType_MouseEnter
       *g\Hover = #True : Redraw(*g)
     Case #PB_EventType_MouseLeave
-      *g\Hover = #False : *g\HoverItem = -1 : Redraw(*g)
+      *g\Hover = #False : *g\HoverItem = -1 : SegUpdateTip(*g) : Redraw(*g)
     Case #PB_EventType_MouseMove
       Item = SegmentAtMouse(*g)
-      If Item <> *g\HoverItem : *g\HoverItem = Item : Redraw(*g) : EndIf
+      If Item <> *g\HoverItem : *g\HoverItem = Item : SegUpdateTip(*g) : Redraw(*g) : EndIf
     Case #PB_EventType_LeftButtonDown
       If *g\Focused = #False : SetActiveGadget(*g\Gadget) : EndIf
       *g\PressItem = SegmentAtMouse(*g)
@@ -453,4 +479,22 @@ Procedure.i RadSegmentGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\GetItemData = @SegmentGetItemData()
   *g\OnFree      = @SegmentFree()
   ProcedureReturn CreateRad(*g, Gadget, x, y, Width, Height)
+EndProcedure
+
+;--- Ayuda por botón (funciones públicas) ------------------------------------------
+
+; Ayuda propia de un botón ("" = la del gadget)
+Procedure RadSetGadgetItemToolTip(Gadget, Item, Text$)
+  Protected *g.RadSegment = GetRad(Gadget)
+  If *g = 0 Or *g\Type <> #RadType_Segment : ProcedureReturn : EndIf
+  If Item < 0 Or Item >= SegCount(*g) Or SelectElement(*g\Items(), Item) = 0 : ProcedureReturn : EndIf
+  *g\Items()\ToolTip$ = Text$
+  SegUpdateTip(*g)
+EndProcedure
+
+Procedure.s RadGetGadgetItemToolTip(Gadget, Item)
+  Protected *g.RadSegment = GetRad(Gadget)
+  If *g = 0 Or *g\Type <> #RadType_Segment : ProcedureReturn "" : EndIf
+  If Item < 0 Or Item >= SegCount(*g) Or SelectElement(*g\Items(), Item) = 0 : ProcedureReturn "" : EndIf
+  ProcedureReturn *g\Items()\ToolTip$
 EndProcedure

@@ -94,6 +94,7 @@ EndProcedure
 ; Como GadgetToolTip(); en los gadgets de varias partes (Frame) se pone en todas
 Procedure RadGadgetToolTip(Gadget, Text$)
   Protected *g.RadGadget = GetRad(Gadget), *p.RadGadget
+  If *g And *g\Type = #RadType_Segment : SegmentSetToolTip(*g, Text$) : ProcedureReturn : EndIf   ; con ayuda por botón
   If IsGadget(Gadget) : GadgetToolTip(Gadget, Text$) : EndIf
   If *g
     *p = *g\NextPart

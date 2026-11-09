@@ -1068,6 +1068,10 @@ Una fila de botones de los que solo uno está elegido, como un grupo de Option c
   - `#RadBadge_None` la quita.
 - **Estado:** el elemento elegido (-1 = ninguno).
 - **Texto:** el del elegido.
+- **Ayuda por botón** (mejora): `RadSetGadgetItemToolTip(#G, Item, Texto$)`; `RadGetGadgetItemToolTip(#G, Item)` la devuelve.
+  - Al pasar de un botón a otro, la ayuda abierta se cierra y la del nuevo sale tras la espera normal del sistema.
+  - Un botón sin ayuda propia (`""`) muestra la del gadget (`RadGadgetToolTip`), si la tiene.
+  - Útil sobre todo con botones de solo icono.
 - **Teclado:** Izquierda/Derecha (también Arriba/Abajo; en vertical son las naturales), Inicio/Fin.
 - **Eventos:** `Change`.
 

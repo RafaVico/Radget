@@ -312,6 +312,8 @@ DeclareModule Radget
   #RadSegment_ContentWidth = $5ADB  ; atributo (lectura): ancho ocupado por los botones
   #RadBadge_None = -2               ; RadSetGadgetItemBadge: quitar la insignia (Segment)
   Declare.i RadSegmentGadget(Gadget, x, y, Width, Height, Flags = 0)
+  Declare   RadSetGadgetItemToolTip(Gadget, Item, Text$)   ; Segment: ayuda propia de un botón
+  Declare.s RadGetGadgetItemToolTip(Gadget, Item)
 
   ; Campo numérico con decimales y etiqueta arrastrable: ver gadgets/Number.pbi
   Declare.i RadNumberGadget(Gadget, x, y, Width, Height, Minimum.d, Maximum.d, Decimals = 2, Flags = 0)
