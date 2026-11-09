@@ -104,6 +104,7 @@ Tipos de evento propios definidos para acciones que extienden la funcionalidad d
 | `#RadEventType_CellChanged` | `#PB_EventType_FirstCustomValue + 60002` | ListIcon | se ha cambiado el texto de una celda |
 | `#RadEventType_ColumnMoved` | `#PB_EventType_FirstCustomValue + 60003` | ListIcon | el usuario ha movido una columna arrastrando su cabecera |
 | `#RadEventType_ItemDrop` | `#PB_EventType_FirstCustomValue + 60004` | Tree | el usuario ha soltado un elemento arrastrado sobre otro |
+| `#RadEventType_ItemButton` | `#PB_EventType_FirstCustomValue + 60005` | ListView | se ha pulsado un botón de elemento (`RadGetGadgetClickedItem`, `RadGetGadgetClickedButton`) |
 
 ---
 
@@ -487,7 +488,7 @@ Estos eventos llegan también al bucle del programa. Se pueden ignorar, pero hay
 | Menús (`EventMenu()`) | `$5AD0`–`$5AD5` | menú contextual de los campos de texto |
 | | `$5AD8`, `$5AD9` | atajos de Tab y Mayús+Tab |
 | | `$5AE0`–`$5AFE` | barra de menú: F10 y Alt+letra de cada título |
-| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADE` | ver cada gadget |
+| Atributos propios | `$5AD1`–`$5AD9`, `$5ADA`–`$5ADF` | ver cada gadget |
 
 ---
 
@@ -775,6 +776,34 @@ RadSetGadgetStyle(#Atajo, "Key")
   - `LeftClick`, `LeftDoubleClick`, `RightClick` sobre un elemento;
   - `Change` al cambiar la selección con el teclado.
 - **Colores:** Front = texto, Back = fondo.
+
+#### Botones de elemento
+
+Iconos pequeños a la derecha de cada fila con dos estados, como el ojo y el candado de un panel de capas. Se definen una vez para toda la lista (valen también para las filas que se añadan después) y cada fila guarda su estado.
+
+```purebasic
+Ojo      = RadAddGadgetItemButton(#Capas, RadSymbolImage(#RadSymbol_Eye), RadSymbolImage(#RadSymbol_EyeOff))
+Candado  = RadAddGadgetItemButton(#Capas, RadSymbolImage(#RadSymbol_Lock), RadSymbolImage(#RadSymbol_LockOpen), #False)
+RadSetGadgetItemButtonState(#Capas, 2, Ojo, #False)              ; la capa 2, oculta
+RadSetGadgetItemButtonState(#Capas, 0, Candado, #RadItemButton_Hidden)   ; el fondo no tiene candado
+...
+If EventGadget() = #Capas And RadEventType() = #RadEventType_ItemButton
+  Capa = RadGetGadgetClickedItem(#Capas) : Boton = RadGetGadgetClickedButton(#Capas)
+  Visible = RadGetGadgetItemButtonState(#Capas, Capa, Boton)
+EndIf
+```
+
+| Función | Descripción |
+|---|---|
+| `RadAddGadgetItemButton(#G, Imagen [, ImagenApagada [, Estado [, Flags]]])` | Añade un botón a todas las filas y devuelve su número (0, 1…; como mucho 30). `Imagen` = estado `#True`; `ImagenApagada` = estado `#False` (`#PB_Default` = la misma imagen, más tenue). `Estado` = el de las filas (por defecto `#True`). `Flags` = `#RadIcon_Tint` (por defecto: del color del texto) o 0. Imágenes: número de imagen, como `RadSymbolImage()`. |
+| `RadSetGadgetItemButtonState(#G, Elemento, Botón, Estado)` / `RadGetGadgetItemButtonState` | `#True`, `#False` o `#RadItemButton_Hidden` (esa fila no tiene el botón). |
+| `RadCountGadgetItemButtons(#G)`, `RadClearGadgetItemButtons(#G)` | Número de botones; quitarlos todos. |
+| `RadGetGadgetClickedItem(#G)`, `RadGetGadgetClickedButton(#G)` | Fila y botón de la última pulsación. |
+| Atributo `#RadListView_ButtonsLeft` (`$5ADF`) | `#True`: todos los botones al principio de la fila, antes del icono y del texto (como el ojo de muchos paneles de capas). Por defecto, al final. |
+
+- Al pulsar un botón cambia de estado (como una casilla) **sin cambiar la selección** ni mandar `LeftClick`, y llega `#RadEventType_ItemButton`. Para impedir el cambio, el programa vuelve a poner el estado anterior.
+- Aspecto: encendido, del color del texto; apagado, tenue (`TextMuted`); en la fila elegida, del color de su texto. Bajo el ratón, un fondo suave. El texto de la fila se recorta antes de los botones (o empieza después, si van delante).
+- No se ven en la lista desplegable del ComboBox.
 
 ### RadComboBoxGadget
 

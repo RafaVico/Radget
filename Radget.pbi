@@ -283,6 +283,17 @@ DeclareModule Radget
   Declare.i RadSpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
   Declare.i RadStringGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   Declare.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
+  ; ListView: botones de elemento (iconos con dos estados a la derecha de cada fila)
+  #RadEventType_ItemButton = #PB_EventType_FirstCustomValue + 60005   ; se ha pulsado un botón de elemento
+  #RadItemButton_Hidden = -1      ; estado: esa fila no tiene el botón
+  #RadListView_ButtonsLeft = $5ADF  ; atributo: #True = botones al principio de la fila
+  Declare.i RadAddGadgetItemButton(Gadget, Image, ImageOff = #PB_Default, State = #True, Flags = #RadIcon_Tint)
+  Declare   RadClearGadgetItemButtons(Gadget)
+  Declare.i RadCountGadgetItemButtons(Gadget)
+  Declare   RadSetGadgetItemButtonState(Gadget, Item, Button, State)
+  Declare.i RadGetGadgetItemButtonState(Gadget, Item, Button)
+  Declare.i RadGetGadgetClickedItem(Gadget)          ; fila del botón pulsado
+  Declare.i RadGetGadgetClickedButton(Gadget)        ; botón pulsado (0, 1...)
   Declare.i RadComboBoxGadget(Gadget, x, y, Width, Height, Flags = 0)
   Declare.i RadListIconGadget(Gadget, x, y, Width, Height, Title$, TitleWidth, Flags = 0)
   Declare.i RadContainerGadget(Gadget, x, y, Width, Height, Flags = 0)
