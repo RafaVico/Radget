@@ -40,6 +40,12 @@
 ;     RadGetDropItem() y RadGetDropPosition() (#RadDrop_Before / _Inside / _After)
 ;     dicen qué y dónde. Radget no mueve nada: el programa decide, y
 ;     RadMoveTreeItem(#G, Elemento, Destino, Posición) mueve la rama entera.
+;   Botones de elemento: como en el ListView (ver gadgets/ListView.pbi):
+;     RadAddGadgetItemButton, RadSetGadgetItemButtonState... y
+;     #RadEventType_ItemButton. Van a la derecha (antes de la insignia) o, con el
+;     atributo #RadListView_ButtonsLeft, al principio de la fila (antes de la
+;     sangría). Pulsarlos no selecciona, no despliega ni empieza un arrastre.
+;     Los elementos se cuentan como siempre (todos, también los ocultos).
 ; SetGadgetColor: FrontColor = texto, BackColor = fondo
 ;==============================================================================
 
@@ -60,6 +66,8 @@ Structure RadTreeItem
   Index.i             ; posición (se recalcula)
   Row.i               ; fila visible (-1 = oculto)
   HasKids.i
+  BtnOn.i             ; botones de elemento: un bit por botón (1 = encendido)
+  BtnHidden.i         ;   (1 = esta fila no lo tiene). Seguidos, como en RadListItem
 EndStructure
 
 Structure RadTree Extends RadGadget
@@ -91,6 +99,14 @@ Structure RadTree Extends RadGadget
   DragItem.i          ; último #RadEventType_ItemDrop: origen, destino y posición
   DropItem.i
   DropItemPos.i
+  ; botones de elemento (como en el ListView)
+  List Buttons.RadItemButton()
+  HoverBtn.i          ; botón bajo el ratón (-1 = ninguno), en la fila HoverRow
+  PressBtn.i          ; botón pulsado y su elemento
+  PressBtnItem.i
+  ClickedItem.i       ; último botón pulsado (#RadEventType_ItemButton)
+  ClickedButton.i
+  ButtonsLeft.i       ; #RadListView_ButtonsLeft: botones al principio de la fila
 EndStructure
 
 Enumeration TreePart
@@ -98,6 +114,7 @@ Enumeration TreePart
   #TreePart_Expander
   #TreePart_Check
   #TreePart_Item
+  #TreePart_Button    ; botón de elemento
 EndEnumeration
 
 #TreeIndent = 16
@@ -243,8 +260,40 @@ EndProcedure
 
 ;--- Geometría de una fila ------------------------------------------------------------
 
+; Espacio de los botones de elemento al principio de la fila (#RadListView_ButtonsLeft)
+Procedure.d TreeBtnLead(*g.RadTree)
+  If *g\ButtonsLeft And ListSize(*g\Buttons()) : ProcedureReturn ListSize(*g\Buttons()) * #ListBtnW + 2 : EndIf
+  ProcedureReturn 0
+EndProcedure
+
 Procedure.d TreeContentX(*g.RadTree, *t.RadTheme, *it.RadTreeItem)
-  ProcedureReturn TreeBorder(*g, *t) + 4 + *it\Level * #TreeIndent
+  ProcedureReturn TreeBorder(*g, *t) + 4 + TreeBtnLead(*g) + *it\Level * #TreeIndent
+EndProcedure
+
+; x del botón b (de n) en una fila que va de x0 a x1
+Procedure.d TreeButtonX(*g.RadTree, b, n, x0.d, x1.d)
+  If *g\ButtonsLeft : ProcedureReturn x0 + 2 + b * #ListBtnW : EndIf
+  ProcedureReturn x1 - 3 - (n - b) * #ListBtnW
+EndProcedure
+
+; Botón bajo el ratón en la fila visible Row (-1 = ninguno o ese elemento no lo tiene)
+Procedure.i TreeButtonAtMouse(*g.RadTree, Row)
+  Protected *t.RadTheme = ThemeOf(*g), n = ListSize(*g\Buttons()), x0.d, x1.d, b, bx.d, mx.d = CanvasMouseX(*g)
+  Protected *it.RadTreeItem, bw.d
+  If n = 0 Or Row < 0 Or Row >= *g\VisCount : ProcedureReturn -1 : EndIf
+  *it = *g\Vis(Row)
+  bw = TreeBorder(*g, *t)
+  x0 = bw + 1
+  x1 = *g\Width - bw - 1
+  If *g\ScrollVisible : x1 = x1 - *g\ScrollW : EndIf
+  For b = 0 To n - 1
+    bx = TreeButtonX(*g, b, n, x0, x1)
+    If mx >= bx And mx < bx + #ListBtnW
+      If *it\BtnHidden & (1 << b) : ProcedureReturn -1 : EndIf
+      ProcedureReturn b
+    EndIf
+  Next
+  ProcedureReturn -1
 EndProcedure
 
 Procedure.d TreeCheckSize(*g.RadTree, *t.RadTheme)
@@ -263,6 +312,7 @@ Procedure.i TreeHit(*g.RadTree, *Row.Integer)
   If Row >= *g\VisCount : ProcedureReturn #TreePart_None : EndIf
   *Row\i = Row
   *it = *g\Vis(Row)
+  If TreeButtonAtMouse(*g, Row) <> -1 : ProcedureReturn #TreePart_Button : EndIf
   x = TreeContentX(*g, *t, *it)
   If mx >= x And mx < x + #TreeIndent And *it\HasKids And (*g\Flags & #PB_Tree_NoButtons) = 0
     ProcedureReturn #TreePart_Expander
@@ -389,6 +439,7 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
   Protected RowH.d = TreeRowHeight(*g, *t), x0.d, y0.d, x1.d, y1.d, y.d, Row, *it.RadTreeItem
   Protected x.d, k, Fill, Color, TextColor, Selected, Active, cs.d, IconS.d, tx.d, Avail.d
   Protected bwid.d, bx.d, BadgeColor, Guide, Accent, ha.d
+  Protected nBtn = ListSize(*g\Buttons()), b, On, Role, BtnColor, BtnS.d, xr.d, Lead.d = TreeBtnLead(*g)
   If *g\Disabled : AnimFade(*g, @*g\Fade, -1) : Else : AnimFade(*g, @*g\Fade, *g\HoverRow) : EndIf
 
   TreeEnsure(*g)
@@ -432,7 +483,10 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
 
   ApplyFont(*g, *t)
   IconS = MinD(16, RowH - 6)
+  BtnS  = MinD(16, RowH - 6)
   cs = TreeCheckSize(*g, *t)
+  xr = x1                                   ; fin del contenido (antes de los botones)
+  If nBtn And *g\ButtonsLeft = #False : xr = x1 - 3 - nBtn * #ListBtnW : EndIf
   Active = Bool(*g\Focused And *g\Disabled = #False)
   Guide = MixColors(*t\Color[#RadColor_Text], Field, 14)
   Accent = *t\Color[#RadColor_Accent]
@@ -480,7 +534,7 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
       If (*g\Flags & #PB_Tree_NoLines) = 0 And *it\Level > 0
         VectorSourceColor(Guide)
         For k = 0 To *it\Level - 1
-          x = Snap(bw + 4 + k * #TreeIndent + #TreeIndent / 2) + 0.5
+          x = Snap(bw + 4 + Lead + k * #TreeIndent + #TreeIndent / 2) + 0.5
           MovePathCursor(x, y) : AddPathLine(x, y + RowH)
         Next
         StrokePath(1)
@@ -537,10 +591,10 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
     EndIf
 
     ; insignia a la derecha
-    Avail = x1 - 6 - x
+    Avail = xr - 6 - x
     If *it\Badge$ <> ""
       bwid = TextW(*it\Badge$) + 12
-      bx = x1 - 6 - bwid
+      bx = xr - 6 - bwid
       If *g\Disabled
         BadgeColor = *t\Color[#RadColor_TextDisabled]
       ElseIf *it\BadgeColor <> -1
@@ -558,6 +612,41 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
     EndIf
 
     DrawTextBox(*it\Text$, x, y, Avail, RowH, #RadAlign_Left, Color)
+
+    ; botones de elemento
+    If nBtn
+      b = 0
+      ForEach *g\Buttons()
+        If (*it\BtnHidden & (1 << b)) = 0
+          bx = TreeButtonX(*g, b, nBtn, x0, x1)
+          On = Bool(*it\BtnOn & (1 << b))
+          ; resaltado bajo el ratón
+          If ShapePass() And Row = *g\HoverRow And b = *g\HoverBtn And *g\Disabled = #False
+            If Selected And Active And *g\SoftSelect = #False
+              VectorSourceColor(FadeColor(*t\Color[#RadColor_AccentText], 0.18))
+            Else
+              VectorSourceColor(*t\Color[#RadColor_ControlHover])
+            EndIf
+            PathRoundBox(bx + 1, y + 3, #ListBtnW - 2, RowH - 6, MinD(r, 4))
+            FillPath()
+          EndIf
+          ; color: encendido = texto; apagado = tenue; sobre la selección de acento, el de su texto
+          If *g\Disabled
+            Role = 0 : BtnColor = *t\Color[#RadColor_TextDisabled]
+          ElseIf Selected And Active And *g\SoftSelect = #False
+            Role = 2 : BtnColor = *t\Color[#RadColor_AccentText]
+            If On = #False : BtnColor = FadeColor(BtnColor, 0.6) : EndIf
+          ElseIf On
+            Role = 0 : BtnColor = TextColor
+          Else
+            Role = 1 : BtnColor = *t\Color[#RadColor_TextMuted]
+          EndIf
+          DrawItemButtonIcon(@*g\Buttons(), On, Role, BtnColor, bx, y, RowH, BtnS, *g\Disabled)
+        EndIf
+        b + 1
+      Next
+    EndIf
+
     y = y + RowH
   Next
 
@@ -576,7 +665,7 @@ Procedure TreeDraw(*g.RadTree, Width.d, Height.d)
         x = TreeContentX(*g, *t, *it) + #TreeIndent - 2
         AddPathCircle(x, y, 3)
         StrokePath(2)
-        MovePathCursor(x + 3, y) : AddPathLine(x1 - 4, y)
+        MovePathCursor(x + 3, y) : AddPathLine(xr - 4, y)
         StrokePath(2, #PB_Path_RoundEnd)
       EndIf
     EndIf
@@ -639,7 +728,7 @@ Procedure.i TreeFilter(*g.RadTree, Type)
       If *g\DoubleValid : ProcedureReturn Type : EndIf
     Case #PB_EventType_RightClick
       If TreeHit(*g, @Row) <> #TreePart_None : ProcedureReturn Type : EndIf
-    Case #PB_EventType_Change, #RadEventType_ItemDrop
+    Case #PB_EventType_Change, #RadEventType_ItemDrop, #RadEventType_ItemButton
       If IsRadPosted() : ProcedureReturn Type : EndIf
   EndSelect
   ProcedureReturn #RadEventType_Ignored
@@ -653,7 +742,7 @@ Procedure TreeEvent(*g.RadTree, Type)
       *g\Hover = #True : RedrawMain(*g)
 
     Case #PB_EventType_MouseLeave
-      *g\Hover = #False : *g\HoverRow = -1 : RedrawMain(*g)
+      *g\Hover = #False : *g\HoverRow = -1 : *g\HoverBtn = -1 : RedrawMain(*g)
 
     Case #PB_EventType_MouseMove
       If *g\DragArmed And *g\Dragging = #False
@@ -676,10 +765,26 @@ Procedure TreeEvent(*g.RadTree, Type)
         Redraw(*g)
       Else
         TreeHit(*g, @Row)
-        If Row\i <> *g\HoverRow : *g\HoverRow = Row\i : RedrawMain(*g) : EndIf
+        p = TreeButtonAtMouse(*g, Row\i)
+        If Row\i <> *g\HoverRow Or p <> *g\HoverBtn : *g\HoverRow = Row\i : *g\HoverBtn = p : RedrawMain(*g) : EndIf
       EndIf
 
     Case #PB_EventType_LeftButtonUp
+      If *g\PressBtn <> -1
+        TreeHit(*g, @Row)
+        If Row\i >= 0 And TreeButtonAtMouse(*g, Row\i) = *g\PressBtn
+          *it = *g\Vis(Row\i)
+          If *it\Index = *g\PressBtnItem
+            *it\BtnOn = *it\BtnOn ! (1 << *g\PressBtn)   ; cambia de estado
+            *g\ClickedItem   = *it\Index
+            *g\ClickedButton = *g\PressBtn
+            RedrawMain(*g)
+            PostGadgetEvent(*g, #RadEventType_ItemButton)
+          EndIf
+        EndIf
+        *g\PressBtn = -1
+        ProcedureReturn
+      EndIf
       If *g\Dragging
         TreeDragEnd(*g, #True)
       Else
@@ -689,6 +794,15 @@ Procedure TreeEvent(*g.RadTree, Type)
     Case #PB_EventType_LeftButtonDown, #PB_EventType_RightButtonDown
       If *g\Focused = #False : SetActiveGadget(*g\Gadget) : EndIf
       Part = TreeHit(*g, @Row)
+      ; botón de elemento: no selecciona, no despliega ni arrastra, no manda clic
+      If Part = #TreePart_Button And Type = #PB_EventType_LeftButtonDown
+        *g\ClickValid = #False
+        *it = *g\Vis(Row\i)
+        *g\PressBtn = TreeButtonAtMouse(*g, Row\i)
+        *g\PressBtnItem = *it\Index
+        ProcedureReturn
+      EndIf
+      If Part = #TreePart_Button : Part = #TreePart_Item : EndIf   ; clic derecho: como en la fila
       *g\ClickValid = Bool(Part = #TreePart_Item Or Part = #TreePart_Check)
       If Row\i >= 0
         *it = *g\Vis(Row\i)
@@ -716,7 +830,7 @@ Procedure TreeEvent(*g.RadTree, Type)
     Case #PB_EventType_MouseWheel
       *g\Top = *g\Top - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines
       TreeClampTop(*g)
-      TreeHit(*g, @Row) : *g\HoverRow = Row\i
+      TreeHit(*g, @Row) : *g\HoverRow = Row\i : *g\HoverBtn = TreeButtonAtMouse(*g, Row\i)
       Redraw(*g)
 
     Case #PB_EventType_KeyDown
@@ -780,6 +894,16 @@ EndProcedure
 
 ;--- Métodos -----------------------------------------------------------------------------
 
+; Estado de los botones en un elemento nuevo
+Procedure.i TreeBtnDefaults(*g.RadTree)
+  Protected Bits, b
+  ForEach *g\Buttons()
+    If *g\Buttons()\Default : Bits = Bits | (1 << b) : EndIf
+    b + 1
+  Next
+  ProcedureReturn Bits
+EndProcedure
+
 Procedure.i TreeAddItem(*g.RadTree, Position, Text$, ImageID, Flags)
   Protected n = ListSize(*g\Items()), Index
   If Position < 0 Or Position >= n
@@ -795,6 +919,7 @@ Procedure.i TreeAddItem(*g.RadTree, Position, Text$, ImageID, Flags)
   *g\Items()\BadgeColor = -1
   *g\Items()\IconColor  = -1
   If ImageID : IconSet(@*g\Items()\Icon, ImageID, 0, 0) : EndIf
+  *g\Items()\BtnOn    = TreeBtnDefaults(*g)
   *g\Dirty = #True
   ProcedureReturn Index
 EndProcedure
@@ -950,6 +1075,7 @@ EndProcedure
 
 Procedure TreeSetAttribute(*g.RadTree, Attribute, Value)
   If Attribute = #RadList_SoftSelect : *g\SoftSelect = Bool(Value) : EndIf
+  If Attribute = #RadListView_ButtonsLeft : *g\ButtonsLeft = Bool(Value) : EndIf
   If Attribute = #RadTree_DragDrop
     *g\DragDrop = Bool(Value)
     If *g\DragDrop = #False And (*g\Dragging Or *g\DragArmed) : TreeDragEnd(*g, #False) : EndIf
@@ -959,11 +1085,14 @@ EndProcedure
 Procedure.i TreeGetAttribute(*g.RadTree, Attribute)
   If Attribute = #RadList_SoftSelect : ProcedureReturn *g\SoftSelect : EndIf
   If Attribute = #RadTree_DragDrop : ProcedureReturn *g\DragDrop : EndIf
+  If Attribute = #RadListView_ButtonsLeft : ProcedureReturn *g\ButtonsLeft : EndIf
   ProcedureReturn 0
 EndProcedure
 
 Procedure TreeFree(*g.RadTree)
   ForEach *g\Items() : TreeFreeIcon(@*g\Items()) : Next
+  ForEach *g\Buttons() : ItemButtonFree(@*g\Buttons()) : Next
+  ClearList(*g\Buttons())
 EndProcedure
 
 ;--- API pública propia ---------------------------------------------------------------------
@@ -1035,6 +1164,10 @@ Procedure.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\DragItem         = -1
   *g\DropItem         = -1
   *g\DropItemPos      = -1
+  *g\HoverBtn         = -1
+  *g\PressBtn         = -1
+  *g\ClickedItem      = -1
+  *g\ClickedButton    = -1
   *g\Focusable        = #True
   *g\Dirty            = #True
   *g\Draw             = @TreeDraw()
@@ -1074,4 +1207,143 @@ Procedure.i RadTreeGadget(Gadget, x, y, Width, Height, Flags = 0)
     Redraw(*g)
   EndIf
   ProcedureReturn Result
+EndProcedure
+
+;--- Botones de elemento (ListView y Tree) ---------------------------------------------------
+
+Procedure.i TreeAddItemButton(*g.RadTree, Image, ImageOff, State, Flags)
+  Protected b
+  If ListSize(*g\Buttons()) >= #ListBtnMax : ProcedureReturn -1 : EndIf
+  b = ListSize(*g\Buttons())
+  LastElement(*g\Buttons())
+  AddElement(*g\Buttons())
+  ItemButtonInit(@*g\Buttons(), Image, ImageOff, State, Flags)
+  ForEach *g\Items()
+    If State
+      *g\Items()\BtnOn = *g\Items()\BtnOn | (1 << b)
+    Else
+      *g\Items()\BtnOn = *g\Items()\BtnOn & ~(1 << b)
+    EndIf
+    *g\Items()\BtnHidden = *g\Items()\BtnHidden & ~(1 << b)
+  Next
+  RedrawLater(*g)
+  ProcedureReturn b
+EndProcedure
+
+Procedure TreeClearItemButtons(*g.RadTree)
+  ForEach *g\Buttons() : ItemButtonFree(@*g\Buttons()) : Next
+  ClearList(*g\Buttons())
+  ForEach *g\Items() : *g\Items()\BtnOn = 0 : *g\Items()\BtnHidden = 0 : Next
+  *g\HoverBtn = -1 : *g\PressBtn = -1
+  RedrawLater(*g)
+EndProcedure
+
+; Bits del elemento Item (BtnOn y BtnHidden seguidos) o 0
+Procedure.i TreeItemBtnBits(*g.RadTree, Item)
+  Protected *it.RadTreeItem = TreeItem(*g, Item)
+  If *it : ProcedureReturn @*it\BtnOn : EndIf
+  ProcedureReturn 0
+EndProcedure
+
+; Botones y bits de un ListView o un Tree
+Structure RadItemBtnBits
+  BtnOn.i
+  BtnHidden.i
+EndStructure
+
+Procedure.i ItemButtonCountOf(*g.RadGadget)
+  Protected *lv.RadListView = *g, *tr.RadTree = *g
+  If *g = 0 : ProcedureReturn -1 : EndIf
+  Select *g\Type
+    Case #RadType_ListView : ProcedureReturn ListSize(*lv\Buttons())
+    Case #RadType_Tree     : ProcedureReturn ListSize(*tr\Buttons())
+  EndSelect
+  ProcedureReturn -1                      ; no admite botones
+EndProcedure
+
+Procedure.i ItemBtnBitsOf(*g.RadGadget, Item)
+  Select *g\Type
+    Case #RadType_ListView : ProcedureReturn ListItemBtnBits(*g, Item)
+    Case #RadType_Tree     : ProcedureReturn TreeItemBtnBits(*g, Item)
+  EndSelect
+  ProcedureReturn 0
+EndProcedure
+
+; Añade un botón a todas las filas (también a las que se añadan después). Image:
+; estado #True; ImageOff: estado #False (#PB_Default = la misma, más tenue). State:
+; el de las filas (las que ya hay y las nuevas). Devuelve su número o -1.
+Procedure.i RadAddGadgetItemButton(Gadget, Image, ImageOff = #PB_Default, State = #True, Flags = #RadIcon_Tint)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    Select *g\Type
+      Case #RadType_ListView : ProcedureReturn ListAddItemButton(*g, Image, ImageOff, State, Flags)
+      Case #RadType_Tree     : ProcedureReturn TreeAddItemButton(*g, Image, ImageOff, State, Flags)
+    EndSelect
+  EndIf
+  ProcedureReturn -1
+EndProcedure
+
+Procedure RadClearGadgetItemButtons(Gadget)
+  Protected *g.RadGadget = GetRad(Gadget)
+  If *g
+    Select *g\Type
+      Case #RadType_ListView : ListClearItemButtons(*g)
+      Case #RadType_Tree     : TreeClearItemButtons(*g)
+    EndSelect
+  EndIf
+EndProcedure
+
+Procedure.i RadCountGadgetItemButtons(Gadget)
+  ProcedureReturn MaxI(ItemButtonCountOf(GetRad(Gadget)), 0)
+EndProcedure
+
+; State: #True, #False o #RadItemButton_Hidden (esa fila no tiene el botón)
+Procedure RadSetGadgetItemButtonState(Gadget, Item, Button, State)
+  Protected *g.RadGadget = GetRad(Gadget), *bits.RadItemBtnBits
+  If Button < 0 Or Button >= ItemButtonCountOf(*g) : ProcedureReturn : EndIf
+  *bits = ItemBtnBitsOf(*g, Item)
+  If *bits = 0 : ProcedureReturn : EndIf
+  If State = #RadItemButton_Hidden
+    *bits\BtnHidden = *bits\BtnHidden | (1 << Button)
+  Else
+    *bits\BtnHidden = *bits\BtnHidden & ~(1 << Button)
+    If State
+      *bits\BtnOn = *bits\BtnOn | (1 << Button)
+    Else
+      *bits\BtnOn = *bits\BtnOn & ~(1 << Button)
+    EndIf
+  EndIf
+  RedrawLater(*g)
+EndProcedure
+
+Procedure.i RadGetGadgetItemButtonState(Gadget, Item, Button)
+  Protected *g.RadGadget = GetRad(Gadget), *bits.RadItemBtnBits
+  If Button < 0 Or Button >= ItemButtonCountOf(*g) : ProcedureReturn #False : EndIf
+  *bits = ItemBtnBitsOf(*g, Item)
+  If *bits = 0 : ProcedureReturn #False : EndIf
+  If *bits\BtnHidden & (1 << Button) : ProcedureReturn #RadItemButton_Hidden : EndIf
+  ProcedureReturn Bool(*bits\BtnOn & (1 << Button))
+EndProcedure
+
+; Elemento y botón de la última pulsación (#RadEventType_ItemButton)
+Procedure.i RadGetGadgetClickedItem(Gadget)
+  Protected *g.RadGadget = GetRad(Gadget), *lv.RadListView = *g, *tr.RadTree = *g
+  If *g
+    Select *g\Type
+      Case #RadType_ListView : ProcedureReturn *lv\ClickedItem
+      Case #RadType_Tree     : ProcedureReturn *tr\ClickedItem
+    EndSelect
+  EndIf
+  ProcedureReturn -1
+EndProcedure
+
+Procedure.i RadGetGadgetClickedButton(Gadget)
+  Protected *g.RadGadget = GetRad(Gadget), *lv.RadListView = *g, *tr.RadTree = *g
+  If *g
+    Select *g\Type
+      Case #RadType_ListView : ProcedureReturn *lv\ClickedButton
+      Case #RadType_Tree     : ProcedureReturn *tr\ClickedButton
+    EndSelect
+  EndIf
+  ProcedureReturn -1
 EndProcedure

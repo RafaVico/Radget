@@ -283,7 +283,7 @@ DeclareModule Radget
   Declare.i RadSpinGadget(Gadget, x, y, Width, Height, Minimum, Maximum, Flags = 0)
   Declare.i RadStringGadget(Gadget, x, y, Width, Height, Text$, Flags = 0)
   Declare.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
-  ; ListView: botones de elemento (iconos con dos estados a la derecha de cada fila)
+  ; ListView y Tree: botones de elemento (iconos con dos estados en cada fila)
   #RadEventType_ItemButton = #PB_EventType_FirstCustomValue + 60005   ; se ha pulsado un botón de elemento
   #RadItemButton_Hidden = -1      ; estado: esa fila no tiene el botón
   #RadListView_ButtonsLeft = $5ADF  ; atributo: #True = botones al principio de la fila

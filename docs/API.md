@@ -104,7 +104,7 @@ Tipos de evento propios definidos para acciones que extienden la funcionalidad d
 | `#RadEventType_CellChanged` | `#PB_EventType_FirstCustomValue + 60002` | ListIcon | se ha cambiado el texto de una celda |
 | `#RadEventType_ColumnMoved` | `#PB_EventType_FirstCustomValue + 60003` | ListIcon | el usuario ha movido una columna arrastrando su cabecera |
 | `#RadEventType_ItemDrop` | `#PB_EventType_FirstCustomValue + 60004` | Tree | el usuario ha soltado un elemento arrastrado sobre otro |
-| `#RadEventType_ItemButton` | `#PB_EventType_FirstCustomValue + 60005` | ListView | se ha pulsado un botón de elemento (`RadGetGadgetClickedItem`, `RadGetGadgetClickedButton`) |
+| `#RadEventType_ItemButton` | `#PB_EventType_FirstCustomValue + 60005` | ListView, Tree | se ha pulsado un botón de elemento (`RadGetGadgetClickedItem`, `RadGetGadgetClickedButton`) |
 
 ---
 
@@ -799,11 +799,12 @@ EndIf
 | `RadSetGadgetItemButtonState(#G, Elemento, Botón, Estado)` / `RadGetGadgetItemButtonState` | `#True`, `#False` o `#RadItemButton_Hidden` (esa fila no tiene el botón). |
 | `RadCountGadgetItemButtons(#G)`, `RadClearGadgetItemButtons(#G)` | Número de botones; quitarlos todos. |
 | `RadGetGadgetClickedItem(#G)`, `RadGetGadgetClickedButton(#G)` | Fila y botón de la última pulsación. |
-| Atributo `#RadListView_ButtonsLeft` (`$5ADF`) | `#True`: todos los botones al principio de la fila, antes del icono y del texto (como el ojo de muchos paneles de capas). Por defecto, al final. |
+| Atributo `#RadListView_ButtonsLeft` (`$5ADF`, también en el Tree) | `#True`: todos los botones al principio de la fila, antes del icono y del texto (como el ojo de muchos paneles de capas). Por defecto, al final. |
 
 - Al pulsar un botón cambia de estado (como una casilla) **sin cambiar la selección** ni mandar `LeftClick`, y llega `#RadEventType_ItemButton`. Para impedir el cambio, el programa vuelve a poner el estado anterior.
 - Aspecto: encendido, del color del texto; apagado, tenue (`TextMuted`); en la fila elegida, del color de su texto. Bajo el ratón, un fondo suave. El texto de la fila se recorta antes de los botones (o empieza después, si van delante).
 - No se ven en la lista desplegable del ComboBox.
+- También en [RadTreeGadget](#radtreegadget), con las mismas funciones.
 
 ### RadComboBoxGadget
 
@@ -976,11 +977,13 @@ EndIf
   - `RadSetGadgetItemIcon` con color de tinte por elemento;
   - `#RadList_SoftSelect` (`$5AD4`): atributo; selección con tono suave y borde de acento;
   - `#RadGadget_BorderLess`;
-  - arrastrar y soltar elementos (abajo).
+  - arrastrar y soltar elementos (abajo);
+  - botones de elemento (abajo).
 - **Eventos:**
   - `LeftClick`, `LeftDoubleClick`, `RightClick` sobre un elemento;
   - `Change` al cambiar la selección o una casilla;
-  - `#RadEventType_ItemDrop` al soltar un elemento arrastrado.
+  - `#RadEventType_ItemDrop` al soltar un elemento arrastrado;
+  - `#RadEventType_ItemButton` al pulsar un botón de elemento.
 - **Colores:** Front = texto, Back = fondo.
 
 **Arrastrar y soltar** (mejora de Radget, dentro del propio árbol):
@@ -1019,6 +1022,18 @@ EndIf
 ```
 
 Los índices cambian al mover, así que conviene guardar en `SetGadgetItemData` lo que identifique cada elemento.
+
+**Botones de elemento** (como en el [ListView](#botones-de-elemento), con las mismas funciones: `RadAddGadgetItemButton`, `RadSet/GetGadgetItemButtonState`, `RadGetGadgetClickedItem`…):
+
+- `Elemento` es el índice de siempre (cuenta también los ocultos en nodos cerrados), y el estado viaja con el elemento al moverlo con `RadMoveTreeItem`;
+- por defecto van a la derecha, antes de la insignia; con el atributo `#RadListView_ButtonsLeft`, al principio de la fila, antes de la sangría (las guías y la flecha se apartan);
+- pulsarlos no selecciona, no despliega, no empieza un arrastre ni cuenta como doble clic;
+- con `#RadList_SoftSelect` la fila elegida conserva sus colores; si no, los botones toman el color del texto de la selección.
+
+```purebasic
+Ojo = RadAddGadgetItemButton(#Arbol, RadSymbolImage(#RadSymbol_Eye), RadSymbolImage(#RadSymbol_EyeOff))
+SetGadgetAttribute(#Arbol, #RadListView_ButtonsLeft, #True)
+```
 
 ### RadSegmentGadget
 

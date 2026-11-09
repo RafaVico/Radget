@@ -66,6 +66,48 @@ EndStructure
 #ListBtnW   = 22      ; ancho de cada botón
 #ListBtnMax = 30      ; botones como mucho (un bit por botón)
 
+; Comunes a ListView y Tree ------------------------------------------------------
+
+; Prepara un botón: Image = encendido; ImageOff = apagado (#PB_Default = la misma)
+Procedure ItemButtonInit(*b.RadItemButton, Image, ImageOff, State, Flags)
+  Protected k
+  For k = 0 To 2
+    IconSet(@*b\IconOn[k], Image, Flags, 0)
+    If ImageOff <> #PB_Default And ImageOff <> 0
+      IconSet(@*b\IconOff[k], ImageOff, Flags, 0)
+    Else
+      IconSet(@*b\IconOff[k], Image, Flags, 0)
+      *b\SameImage = #True
+    EndIf
+  Next
+  *b\Default = Bool(State)
+EndProcedure
+
+Procedure ItemButtonFree(*b.RadItemButton)
+  Protected k
+  For k = 0 To 2
+    If *b\IconOn[k]\TintImg And IsImage(*b\IconOn[k]\TintImg) : FreeImage(*b\IconOn[k]\TintImg) : EndIf
+    If *b\IconOff[k]\TintImg And IsImage(*b\IconOff[k]\TintImg) : FreeImage(*b\IconOff[k]\TintImg) : EndIf
+  Next
+EndProcedure
+
+; Dibuja el icono de un botón en una caja de ancho #ListBtnW y alto RowH.
+; Role: 0 = encendido, 1 = apagado (tenue), 2 = sobre la fila elegida
+Procedure DrawItemButtonIcon(*b.RadItemButton, On, Role, Color, bx.d, y.d, RowH.d, BtnS.d, Disabled)
+  Protected *ic.RadIcon
+  If On Or *b\SameImage
+    *ic = @*b\IconOn[Role]
+  Else
+    *ic = @*b\IconOff[Role]
+  EndIf
+  If (*ic\Flags & #RadIcon_Tint) = 0 And On = #False And *b\SameImage
+    ; sin teñir y sin imagen apagada: la misma, más tenue
+    DrawImageFit(*ic\ID, *ic\W, *ic\H, bx + (#ListBtnW - BtnS) / 2, y + (RowH - BtnS) / 2, BtnS, BtnS, 90)
+  Else
+    DrawIcon(*ic, bx + (#ListBtnW - BtnS) / 2, y + (RowH - BtnS) / 2, BtnS, Color, Disabled)
+  EndIf
+EndProcedure
+
 Prototype ProtoListPick(*owner, Item)    ; modo desplegable: elemento elegido
 
 Structure RadListView Extends RadGadget
@@ -385,17 +427,7 @@ Procedure ListViewDraw(*g.RadListView, Width.d, Height.d)
             Else
               Role = 1 : BtnColor = *t\Color[#RadColor_TextMuted]
             EndIf
-            If On Or *g\Buttons()\SameImage
-              *ic = @*g\Buttons()\IconOn[Role]
-            Else
-              *ic = @*g\Buttons()\IconOff[Role]
-            EndIf
-            If (*ic\Flags & #RadIcon_Tint) = 0 And On = #False And *g\Buttons()\SameImage
-              ; sin teñir y sin imagen apagada: la misma, más tenue
-              DrawImageFit(*ic\ID, *ic\W, *ic\H, bx + (#ListBtnW - BtnS) / 2, y + (RowH - BtnS) / 2, BtnS, BtnS, 90)
-            Else
-              DrawIcon(*ic, bx + (#ListBtnW - BtnS) / 2, y + (RowH - BtnS) / 2, BtnS, BtnColor, *g\Disabled)
-            EndIf
+            DrawItemButtonIcon(@*g\Buttons(), On, Role, BtnColor, bx, y, RowH, BtnS, *g\Disabled)
           EndIf
           b + 1
         Next
@@ -652,13 +684,7 @@ Procedure.i ListBtnDefaults(*g.RadListView)
 EndProcedure
 
 Procedure ListFreeButtons(*g.RadListView)
-  Protected k
-  ForEach *g\Buttons()
-    For k = 0 To 2
-      If *g\Buttons()\IconOn[k]\TintImg And IsImage(*g\Buttons()\IconOn[k]\TintImg) : FreeImage(*g\Buttons()\IconOn[k]\TintImg) : EndIf
-      If *g\Buttons()\IconOff[k]\TintImg And IsImage(*g\Buttons()\IconOff[k]\TintImg) : FreeImage(*g\Buttons()\IconOff[k]\TintImg) : EndIf
-    Next
-  Next
+  ForEach *g\Buttons() : ItemButtonFree(@*g\Buttons()) : Next
   ClearList(*g\Buttons())
 EndProcedure
 
@@ -876,33 +902,16 @@ Procedure.i RadListViewGadget(Gadget, x, y, Width, Height, Flags = 0)
   ProcedureReturn Result
 EndProcedure
 
-;--- Botones de elemento (funciones públicas) -------------------------------------------
+;--- Botones de elemento (las funciones públicas están al final de Tree.pbi) ----------
 
-Procedure.i ListViewOf(Gadget)
-  Protected *g.RadListView = GetRad(Gadget)
-  If *g And *g\Type = #RadType_ListView : ProcedureReturn *g : EndIf
-  ProcedureReturn 0
-EndProcedure
-
-; Añade un botón a todas las filas (también a las que se añadan después). Imagen:
-; estado #True; ImageOff: estado #False (#PB_Default = la misma, más tenue). State:
-; el de las filas (las que ya hay y las nuevas). Devuelve su número o -1.
-Procedure.i RadAddGadgetItemButton(Gadget, Image, ImageOff = #PB_Default, State = #True, Flags = #RadIcon_Tint)
-  Protected *g.RadListView = ListViewOf(Gadget), k, b
-  If *g = 0 Or ListSize(*g\Buttons()) >= #ListBtnMax : ProcedureReturn -1 : EndIf
+; Añade un botón a todas las filas (también a las que se añadan después)
+Procedure.i ListAddItemButton(*g.RadListView, Image, ImageOff, State, Flags)
+  Protected b
+  If ListSize(*g\Buttons()) >= #ListBtnMax : ProcedureReturn -1 : EndIf
   b = ListSize(*g\Buttons())
   LastElement(*g\Buttons())
   AddElement(*g\Buttons())
-  For k = 0 To 2
-    IconSet(@*g\Buttons()\IconOn[k], Image, Flags, 0)
-    If ImageOff <> #PB_Default And ImageOff <> 0
-      IconSet(@*g\Buttons()\IconOff[k], ImageOff, Flags, 0)
-    Else
-      IconSet(@*g\Buttons()\IconOff[k], Image, Flags, 0)
-      *g\Buttons()\SameImage = #True
-    EndIf
-  Next
-  *g\Buttons()\Default = Bool(State)
+  ItemButtonInit(@*g\Buttons(), Image, ImageOff, State, Flags)
   ForEach *g\Items()
     If State
       *g\Items()\BtnOn = *g\Items()\BtnOn | (1 << b)
@@ -915,55 +924,14 @@ Procedure.i RadAddGadgetItemButton(Gadget, Image, ImageOff = #PB_Default, State 
   ProcedureReturn b
 EndProcedure
 
-Procedure RadClearGadgetItemButtons(Gadget)
-  Protected *g.RadListView = ListViewOf(Gadget)
-  If *g = 0 : ProcedureReturn : EndIf
+Procedure ListClearItemButtons(*g.RadListView)
   ListFreeButtons(*g)
   ForEach *g\Items() : *g\Items()\BtnOn = 0 : *g\Items()\BtnHidden = 0 : Next
   RedrawLater(*g)
 EndProcedure
 
-Procedure.i RadCountGadgetItemButtons(Gadget)
-  Protected *g.RadListView = ListViewOf(Gadget)
-  If *g : ProcedureReturn ListSize(*g\Buttons()) : EndIf
-  ProcedureReturn 0
-EndProcedure
-
-; State: #True, #False o #RadItemButton_Hidden (esa fila no tiene el botón)
-Procedure RadSetGadgetItemButtonState(Gadget, Item, Button, State)
-  Protected *g.RadListView = ListViewOf(Gadget)
-  If *g = 0 Or Button < 0 Or Button >= ListSize(*g\Buttons()) : ProcedureReturn : EndIf
-  If ListValid(*g, Item) = #False Or SelectElement(*g\Items(), Item) = 0 : ProcedureReturn : EndIf
-  If State = #RadItemButton_Hidden
-    *g\Items()\BtnHidden = *g\Items()\BtnHidden | (1 << Button)
-  Else
-    *g\Items()\BtnHidden = *g\Items()\BtnHidden & ~(1 << Button)
-    If State
-      *g\Items()\BtnOn = *g\Items()\BtnOn | (1 << Button)
-    Else
-      *g\Items()\BtnOn = *g\Items()\BtnOn & ~(1 << Button)
-    EndIf
-  EndIf
-  RedrawLater(*g)
-EndProcedure
-
-Procedure.i RadGetGadgetItemButtonState(Gadget, Item, Button)
-  Protected *g.RadListView = ListViewOf(Gadget)
-  If *g = 0 Or Button < 0 Or Button >= ListSize(*g\Buttons()) : ProcedureReturn #False : EndIf
-  If ListValid(*g, Item) = #False Or SelectElement(*g\Items(), Item) = 0 : ProcedureReturn #False : EndIf
-  If *g\Items()\BtnHidden & (1 << Button) : ProcedureReturn #RadItemButton_Hidden : EndIf
-  ProcedureReturn Bool(*g\Items()\BtnOn & (1 << Button))
-EndProcedure
-
-; Fila y botón de la última pulsación (#RadEventType_ItemButton)
-Procedure.i RadGetGadgetClickedItem(Gadget)
-  Protected *g.RadListView = ListViewOf(Gadget)
-  If *g : ProcedureReturn *g\ClickedItem : EndIf
-  ProcedureReturn -1
-EndProcedure
-
-Procedure.i RadGetGadgetClickedButton(Gadget)
-  Protected *g.RadListView = ListViewOf(Gadget)
-  If *g : ProcedureReturn *g\ClickedButton : EndIf
-  ProcedureReturn -1
+; Bits de la fila Item (BtnOn y BtnHidden seguidos) o 0
+Procedure.i ListItemBtnBits(*g.RadListView, Item)
+  If ListValid(*g, Item) = #False Or SelectElement(*g\Items(), Item) = 0 : ProcedureReturn 0 : EndIf
+  ProcedureReturn @*g\Items()\BtnOn
 EndProcedure
