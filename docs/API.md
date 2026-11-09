@@ -1003,11 +1003,12 @@ Una fila de botones de los que solo uno está elegido, como un grupo de Option c
 | `#RadSegment_Subtle` | el elegido con un tono suave (por defecto, acento) |
 | `#RadSegment_Tint` | iconos con el color del texto |
 | `#RadSegment_Plain` | sin caja ni separadores: botones sueltos (pestañas de documento, barras de herramientas) |
+| `#RadSegment_Vertical` (16) | botones de arriba abajo (barra lateral, lista de secciones): el elegido se desliza en vertical, el contenido va a la izquierda y la insignia al borde derecho; con Fit, el alto de cada botón es el de su contenido (sin estirar). Se combina con los demás. |
 
 | Atributo | Descripción |
 |---|---|
 | `#RadSegment_Gap` (`$5ADA`) | Separación entre botones (0; con Plain, 4). |
-| `#RadSegment_ContentWidth` (`$5ADB`) | Solo lectura: ancho que ocupan los botones, para colocar algo justo detrás (con Fit, tras dibujarse). |
+| `#RadSegment_ContentWidth` (`$5ADB`) | Solo lectura: ancho que ocupan los botones, para colocar algo justo detrás (con Fit, tras dibujarse). En vertical, el alto. |
 
 - **Elementos:**
   - `AddGadgetItem(#G, Pos, Texto$ [, ImageID])`; con texto `""` el botón lleva solo icono;
@@ -1018,7 +1019,7 @@ Una fila de botones de los que solo uno está elegido, como un grupo de Option c
   - `#RadBadge_None` la quita.
 - **Estado:** el elemento elegido (-1 = ninguno).
 - **Texto:** el del elegido.
-- **Teclado:** Izquierda/Derecha, Inicio/Fin.
+- **Teclado:** Izquierda/Derecha (también Arriba/Abajo; en vertical son las naturales), Inicio/Fin.
 - **Eventos:** `Change`.
 
 ### RadCalendarGadget

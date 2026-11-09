@@ -296,6 +296,7 @@ DeclareModule Radget
   #RadSegment_Subtle = 2        ; elegido con un tono suave (no el acento)
   #RadSegment_Tint   = 4        ; iconos con el color del texto
   #RadSegment_Plain  = 8        ; sin caja de grupo: botones sueltos (pestañas de documento)
+  #RadSegment_Vertical = 16     ; botones de arriba abajo (barra lateral)
   #RadSegment_Gap          = $5ADA  ; atributo: separación entre botones
   #RadSegment_ContentWidth = $5ADB  ; atributo (lectura): ancho ocupado por los botones
   #RadBadge_None = -2               ; RadSetGadgetItemBadge: quitar la insignia (Segment)
