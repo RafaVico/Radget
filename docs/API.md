@@ -1371,7 +1371,39 @@ Flags propios de creación:
 | `RadSetMenuItemShortcut(#Menu, ID, Atajo [, Ventana])` / `RadGetMenuItemShortcut` | Escribe el texto del atajo (`"Ctrl+Mayús+S"`; en macOS `"⇧⌘S"`) y hace el `AddKeyboardShortcut` en la ventana de la barra. En un menú emergente, en la ventana indicada; sin ella, solo se escribe el texto. `0` quita el atajo. El atajo manda el mismo `EventMenu()` que el elemento. |
 | `RadMenuShortcutText(Atajo)` | Texto de un atajo `#PB_Shortcut_*`. |
 | `RadSetMenuKeyNames(Ctrl$, Mayús$, Alt$ [, Cmd$])` | Nombres de los modificadores (por defecto `Ctrl`, `Mayús`, `Alt`). |
-| `RadCountMenuEntries(#Menu)`, `RadGetMenuEntryInfo(#Menu, Índice)` | Recorren el modelo: `"Nivel\|Tipo\|ID\|Texto\|Atajo\|Estado\|Deshabilitado\|Grupo"` (Tipo: `Title`, `Item`, `Bar`, `Sub`). |
+| `RadCountMenuEntries(#Menu)`, `RadGetMenuEntryInfo(#Menu, Índice)` | Recorren el modelo: `"Nivel\|Tipo\|ID\|Texto\|Atajo\|Estado\|Deshabilitado\|Grupo"` (Tipo: `Title`, `Item`, `Bar`, `Sub`; en un `Sub`, el ID es su número o -1). |
+
+#### Cambiar un menú ya creado
+
+Pensado para listas que cambian, como los archivos recientes.
+
+| Función | Descripción |
+|---|---|
+| `RadOpenSubMenu(Text$ [, Imagen [, IDSubmenú]])` | El tercer parámetro da un número al submenú para poder cambiarlo después. No manda eventos; conviene un número que no use ningún elemento. |
+| `RadClearSubMenu(#Menu, IDSubmenú)` | Quita todo lo que hay dentro del submenú (con sus atajos e iconos). |
+| `RadEditSubMenu(#Menu, IDSubmenú)` … `RadCloseSubMenu()` | Las `RadMenuItem`, `RadMenuBar` y `RadOpenSubMenu` de en medio se añaden al final del submenú. Devuelve `#False` si no lo encuentra. |
+| `RadRemoveMenuItem(#Menu, ID)` | Quita un elemento (todas las entradas con ese ID). |
+| `RadDisableMenuItem(#Menu, IDSubmenú, Estado)` | También deshabilita un submenú entero. Un submenú vacío no se abre. |
+
+- Si el menú está abierto al cambiarlo, se cierra.
+- En un menú nativo (barra de macOS, `#RadMenu_Native`), cada cambio rehace el menú nativo a partir del modelo, con sus marcas, deshabilitados y `RadBindMenuEvent`. Un submenú nativo no se puede deshabilitar.
+
+```purebasic
+; al crear el menú
+RadOpenSubMenu("Recientes", RadSymbolImage(#RadSymbol_Folder), #SubRecientes)
+RadCloseSubMenu()
+
+; cada vez que cambia la lista
+RadClearSubMenu(#Menu, #SubRecientes)
+RadEditSubMenu(#Menu, #SubRecientes)
+  ForEach Recientes()
+    RadMenuItem(#Reciente0 + ListIndex(Recientes()), GetFilePart(Recientes()))
+  Next
+  RadMenuBar()
+  RadMenuItem(#BorrarRecientes, "Borrar la lista")
+RadCloseSubMenu()
+RadDisableMenuItem(#Menu, #SubRecientes, Bool(ListSize(Recientes()) = 0))
+```
 
 ### Menús emergentes propios
 
@@ -1425,7 +1457,7 @@ El menú de edición de los campos de texto (String, Editor, Spin, Number, Combo
 
 Colores que usan: fondo `Surface`, borde y separadores `Border`, resaltado `Accent` con texto `AccentText` (en un elemento deshabilitado, `ControlHover`), atajos `TextMuted`, deshabilitados `TextDisabled`; en la barra, el ratón `ControlHover`. Radio del resaltado: el del tema, como mucho 4. Alto de fila: línea de texto + 2 × `PaddingY` + 2.
 
-Ejemplos: `examples/Fase9/Fase9_Modelo.pb` (API `Rad*`), `Fase9_Macros.pb` (programa nativo con las macros), `Fase9_Emergentes.pb` (menús emergentes), `Fase9_Barra.pb` (barra de menú), `Fase9_Estilos.pb` (aspecto y animaciones) y `Fase9_Contextual.pb` (menús contextuales). La demo del editor de escenas (`examples/Demo/Demo_Editor.pb`) usa una barra con `#RadMenu_NoClient` sobre la vista 3D y un menú contextual en el árbol.
+Ejemplos: `examples/Fase9/Fase9_Modelo.pb` (API `Rad*`), `Fase9_Macros.pb` (programa nativo con las macros), `Fase9_Emergentes.pb` (menús emergentes), `Fase9_Barra.pb` (barra de menú), `Fase9_Estilos.pb` (aspecto y animaciones), `Fase9_Contextual.pb` (menús contextuales) y `Fase9_Recientes.pb` (cambiar un menú ya creado: archivos recientes). La demo del editor de escenas (`examples/Demo/Demo_Editor.pb`) usa una barra con `#RadMenu_NoClient` sobre la vista 3D y un menú contextual en el árbol.
 
 ---
 

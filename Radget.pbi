@@ -503,7 +503,7 @@ DeclareModule Radget
   Declare.i RadMenuTitle(Title$)
   Declare.i RadMenuItem(MenuItemID, Text$, Image = 0)
   Declare.i RadMenuBar()
-  Declare.i RadOpenSubMenu(Text$, Image = 0)
+  Declare.i RadOpenSubMenu(Text$, Image = 0, SubMenuID = -1)   ; SubMenuID: número para cambiarlo después
   Declare   RadCloseSubMenu()
   Declare   RadSetMenuItemState(Menu, ItemID, State)
   Declare.i RadGetMenuItemState(Menu, ItemID)
@@ -534,6 +534,10 @@ DeclareModule Radget
   Declare.s RadGetMenuTheme(Menu)
   Declare   RadSetMenuStyle(Menu, Style$)                     ; "Compact", "Subtle", "Square"...
   Declare.s RadGetMenuStyle(Menu)
+  ; cambiar un menú ya creado (archivos recientes...)
+  Declare   RadClearSubMenu(Menu, SubMenuID)                  ; vacía el submenú
+  Declare.i RadEditSubMenu(Menu, SubMenuID)                   ; añadir al final del submenú... hasta RadCloseSubMenu()
+  Declare   RadRemoveMenuItem(Menu, ItemID)
   Declare   RadSetGadgetPopupMenu(Gadget, Menu)               ; #PB_Default lo quita
   Declare.i RadGetGadgetPopupMenu(Gadget)
 

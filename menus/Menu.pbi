@@ -31,6 +31,17 @@
 ;     atajo (tras #TAB$) y hace el AddKeyboardShortcut en la ventana del menú
 ;     (en un menú emergente, en la ventana indicada). 0 quita el atajo.
 ;   RadMenuShortcutText(Atajo), RadSetMenuKeyNames(Ctrl$, Mayús$, Alt$, Cmd$)
+;   Cambiar un menú ya creado (archivos recientes, listas que cambian):
+;     RadOpenSubMenu(Texto$, Imagen, IDSubmenú): el tercer parámetro (opcional)
+;       da un número al submenú para poder cambiarlo después (no manda eventos;
+;       usar un número que no tenga ningún elemento).
+;     RadClearSubMenu(#Menu, IDSubmenú): vacía el submenú.
+;     RadEditSubMenu(#Menu, IDSubmenú) ... RadCloseSubMenu(): las RadMenuItem,
+;       RadMenuBar y RadOpenSubMenu de en medio se añaden al final del submenú.
+;     RadRemoveMenuItem(#Menu, ID): quita un elemento.
+;     RadDisableMenuItem(#Menu, IDSubmenú, #True) deshabilita el submenú entero
+;       (un submenú vacío no se abre). En un menú nativo (barra de macOS) los
+;       cambios rehacen el menú nativo a partir del modelo.
 ;==============================================================================
 
 ; Qué dibuja ya Radget (las subfases las irán activando)
@@ -85,6 +96,13 @@ Structure RadMenu
   Client.i                      ; contenedor bajo la barra (-1 = ninguno)
   Theme$                        ; tema propio ("" = global) y estilos
   Style$
+  NativeNo.i                    ; número del menú nativo (= Menu salvo al rehacerlo con #PB_Any)
+  NativeAny.i                   ; el nativo se creó con #PB_Any
+  Editing.i                     ; RadEditSubMenu en curso
+  *EditAfter                    ; entrada tras la que se añade la siguiente
+  EditLevel.i                   ; nivel de las entradas del submenú que se edita
+  EditSavedLevel.i
+  *EditSavedBuild
 EndStructure
 
 Global NewMap Menus.i()         ; Str(número de menú) -> *RadMenu
@@ -367,6 +385,8 @@ Procedure.i MenuCreate(Menu, WinID, Popup, ImageMenu, Flags)
   EndIf
 
   *m\Menu      = Number
+  *m\NativeNo  = Number
+  *m\NativeAny = Bool(Menu = #PB_Any)
   *m\Native    = Native
   *m\Popup     = Popup
   *m\ImageMenu = ImageMenu
@@ -388,8 +408,13 @@ EndProcedure
 
 ; Añade una entrada al final del menú que se está construyendo
 Procedure.i MenuAddEntry(*m.RadMenu, Kind, ID, Text$, Image)
-  LastElement(*m\Entries())
+  If *m\Editing And *m\EditAfter
+    ChangeCurrentElement(*m\Entries(), *m\EditAfter)   ; RadEditSubMenu: tras la última del submenú
+  Else
+    LastElement(*m\Entries())
+  EndIf
   AddElement(*m\Entries())
+  If *m\Editing : *m\EditAfter = @*m\Entries() : EndIf
   *m\Entries()\Kind  = Kind
   *m\Entries()\ID    = ID
   *m\Entries()\Level = *m\Level
@@ -439,13 +464,13 @@ Procedure MenuSetState(*m.RadMenu, ID, State)
       If State And *m\Entries()\Group : Group = *m\Entries()\Group : EndIf
     EndIf
   Next
-  If *m\Native : SetMenuItemState(*m\Menu, ID, State) : EndIf
+  If *m\Native : SetMenuItemState(*m\NativeNo, ID, State) : EndIf
   If Group
     ForEach *m\Entries()
       If *m\Entries()\Kind = #MenuKind_Item And *m\Entries()\Group = Group And *m\Entries()\ID <> ID
         If *m\Entries()\State
           *m\Entries()\State = 0
-          If *m\Native : SetMenuItemState(*m\Menu, *m\Entries()\ID, 0) : EndIf
+          If *m\Native : SetMenuItemState(*m\NativeNo, *m\Entries()\ID, 0) : EndIf
         EndIf
       EndIf
     Next
@@ -496,7 +521,7 @@ Procedure.i RadMenuItem(MenuItemID, Text$, Image = 0)
   Protected *m.RadMenu = *BuildMenu, *e.RadMenuEntry
   If *m = 0 : ProcedureReturn MenuItem(MenuItemID, Text$, MenuImageID(Image)) : EndIf
   *e = MenuAddEntry(*m, #MenuKind_Item, MenuItemID, Text$, Image)
-  If *m\Native : ProcedureReturn MenuItem(MenuItemID, Text$, *e\ImageID) : EndIf
+  If *m\Native And *m\Editing = #False : ProcedureReturn MenuItem(MenuItemID, Text$, *e\ImageID) : EndIf
   ProcedureReturn #True
 EndProcedure
 
@@ -504,22 +529,32 @@ Procedure.i RadMenuBar()
   Protected *m.RadMenu = *BuildMenu
   If *m = 0 : ProcedureReturn MenuBar() : EndIf
   MenuAddEntry(*m, #MenuKind_Bar, -1, "", 0)
-  If *m\Native : ProcedureReturn MenuBar() : EndIf
+  If *m\Native And *m\Editing = #False : ProcedureReturn MenuBar() : EndIf
   ProcedureReturn #True
 EndProcedure
 
-Procedure.i RadOpenSubMenu(Text$, Image = 0)
+; SubMenuID (mejora, opcional): número del submenú para RadClearSubMenu,
+; RadEditSubMenu y RadDisableMenuItem (-1 = sin número)
+Procedure.i RadOpenSubMenu(Text$, Image = 0, SubMenuID = -1)
   Protected *m.RadMenu = *BuildMenu, *e.RadMenuEntry
   If *m = 0 : ProcedureReturn OpenSubMenu(Text$, MenuImageID(Image)) : EndIf
-  *e = MenuAddEntry(*m, #MenuKind_Sub, -1, Text$, Image)
+  *e = MenuAddEntry(*m, #MenuKind_Sub, SubMenuID, Text$, Image)
   *m\Level + 1
-  If *m\Native : ProcedureReturn OpenSubMenu(Text$, *e\ImageID) : EndIf
+  If *m\Native And *m\Editing = #False : ProcedureReturn OpenSubMenu(Text$, *e\ImageID) : EndIf
   ProcedureReturn #True
 EndProcedure
+
+Declare MenuEditEnd(*m.RadMenu)
 
 Procedure RadCloseSubMenu()
   Protected *m.RadMenu = *BuildMenu
   If *m = 0 : CloseSubMenu() : ProcedureReturn : EndIf
+  If *m\Editing
+    ; fin de RadEditSubMenu al cerrar el submenú que se editaba
+    If *m\Level <= *m\EditLevel : MenuEditEnd(*m) : ProcedureReturn : EndIf
+    *m\Level - 1
+    ProcedureReturn
+  EndIf
   If *m\Level > *m\BaseLevel : *m\Level - 1 : EndIf
   If *m\Native : CloseSubMenu() : EndIf
 EndProcedure
@@ -541,7 +576,7 @@ Procedure.i RadGetMenuItemState(Menu, ItemID)
   If *e = 0 : ProcedureReturn 0 : EndIf
   If *m\Native
     ; el sistema puede cambiar la marca al elegirlo (GTK): manda el nativo
-    State = GetMenuItemState(*m\Menu, ItemID)
+    State = GetMenuItemState(*m\NativeNo, ItemID)
     *e\State = State
   EndIf
   ProcedureReturn *e\State
@@ -555,7 +590,7 @@ Procedure RadSetMenuItemText(Menu, ItemID, Text$)
       MenuSetText(@*m\Entries(), Text$)
     EndIf
   Next
-  If *m\Native : SetMenuItemText(*m\Menu, ItemID, Text$) : EndIf
+  If *m\Native : SetMenuItemText(*m\NativeNo, ItemID, Text$) : EndIf
   MenuPopupRefresh(*m)
 EndProcedure
 
@@ -573,7 +608,7 @@ Procedure RadSetMenuTitleText(Menu, Index, Text$)
   *e = MenuFindTitle(*m, Index)
   If *e = 0 : ProcedureReturn : EndIf
   *e\Text$ = Text$
-  If *m\Native : SetMenuTitleText(*m\Menu, Index, Text$) : EndIf
+  If *m\Native : SetMenuTitleText(*m\NativeNo, Index, Text$) : EndIf
   MenuBarChanged(*m)
 EndProcedure
 
@@ -586,14 +621,16 @@ Procedure.s RadGetMenuTitleText(Menu, Index)
 EndProcedure
 
 Procedure RadDisableMenuItem(Menu, ItemID, State)
-  Protected *m.RadMenu = MenuGet(Menu)
+  Protected *m.RadMenu = MenuGet(Menu), IsItem
   If *m = 0 : DisableMenuItem(Menu, ItemID, State) : ProcedureReturn : EndIf
   ForEach *m\Entries()
-    If *m\Entries()\Kind = #MenuKind_Item And *m\Entries()\ID = ItemID
+    If (*m\Entries()\Kind = #MenuKind_Item Or *m\Entries()\Kind = #MenuKind_Sub) And *m\Entries()\ID = ItemID
       *m\Entries()\Disabled = Bool(State)
+      If *m\Entries()\Kind = #MenuKind_Item : IsItem = #True : EndIf
     EndIf
   Next
-  If *m\Native : DisableMenuItem(*m\Menu, ItemID, State) : EndIf
+  ; (un submenú nativo no se puede deshabilitar: solo cambia el modelo)
+  If *m\Native And IsItem : DisableMenuItem(*m\NativeNo, ItemID, State) : EndIf
   MenuPopupRefresh(*m)
 EndProcedure
 
@@ -601,27 +638,27 @@ Procedure RadHideMenu(Menu, State)
   Protected *m.RadMenu = MenuGet(Menu)
   If *m = 0 : HideMenu(Menu, State) : ProcedureReturn : EndIf
   *m\Hidden = Bool(State)
-  If *m\Native : HideMenu(*m\Menu, State) : Else : MenuBarHide(*m, State) : EndIf
+  If *m\Native : HideMenu(*m\NativeNo, State) : Else : MenuBarHide(*m, State) : EndIf
 EndProcedure
 
 Procedure RadFreeMenu(Menu)
   Protected *m.RadMenu = MenuGet(Menu)
   If *m = 0 : FreeMenu(Menu) : ProcedureReturn : EndIf
-  If *m\Native And IsMenu(*m\Menu) : FreeMenu(*m\Menu) : EndIf
+  If *m\Native And IsMenu(*m\NativeNo) : FreeMenu(*m\NativeNo) : EndIf
   MenuRelease(*m)
 EndProcedure
 
 Procedure.i RadIsMenu(Menu)
   Protected *m.RadMenu = MenuGet(Menu)
   If *m = 0 : ProcedureReturn IsMenu(Menu) : EndIf
-  If *m\Native : ProcedureReturn IsMenu(*m\Menu) : EndIf
+  If *m\Native : ProcedureReturn IsMenu(*m\NativeNo) : EndIf
   ProcedureReturn #True
 EndProcedure
 
 Procedure.i RadMenuID(Menu)
   Protected *m.RadMenu = MenuGet(Menu)
   If *m = 0 : ProcedureReturn MenuID(Menu) : EndIf
-  If *m\Native : ProcedureReturn MenuID(*m\Menu) : EndIf
+  If *m\Native : ProcedureReturn MenuID(*m\NativeNo) : EndIf
   ProcedureReturn *m
 EndProcedure
 
@@ -633,7 +670,7 @@ EndProcedure
 ; x, y: posición en la pantalla (#PB_Ignore = donde está el ratón), como el nativo
 Procedure RadDisplayPopupMenu(Menu, WinID, x = #PB_Ignore, y = #PB_Ignore)
   Protected *m.RadMenu = MenuGet(Menu), Native = Menu
-  If *m : Native = *m\Menu : EndIf
+  If *m : Native = *m\NativeNo : EndIf
   If *m = 0 Or *m\Native
     If x = #PB_Ignore Or y = #PB_Ignore
       DisplayPopupMenu(Native, WinID)
@@ -654,7 +691,7 @@ Procedure RadBindMenuEvent(Menu, ItemID, *Callback)
   LastElement(*m\Binds())
   AddElement(*m\Binds())
   *m\Binds()\ID = ItemID : *m\Binds()\Proc = *Callback
-  If *m\Native : BindMenuEvent(*m\Menu, ItemID, *Callback) : EndIf
+  If *m\Native : BindMenuEvent(*m\NativeNo, ItemID, *Callback) : EndIf
 EndProcedure
 
 Procedure RadUnbindMenuEvent(Menu, ItemID, *Callback)
@@ -665,7 +702,7 @@ Procedure RadUnbindMenuEvent(Menu, ItemID, *Callback)
       DeleteElement(*m\Binds())
     EndIf
   Next
-  If *m\Native : UnbindMenuEvent(*m\Menu, ItemID, *Callback) : EndIf
+  If *m\Native : UnbindMenuEvent(*m\NativeNo, ItemID, *Callback) : EndIf
 EndProcedure
 
 ;--- Mejoras: grupos de opciones ------------------------------------------------------------
@@ -774,7 +811,7 @@ Procedure RadSetMenuItemShortcut(Menu, ItemID, Shortcut, Window = -1)
           \ShortcutWindow = w
           Done = #True
         EndIf
-        If *m\Native : SetMenuItemText(*m\Menu, ItemID, MenuFullText(@*m\Entries())) : EndIf
+        If *m\Native : SetMenuItemText(*m\NativeNo, ItemID, MenuFullText(@*m\Entries())) : EndIf
       EndWith
     EndIf
   Next
@@ -868,4 +905,135 @@ Procedure.s RadGetMenuStyle(Menu)
   Protected *m.RadMenu = MenuGet(Menu)
   If *m : ProcedureReturn *m\Style$ : EndIf
   ProcedureReturn ""
+EndProcedure
+
+;--- Mejoras: cambiar un menú ya creado ------------------------------------------------------
+
+; Rehace el menú nativo a partir del modelo (menú nativo: barra de macOS, #RadMenu_Native)
+Procedure MenuNativeRebuild(*m.RadMenu)
+  Protected NativeFlags = *m\Flags & ~(#RadMenu_Native | #RadMenu_Radget | #RadMenu_TintIcons | #RadMenu_NoClient)
+  Protected Lvl, No, Result
+  If *m\Native = #False : ProcedureReturn : EndIf
+  If *m\NativeAny
+    If IsMenu(*m\NativeNo) : FreeMenu(*m\NativeNo) : EndIf
+    No = #PB_Any
+  Else
+    No = *m\NativeNo                          ; con el mismo número sustituye al anterior
+  EndIf
+  If *m\Popup
+    If *m\ImageMenu : Result = CreatePopupImageMenu(No, NativeFlags) : Else : Result = CreatePopupMenu(No) : EndIf
+  Else
+    If *m\ImageMenu : Result = CreateImageMenu(No, *m\WinID, NativeFlags) : Else : Result = CreateMenu(No, *m\WinID) : EndIf
+  EndIf
+  If Result = 0 : ProcedureReturn : EndIf
+  If *m\NativeAny : *m\NativeNo = Result : EndIf
+  Lvl = *m\BaseLevel
+  ForEach *m\Entries()
+    With *m\Entries()
+      While Lvl > \Level And Lvl > *m\BaseLevel : CloseSubMenu() : Lvl - 1 : Wend
+      Select \Kind
+        Case #MenuKind_Title
+          MenuTitle(\Text$) : Lvl = *m\BaseLevel
+        Case #MenuKind_Item
+          MenuItem(\ID, MenuFullText(@*m\Entries()), \ImageID)
+          If \State : SetMenuItemState(*m\NativeNo, \ID, \State) : EndIf
+          If \Disabled : DisableMenuItem(*m\NativeNo, \ID, #True) : EndIf
+        Case #MenuKind_Bar
+          MenuBar()
+        Case #MenuKind_Sub
+          OpenSubMenu(\Text$, \ImageID) : Lvl + 1
+      EndSelect
+    EndWith
+  Next
+  While Lvl > *m\BaseLevel : CloseSubMenu() : Lvl - 1 : Wend
+  ForEach *m\Binds() : BindMenuEvent(*m\NativeNo, *m\Binds()\ID, *m\Binds()\Proc) : Next
+  If *m\Hidden And *m\Popup = #False : HideMenu(*m\NativeNo, #True) : EndIf
+EndProcedure
+
+; Libera lo que tiene una entrada (icono teñido, atajo) antes de quitarla
+Procedure MenuFreeEntry(*e.RadMenuEntry)
+  If *e\Icon\TintImg And IsImage(*e\Icon\TintImg) : FreeImage(*e\Icon\TintImg) : EndIf
+  If *e\Shortcut And *e\ShortcutWindow <> -1 And IsWindow(*e\ShortcutWindow)
+    RemoveKeyboardShortcut(*e\ShortcutWindow, *e\Shortcut)
+  EndIf
+EndProcedure
+
+; Submenú con ese número (0 si no hay); deja la lista en él
+Procedure.i MenuFindSub(*m.RadMenu, SubMenuID)
+  If SubMenuID = -1 : ProcedureReturn 0 : EndIf
+  ForEach *m\Entries()
+    If *m\Entries()\Kind = #MenuKind_Sub And *m\Entries()\ID = SubMenuID
+      ProcedureReturn @*m\Entries()
+    EndIf
+  Next
+  ProcedureReturn 0
+EndProcedure
+
+; Tras un cambio de estructura: el nativo se rehace; el propio se dibuja al abrirlo
+Procedure MenuStructureChanged(*m.RadMenu)
+  MenuCountGroups()
+  MenuNativeRebuild(*m)
+EndProcedure
+
+; Quita todo lo que hay dentro de un submenú
+Procedure RadClearSubMenu(Menu, SubMenuID)
+  Protected *m.RadMenu = MenuGet(Menu), *s.RadMenuEntry, Lvl
+  If *m = 0 Or *m\Editing : ProcedureReturn : EndIf
+  *s = MenuFindSub(*m, SubMenuID)
+  If *s = 0 : ProcedureReturn : EndIf
+  MenuPopupForget(*m)                        ; cerrado si estaba abierto
+  Lvl = *s\Level
+  ChangeCurrentElement(*m\Entries(), *s)
+  While NextElement(*m\Entries())
+    If *m\Entries()\Level <= Lvl : Break : EndIf
+    MenuFreeEntry(@*m\Entries())
+    DeleteElement(*m\Entries())             ; vuelve a la anterior: NextElement sigue
+  Wend
+  MenuStructureChanged(*m)
+EndProcedure
+
+; Empieza a añadir entradas al final de un submenú; termina con RadCloseSubMenu()
+Procedure.i RadEditSubMenu(Menu, SubMenuID)
+  Protected *m.RadMenu = MenuGet(Menu), *s.RadMenuEntry, Lvl
+  If *m = 0 Or *m\Editing : ProcedureReturn #False : EndIf
+  *s = MenuFindSub(*m, SubMenuID)
+  If *s = 0 : ProcedureReturn #False : EndIf
+  MenuPopupForget(*m)
+  Lvl = *s\Level
+  *m\EditAfter = *s
+  ChangeCurrentElement(*m\Entries(), *s)
+  While NextElement(*m\Entries())
+    If *m\Entries()\Level <= Lvl : Break : EndIf
+    *m\EditAfter = @*m\Entries()           ; última entrada de la rama
+  Wend
+  *m\Editing        = #True
+  *m\EditLevel      = Lvl + 1
+  *m\EditSavedLevel = *m\Level
+  *m\EditSavedBuild = *BuildMenu
+  *m\Level          = Lvl + 1
+  *BuildMenu         = *m
+  ProcedureReturn #True
+EndProcedure
+
+Procedure MenuEditEnd(*m.RadMenu)
+  *m\Editing   = #False
+  *m\EditAfter = 0
+  *m\Level     = *m\EditSavedLevel
+  *BuildMenu    = *m\EditSavedBuild
+  If *BuildMenu And FindMapElement(Menus(), Str(*BuildMenu\Menu)) = 0 : *BuildMenu = 0 : EndIf
+  MenuStructureChanged(*m)
+EndProcedure
+
+; Quita un elemento (todas las entradas con ese ID)
+Procedure RadRemoveMenuItem(Menu, ItemID)
+  Protected *m.RadMenu = MenuGet(Menu), Found
+  If *m = 0 Or *m\Editing : ProcedureReturn : EndIf
+  ForEach *m\Entries()
+    If *m\Entries()\Kind = #MenuKind_Item And *m\Entries()\ID = ItemID
+      If Found = #False : MenuPopupForget(*m) : Found = #True : EndIf
+      MenuFreeEntry(@*m\Entries())
+      DeleteElement(*m\Entries())
+    EndIf
+  Next
+  If Found : MenuStructureChanged(*m) : EndIf
 EndProcedure

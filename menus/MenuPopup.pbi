@@ -809,6 +809,11 @@ Procedure MenuOpenSub(*v.RadMenuView, Row, SelectFirst)
   If SelectElement(*v\Rows(), Row) = 0 : ProcedureReturn : EndIf
   If *v\Rows()\Kind <> #MenuKind_Sub Or *v\Rows()\Entry\Disabled : ProcedureReturn : EndIf
   Index = *v\Rows()\Index
+  ; un submenú vacío (RadClearSubMenu) no se abre
+  If *v\OverflowFrom < 0
+    If SelectElement(*v\Menu\Entries(), Index + 1) = 0 : ProcedureReturn : EndIf
+    If *v\Menu\Entries()\Level <= *v\Rows()\Entry\Level : ProcedureReturn : EndIf
+  EndIf
   x = *v\WinX + *v\WinW - 2
   y = *v\WinY + MenuRowTop(*v, Row) - 1 - #MenuPadY
   *sv = MenuOpenLevel(*v\Menu, Index, *v\Level + 1, *v, Row, x, y, *v\WinX + 2, -1)
@@ -1162,7 +1167,18 @@ EndProcedure
 
 ; El menú se va a liberar: cerrar sus ventanas si está abierto
 Procedure MenuPopupForget(*m.RadMenu)
+  Protected Level, *v.RadMenuView
   If *MenuOpen = *m : MenuCloseAll(#False) : EndIf
+  ; las ventanas del montón se quedan (ocultas) con filas que apuntan a las
+  ; entradas del menú: fuera, porque se van a quitar o a liberar (un dibujado
+  ; pendiente, como el desvanecido del resaltado, las leería ya borradas)
+  For Level = 0 To #MenuMaxLevels
+    *v = MenuPool(Level)
+    If *v And *v\Menu = *m
+      ClearList(*v\Rows())
+      *v\Hot = -1 : *v\SubRow = -1
+    EndIf
+  Next
 EndProcedure
 
 ; Cambios desde el programa (texto, estado, deshabilitado) con el menú abierto
