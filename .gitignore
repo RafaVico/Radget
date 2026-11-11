@@ -13,9 +13,9 @@ purebasic.out
 PureBasic_Compilation*
 
 # Ejecutables de los ejemplos en Linux/macOS (sin extensión)
-examples/*
-!examples/*.pb
-!examples/*.pbi
+#examples/*
+#!examples/*.pb
+#!examples/*.pbi
 
 # Sistema
 .DS_Store

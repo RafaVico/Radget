@@ -1,0 +1,36 @@
+﻿
+; Tema de Radget 0.7.1
+[Theme]
+Name = MiCutreTema
+Font = 
+[Colors]
+WindowBack = #F32020FF
+Text = #1E1E1EFF
+TextDisabled = #969696FF
+Control = #FDFDFDFF
+ControlHover = #F3F6FAFF
+ControlPressed = #DFE5ECFF
+ControlDisabled = #F5F5F5FF
+Border = #BEBEC3FF
+BorderHover = #8C96A5FF
+BorderDisabled = #D7D7D7FF
+Accent = #0067C0FF
+AccentHover = #1978D2FF
+AccentPressed = #0054A0FF
+AccentText = #FFFFFFFF
+FocusRing = #0067C0FF
+Field = #FFFFFFFF
+Track = #E2E4E8FF
+Surface = #F32020FF
+TextMuted = #6E6E76FF
+Success = #1E8C46FF
+Warning = #C88200FF
+Danger = #C82828FF
+[Values]
+Radius = 22.00
+BorderWidth = 1.00
+FocusWidth = 2.00
+PaddingX = 10.00
+PaddingY = 4.00
+FontSize = 0.00
+BorderStyle = 0.00
