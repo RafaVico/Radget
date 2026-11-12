@@ -210,9 +210,9 @@ Procedure.i RadSplitterGadget(Gadget, x, y, Width, Height, Gadget1, Gadget2, Fla
   Result = CreateRad(*g, Gadget, x, y, Width, #SplitterBar, 0, #False)
   If Result
     If SplitterVertical(*g)
-      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_LeftRight)
+      SetRadCursor(*g, #PB_Cursor_LeftRight)
     Else
-      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_UpDown)
+      SetRadCursor(*g, #PB_Cursor_UpDown)
     EndIf
     Redraw(*g)
   EndIf

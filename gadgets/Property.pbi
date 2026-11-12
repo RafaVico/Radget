@@ -354,7 +354,7 @@ Procedure.i PropMakeLabel(*r.RadPropRow)
   *g\OnEvent = @PropLabelEvent()
   *g\Filter  = @NoEventFilter()
   Result = CreateRad(*g, #PB_Any, 0, 0, 10, 10, 0, #False)
-  If Result And PropScrubbable(*r) : SetGadgetAttribute(Result, #PB_Canvas_Cursor, #PB_Cursor_LeftRight) : EndIf
+  If Result And PropScrubbable(*r) : SetRadCursor(GetRad(Result), #PB_Cursor_LeftRight) : EndIf
   *r\LabelG = Result
   ProcedureReturn Result
 EndProcedure
@@ -471,7 +471,7 @@ Procedure.i PropMakeHeader(*r.RadPropRow)
   *g\Animated  = #True
   *g\AnimValue = @PropHeaderAnim()
   Result = CreateRad(*g, #PB_Any, 0, 0, 10, 10)
-  If Result : SetGadgetAttribute(Result, #PB_Canvas_Cursor, #PB_Cursor_Hand) : EndIf
+  If Result : SetRadCursor(GetRad(Result), #PB_Cursor_Hand) : EndIf
   *r\LabelG = Result
   ProcedureReturn Result
 EndProcedure
@@ -553,7 +553,7 @@ Procedure.i PropMakeSwatch(*r.RadPropRow)
   *g\OnEvent = @PropSwatchEvent()
   *g\Filter  = @NoEventFilter()
   Result = CreateRad(*g, #PB_Any, 0, 0, 10, 10, 0, #False)
-  If Result : SetGadgetAttribute(Result, #PB_Canvas_Cursor, #PB_Cursor_Hand) : EndIf
+  If Result : SetRadCursor(GetRad(Result), #PB_Cursor_Hand) : EndIf
   ProcedureReturn Result
 EndProcedure
 
@@ -805,7 +805,7 @@ Procedure.i PropMakeThumb(*r.RadPropRow)
   *g\OnEvent = @PropThumbEvent()
   *g\Filter  = @NoEventFilter()
   Result = CreateRad(*g, #PB_Any, 0, 0, 10, 10, 0, #False)
-  If Result : SetGadgetAttribute(Result, #PB_Canvas_Cursor, #PB_Cursor_Hand) : EndIf
+  If Result : SetRadCursor(GetRad(Result), #PB_Cursor_Hand) : EndIf
   ProcedureReturn Result
 EndProcedure
 

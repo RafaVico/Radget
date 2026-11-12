@@ -208,6 +208,8 @@ Structure RadGadget
   EventHook.ProtoFilter ; opcional: ve los eventos del canvas antes que nadie (también
                         ; Tab); #True = consumido (p. ej. el campo que edita una celda)
   TabHook.ProtoTabHook  ; opcional: ver ProtoTabHook (atajos de Tab, más abajo)
+  Cursor.i            ; cursor del ratón puesto con SetRadCursor
+  CursorOwn.i         ; el gadget gestiona su cursor (se vuelve a poner al soltar)
 EndStructure
 
 Declare AnimPrepare(*g.RadGadget)   ; animaciones (más abajo)
@@ -1276,6 +1278,18 @@ Procedure ClickableEvent(*g.RadGadget, Type)
   EndSelect
 EndProcedure
 
+;--- Cursor del ratón ------------------------------------------------------------------
+
+; Pone el cursor del canvas de un gadget. En macOS, con el botón pulsado, el sistema
+; no aplica la vuelta a #PB_Cursor_Default (los demás cursores sí): el cursor se
+; recuerda y CanvasEventHandler lo vuelve a poner al soltar el botón.
+Procedure SetRadCursor(*g.RadGadget, Cursor)
+  If *g = 0 Or IsGadget(*g\Gadget) = 0 : ProcedureReturn : EndIf
+  *g\Cursor    = Cursor
+  *g\CursorOwn = #True
+  SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, Cursor)
+EndProcedure
+
 ;--- Despacho de eventos del canvas ------------------------------------------------
 
 ; Gadgets que usan la rueda (no la pasan a su ScrollArea)
@@ -1348,6 +1362,15 @@ Procedure CanvasEventHandler()
 
   If *g\OnEvent
     *g\OnEvent(*g, Type)
+  EndIf
+
+  ; al soltar, volver a poner el cursor (ver SetRadCursor). Se busca de nuevo el
+  ; gadget por si el evento lo ha liberado.
+  If Type = #PB_EventType_LeftButtonUp
+    *g = GetRad(EventGadget())
+    If *g And *g\CursorOwn And IsGadget(*g\Gadget)
+      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, *g\Cursor)
+    EndIf
   EndIf
 EndProcedure
 

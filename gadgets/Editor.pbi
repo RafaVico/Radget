@@ -725,9 +725,9 @@ Procedure EditorEvent(*g.RadEditor, Type)
       If EdMouseInGutter(*g) <> *g\InGutter
         *g\InGutter = EdMouseInGutter(*g)
         If *g\InGutter
-          SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_Default)
+          SetRadCursor(*g, #PB_Cursor_Default)
         Else
-          SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_IBeam)
+          SetRadCursor(*g, #PB_Cursor_IBeam)
         EndIf
       EndIf
       If *e\Dragging And *g\GutterLine >= 0
@@ -959,7 +959,7 @@ Procedure.i RadEditorGadget(Gadget, x, y, Width, Height, Flags = 0)
   *g\GetState    = @EditorGetState()
   Result = CreateRad(*g, Gadget, x, y, Width, Height)
   If Result
-    SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_IBeam)
+    SetRadCursor(*g, #PB_Cursor_IBeam)
     Sb = RadScrollBarGadget(#PB_Any, x, y, *g\ScrollW, Height, 0, 0, 1, #PB_ScrollBar_Vertical)
     *g\VScroll = GetRad(Sb)
     If *g\VScroll : *g\VScroll\Notify = @EdVNotify() : AttachPart(*g, *g\VScroll) : EndIf

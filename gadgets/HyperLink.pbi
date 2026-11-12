@@ -67,7 +67,7 @@ Procedure.i RadHyperLinkGadget(Gadget, x, y, Width, Height, Text$, Color, Flags 
   *g\Filter   = @ClickFilter()
   Result = CreateRad(*g, Gadget, x, y, Width, Height)
   If Result
-    SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_Hand)
+    SetRadCursor(*g, #PB_Cursor_Hand)
   EndIf
   ProcedureReturn Result
 EndProcedure

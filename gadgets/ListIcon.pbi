@@ -1102,9 +1102,9 @@ Procedure IconSetCursor(*g.RadListIcon, Mode)
   If Mode <> *g\CursorMode
     *g\CursorMode = Mode
     If Mode
-      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_LeftRight)
+      SetRadCursor(*g, #PB_Cursor_LeftRight)
     Else
-      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_Default)
+      SetRadCursor(*g, #PB_Cursor_Default)
     EndIf
   EndIf
 EndProcedure

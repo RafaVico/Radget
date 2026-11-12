@@ -610,9 +610,9 @@ Procedure EditUpdateCursor(*g.RadGadget, *e.RadEdit)
   If Want <> *e\IBeam
     *e\IBeam = Want
     If Want
-      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_IBeam)
+      SetRadCursor(*g, #PB_Cursor_IBeam)
     Else
-      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_Default)
+      SetRadCursor(*g, #PB_Cursor_Default)
     EndIf
   EndIf
 EndProcedure

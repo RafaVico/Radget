@@ -122,13 +122,13 @@ Procedure NumberUpdateCursor(*g.RadNumber)
   Protected Want = Bool(NumberOnLabel(*g) Or *g\Dragging)
   If Want
     If *g\CursorLabel = #False
-      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_LeftRight)
+      SetRadCursor(*g, #PB_Cursor_LeftRight)
       *g\CursorLabel = #True
       *g\EditData\IBeam = #False
     EndIf
   Else
     If *g\CursorLabel
-      SetGadgetAttribute(*g\Gadget, #PB_Canvas_Cursor, #PB_Cursor_Default)
+      SetRadCursor(*g, #PB_Cursor_Default)
       *g\CursorLabel = #False
     EndIf
     EditUpdateCursor(*g, @*g\EditData)
