@@ -43,14 +43,14 @@ Define Event, Item, i
 Define Opacity, Rough, Front, Tint, Pos2, Pos3, Scale3, Quat, Rect
 
 Procedure AddLog(Text$)
-  AddGadgetItem(#Log, 0, Text$)
+  RadAddGadgetItem(#Log, 0, Text$)
 EndProcedure
 
 OpenWindow(#Win, 0, 0, 900, 640, "Radget " + #Radget_Version$ + " - RadPropertyGadget (paso 2)", #PB_Window_SystemMenu | #PB_Window_SizeGadget | #PB_Window_ScreenCentered)
 RadApplyThemeToWindow(#Win)
 
 RadPropertyGadget(#Props, 10, 10, 480, 620)
-RadSetGadgetAnchor(#Props, #RadAnchor_All)
+RadSetGadgetAnchor(#Props, #RadAnchor_Left | #RadAnchor_Top | #RadAnchor_Bottom) ; crece en alto; el ancho lo fija la columna de botones
 RadSetPropertyLabelWidth(#Props, 120)
 
 RadAddPropertySeparator(#Props, "Sliders")
@@ -78,7 +78,9 @@ RadButtonGadget(#BtnColors, 506, 48, 186, 30, "Colores por texto")
 RadButtonGadget(#BtnRead, 702, 48, 186, 30, "Leer todo")
 RadButtonGadget(#BtnStyle, 506, 86, 186, 30, "Forma: cajas", #PB_Button_Toggle)
 RadButtonGadget(#BtnDark, 702, 86, 186, 30, "Tema oscuro", #PB_Button_Toggle)
-ListViewGadget(#Log, 506, 130, 382, 500)
+RadListViewGadget(#Log, 506, 130, 382, 500)
+RadSetGadgetAnchor(#Log, #RadAnchor_All)
+WindowBounds(#Win, 900, 400, #PB_Ignore, #PB_Ignore)
 
 Repeat
   Event = WaitWindowEvent()

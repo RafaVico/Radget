@@ -43,7 +43,7 @@ Define Event, Item, Type
 Define Name, Visible, Align, Width, Height, Scale, Angle, Info1, Info2, Reset, Material, Rough, Files
 
 Procedure AddLog(Text$)
-  AddGadgetItem(#Log, 0, Text$)
+  RadAddGadgetItem(#Log, 0, Text$)
 EndProcedure
 
 ; Índice de una fila por su etiqueta (los índices cambian al quitar filas)
@@ -59,7 +59,7 @@ OpenWindow(#Win, 0, 0, 860, 640, "Radget " + #Radget_Version$ + " - RadPropertyG
 RadApplyThemeToWindow(#Win)
 
 RadPropertyGadget(#Props, 10, 10, 440, 620)
-RadSetGadgetAnchor(#Props, #RadAnchor_All)
+RadSetGadgetAnchor(#Props, #RadAnchor_Left | #RadAnchor_Top | #RadAnchor_Bottom) ; crece en alto; el ancho lo fija la columna de botones
 RadSetPropertyLabelWidth(#Props, 130)
 
 RadAddPropertySeparator(#Props, "General")
@@ -92,7 +92,9 @@ RadButtonGadget(#BtnDark, 656, 10, 190, 30, "Tema oscuro", #PB_Button_Toggle)
 RadButtonGadget(#BtnRemoveRow, 466, 48, 180, 30, "Quitar «Alto»")
 RadButtonGadget(#BtnRemoveSep, 656, 48, 190, 30, "Quitar separador Material")
 RadButtonGadget(#BtnDisable, 466, 86, 180, 30, "Deshabilitar «Nombre»", #PB_Button_Toggle)
-ListViewGadget(#Log, 466, 130, 380, 500)
+RadListViewGadget(#Log, 466, 130, 380, 500)
+RadSetGadgetAnchor(#Log, #RadAnchor_All)
+WindowBounds(#Win, 860, 400, #PB_Ignore, #PB_Ignore)
 
 Repeat
   Event = WaitWindowEvent()
