@@ -144,12 +144,12 @@ EndProcedure
 
 ; Pantalla (lógica) que contiene el punto (x, y)
 Procedure MenuDesktopAt(x.d, y.d, *r.RadRect)
-  Protected n, i, s.d = DpiScale(), dx.d, dy.d, dw.d, dh.d
+  Protected n, i, dx.d, dy.d, dw.d, dh.d
   *r\x = 0 : *r\y = 0 : *r\w = 1920 : *r\h = 1080
   n = ExamineDesktops()
   For i = 0 To n - 1
-    dx = DesktopX(i) / s : dy = DesktopY(i) / s
-    dw = DesktopWidth(i) / s : dh = DesktopHeight(i) / s
+    dx = DesktopToLogical(DesktopX(i)) : dy = DesktopToLogical(DesktopY(i))
+    dw = DesktopToLogical(DesktopWidth(i)) : dh = DesktopToLogical(DesktopHeight(i))
     If i = 0                                   ; por defecto, la principal
       *r\x = dx : *r\y = dy : *r\w = dw : *r\h = dh
     EndIf
@@ -161,11 +161,11 @@ Procedure MenuDesktopAt(x.d, y.d, *r.RadRect)
 EndProcedure
 
 Procedure.d MenuScreenMouseX()
-  ProcedureReturn DesktopMouseX() / DpiScale()
+  ProcedureReturn DesktopToLogical(DesktopMouseX())
 EndProcedure
 
 Procedure.d MenuScreenMouseY()
-  ProcedureReturn DesktopMouseY() / DpiScale()
+  ProcedureReturn DesktopToLogical(DesktopMouseY())
 EndProcedure
 
 ; ¿Está el punto P dentro del triángulo ABC?

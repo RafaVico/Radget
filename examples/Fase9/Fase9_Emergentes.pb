@@ -123,11 +123,11 @@ RadMenuItem(#About, "&Acerca de…", RadSymbolImage(#RadSymbol_Info))
 
 ; Cortar, Copiar, Pegar y Borrar: solo el texto (sin ventana), para no quitarle
 ; esas teclas al campo de texto. Guardar y Renombrar: atajos de verdad.
-RadSetMenuItemShortcut(#Popup, #Cut, #PB_Shortcut_Control | #PB_Shortcut_X)
-RadSetMenuItemShortcut(#Popup, #Copy, #PB_Shortcut_Control | #PB_Shortcut_C)
-RadSetMenuItemShortcut(#Popup, #Paste, #PB_Shortcut_Control | #PB_Shortcut_V)
+RadSetMenuItemShortcut(#Popup, #Cut, #RadShortcut_Primary | #PB_Shortcut_X)
+RadSetMenuItemShortcut(#Popup, #Copy, #RadShortcut_Primary | #PB_Shortcut_C)
+RadSetMenuItemShortcut(#Popup, #Paste, #RadShortcut_Primary | #PB_Shortcut_V)
 RadSetMenuItemShortcut(#Popup, #Delete, #PB_Shortcut_Delete)
-RadSetMenuItemShortcut(#Popup, #Save, #PB_Shortcut_Control | #PB_Shortcut_S, #Win)
+RadSetMenuItemShortcut(#Popup, #Save, #RadShortcut_Primary | #PB_Shortcut_S, #Win)
 RadSetMenuItemShortcut(#Popup, #Rename, #PB_Shortcut_F2, #Win)
 RadDisableMenuItem(#Popup, #Duplicate, #True)
 RadDisableMenuItem(#Popup, #Paste, #True)
@@ -147,8 +147,8 @@ Next
 
 ;--- Menú sin imágenes ----------------------------------------------------------------------
 RadCreatePopupMenu(#Plain)
-RadMenuItem(#Cut, "Cortar" + #TAB$ + "Ctrl+X")
-RadMenuItem(#Copy, "Copiar" + #TAB$ + "Ctrl+C")
+RadMenuItem(#Cut, "Cortar" + #TAB$ + RadMenuShortcutText(#RadShortcut_Primary | #PB_Shortcut_X))
+RadMenuItem(#Copy, "Copiar" + #TAB$ + RadMenuShortcutText(#RadShortcut_Primary | #PB_Shortcut_C))
 RadMenuBar()
 RadMenuItem(#About, "Acerca de…")
 

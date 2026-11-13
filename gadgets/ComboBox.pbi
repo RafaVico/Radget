@@ -286,7 +286,7 @@ Procedure ComboOpen(*g.RadComboBox)
   sx   = GadgetX(*g\Gadget, #PB_Gadget_ScreenCoordinate)
   sy   = GadgetY(*g\Gadget, #PB_Gadget_ScreenCoordinate) + GadgetHeight(*g\Gadget) + 2
   If ExamineDesktops()
-    ScreenH = DesktopHeight(0) / DesktopResolutionY()
+    ScreenH = DesktopToLogical(DesktopHeight(0))
     If sy + h > ScreenH
       sy = GadgetY(*g\Gadget, #PB_Gadget_ScreenCoordinate) - h - 2
     EndIf

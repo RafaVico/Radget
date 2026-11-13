@@ -123,7 +123,7 @@ RadMenuItem(#Save, "Guardar", RadSymbolImage(#RadSymbol_Save))
 RadMenuItem(#SaveAs, "Guardar como…")
 RadMenuBar()
 RadMenuItem(#Quit, "Salir", RadSymbolImage(#RadSymbol_Close))
-RadSetMenuItemShortcut(#Menu, #Open, #PB_Shortcut_Control | #PB_Shortcut_O)
+RadSetMenuItemShortcut(#Menu, #Open, #RadShortcut_Primary | #PB_Shortcut_O)
 
 BuildPopup(#Popup, 0)
 BuildPopup(#PopupNative, #RadMenu_Native)

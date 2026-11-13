@@ -496,6 +496,13 @@ DeclareModule Radget
   #RadMenu_TintIcons = $08000000  ; flag de creación: iconos del color del texto (siguen al tema)
   #RadMenu_NoClient  = $04000000  ; barra sin contenedor debajo: el programa coloca sus gadgets
                                   ; bajo la barra con RadMenuHeight() (p. ej. con una vista 3D)
+  ; Modificador principal de los atajos: Cmd en macOS, Ctrl en Windows y Linux.
+  ; RadSetMenuItemShortcut(#Menu, #Guardar, #RadShortcut_Primary | #PB_Shortcut_S)
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    #RadShortcut_Primary = #PB_Shortcut_Command
+  CompilerElse
+    #RadShortcut_Primary = #PB_Shortcut_Control
+  CompilerEndIf
   Declare.i RadCreateMenu(Menu, WinID, Flags = 0)
   Declare.i RadCreateImageMenu(Menu, WinID, Flags = 0)
   Declare.i RadCreatePopupMenu(Menu, Flags = 0)

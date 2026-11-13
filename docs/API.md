@@ -1370,6 +1370,7 @@ Flags propios de creación:
 | `RadSetMenuItemGroup(#Menu, ID, Grupo)` / `RadGetMenuItemGroup` | Opciones excluyentes (`0` = ninguno). Al elegir una (ratón, teclado o atajo), Radget la marca y desmarca las demás de su grupo. `RadSetMenuItemState(..., 1)` también desmarca las demás. |
 | `RadSetMenuItemShortcut(#Menu, ID, Atajo [, Ventana])` / `RadGetMenuItemShortcut` | Escribe el texto del atajo (`"Ctrl+Mayús+S"`; en macOS `"⇧⌘S"`) y hace el `AddKeyboardShortcut` en la ventana de la barra. En un menú emergente, en la ventana indicada; sin ella, solo se escribe el texto. `0` quita el atajo. El atajo manda el mismo `EventMenu()` que el elemento. |
 | `RadMenuShortcutText(Atajo)` | Texto de un atajo `#PB_Shortcut_*`. |
+| `#RadShortcut_Primary` | Modificador principal de los atajos: `#PB_Shortcut_Command` en macOS y `#PB_Shortcut_Control` en Windows y Linux. Evita el `CompilerIf` en cada programa: `RadSetMenuItemShortcut(#Menu, #Guardar, #RadShortcut_Primary \| #PB_Shortcut_S)` es Cmd+S en el Mac y Ctrl+S en los demás. También vale con `AddKeyboardShortcut`. |
 | `RadSetMenuKeyNames(Ctrl$, Mayús$, Alt$ [, Cmd$])` | Nombres de los modificadores (por defecto `Ctrl`, `Mayús`, `Alt`). |
 | `RadCountMenuEntries(#Menu)`, `RadGetMenuEntryInfo(#Menu, Índice)` | Recorren el modelo: `"Nivel\|Tipo\|ID\|Texto\|Atajo\|Estado\|Deshabilitado\|Grupo"` (Tipo: `Title`, `Item`, `Bar`, `Sub`; en un `Sub`, el ID es su número o -1). |
 

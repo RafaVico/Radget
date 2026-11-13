@@ -124,13 +124,13 @@ RadMenuTitle("A&yuda")
 RadMenuItem(#About, "Acerca de Radget", RadSymbolImage(#RadSymbol_Info))
 
 ; atajos: texto y AddKeyboardShortcut en una sola llamada
-RadSetMenuItemShortcut(#Menu, #New,    #PB_Shortcut_Control | #PB_Shortcut_N)
-RadSetMenuItemShortcut(#Menu, #Open,   #PB_Shortcut_Control | #PB_Shortcut_O)
-RadSetMenuItemShortcut(#Menu, #Save,   #PB_Shortcut_Control | #PB_Shortcut_S)
-RadSetMenuItemShortcut(#Menu, #SaveAs, #PB_Shortcut_Control | #PB_Shortcut_Shift | #PB_Shortcut_S)
-RadSetMenuItemShortcut(#Menu, #Quit,   #PB_Shortcut_Control | #PB_Shortcut_Q)
-RadSetMenuItemShortcut(#Menu, #Undo,   #PB_Shortcut_Control | #PB_Shortcut_Z)
-RadSetMenuItemShortcut(#Menu, #Redo,   #PB_Shortcut_Control | #PB_Shortcut_Y)
+RadSetMenuItemShortcut(#Menu, #New,    #RadShortcut_Primary | #PB_Shortcut_N)
+RadSetMenuItemShortcut(#Menu, #Open,   #RadShortcut_Primary | #PB_Shortcut_O)
+RadSetMenuItemShortcut(#Menu, #Save,   #RadShortcut_Primary | #PB_Shortcut_S)
+RadSetMenuItemShortcut(#Menu, #SaveAs, #RadShortcut_Primary | #PB_Shortcut_Shift | #PB_Shortcut_S)
+RadSetMenuItemShortcut(#Menu, #Quit,   #RadShortcut_Primary | #PB_Shortcut_Q)
+RadSetMenuItemShortcut(#Menu, #Undo,   #RadShortcut_Primary | #PB_Shortcut_Z)
+RadSetMenuItemShortcut(#Menu, #Redo,   #RadShortcut_Primary | #PB_Shortcut_Y)
 RadSetMenuItemShortcut(#Menu, #About,  #PB_Shortcut_F1)
 
 ; grupos de opciones excluyentes
@@ -150,8 +150,8 @@ RadMenuItem(#Paste, "Pegar", RadSymbolImage(#RadSymbol_Paste))
 RadMenuBar()
 RadMenuItem(#Properties, "Propiedades…", RadSymbolImage(#RadSymbol_Settings))
 ; en un emergente el atajo solo se escribe (no tiene ventana propia)
-RadSetMenuItemShortcut(#Popup, #Copy, #PB_Shortcut_Control | #PB_Shortcut_C)
-RadSetMenuItemShortcut(#Popup, #Paste, #PB_Shortcut_Control | #PB_Shortcut_V)
+RadSetMenuItemShortcut(#Popup, #Copy, #RadShortcut_Primary | #PB_Shortcut_C)
+RadSetMenuItemShortcut(#Popup, #Paste, #RadShortcut_Primary | #PB_Shortcut_V)
 
 ;--- Gadgets ---------------------------------------------------------------------------
 RadButtonGadget(#BtnDisable, 10, 10, 200, 30, "Deshabilitar «Guardar»", #PB_Button_Toggle)
