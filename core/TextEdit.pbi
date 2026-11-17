@@ -517,12 +517,145 @@ Procedure EditFocus(*g.RadGadget, *e.RadEdit, State)
   Redraw(*g)
 EndProcedure
 
+;--- Teclas muertas (macOS) -----------------------------------------------------------
+; El canvas de macOS no compone las teclas muertas (´ ¨ ` ^ ~): con la tecla muerta
+; solo llega un KeyDown con Key = 0 y ningún Input, y la letra siguiente llega sola.
+; Radget pregunta a macOS qué carácter era (CocoaMessage y UCKeyTranslate: las únicas
+; APIs del motor de edición, aceptadas el 17/11/2026) y lo combina con el siguiente carácter escrito.
+; Orden de los eventos en macOS: Input y después KeyDown de la misma tecla; la ñ
+; también da Key = 0, pero con su Input antes (EditInputSeen).
+Global EditDeadChar.i              ; tecla muerta pendiente (0 = ninguna)
+Global *EditDeadGadget.RadGadget   ; gadget donde se pulsó
+Global EditInputSeen.i             ; ha llegado un Input desde el último KeyDown
+
+; Carácter compuesto de una tecla muerta y una letra (0 si no se combinan)
+Procedure.i EditDeadCompose(Dead, c)
+  Protected Base$, Out$, p
+  Select Dead
+    Case $B4, $301               ; ´ agudo
+      Base$ = "aeiouyAEIOUYcCnNsSzZ" : Out$ = "áéíóúýÁÉÍÓÚÝćĆńŃśŚźŹ"
+    Case $60, $300               ; ` grave
+      Base$ = "aeiouAEIOU" : Out$ = "àèìòùÀÈÌÒÙ"
+    Case $5E, $2C6, $302         ; ^ circunflejo
+      Base$ = "aeiouAEIOU" : Out$ = "âêîôûÂÊÎÔÛ"
+    Case $A8, $308               ; ¨ diéresis
+      Base$ = "aeiouyAEIOUY" : Out$ = "äëïöüÿÄËÏÖÜŸ"
+    Case $7E, $2DC, $303         ; ~ tilde de la ñ
+      Base$ = "anoANO" : Out$ = "ãñõÃÑÕ"
+    Case $B8, $327               ; ¸ cedilla
+      Base$ = "cC" : Out$ = "çÇ"
+    Default
+      ProcedureReturn 0
+  EndSelect
+  If c < 32 : ProcedureReturn 0 : EndIf
+  p = FindString(Base$, Chr(c))
+  If p : ProcedureReturn Asc(Mid(Out$, p, 1)) : EndIf
+  ProcedureReturn 0
+EndProcedure
+
+; Toma (y quita) la tecla muerta pendiente de *g; 0 si no hay
+Procedure.i EditDeadTake(*g.RadGadget)
+  Protected Dead = EditDeadChar
+  If *EditDeadGadget <> *g : Dead = 0 : EndIf
+  EditDeadChar = 0 : *EditDeadGadget = 0
+  ProcedureReturn Dead
+EndProcedure
+
+CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+  ; El evento actual de macOS sí es la pulsación de la tecla muerta (con su keyCode),
+  ; pero "characters" y "charactersIgnoringModifiers" vienen vacíos (comprobado el
+  ; 17/11/2026). El carácter se pide a la distribución de teclado activa con
+  ; UCKeyTranslate y la opción "sin teclas muertas", que devuelve el acento suelto.
+  ; Las funciones de Carbon se buscan al ejecutar (dlsym): desde macOS 11 los
+  ; frameworks no están en el disco y el enlazador no encuentra Carbon por su ruta.
+  ImportC ""
+    CFDataGetBytePtr(LayoutData)
+    CFRelease(Ref)
+    dlsym(Handle, Name.p-utf8)
+  EndImport
+  PrototypeC.i ProtoTISCopyLayout()
+  PrototypeC.i ProtoTISGetProperty(Source, PropertyKey)
+  PrototypeC.l ProtoUCKeyTranslate(*Layout, VirtualKeyCode.u, KeyAction.u, ModifierKeyState.l, KeyboardType.l, Options.l, *DeadKeyState, MaxLength.i, *ActualLength, *Chars)
+  PrototypeC.a ProtoLMGetKbdType()
+  Global TISCopyLayout.ProtoTISCopyLayout, TISGetProperty.ProtoTISGetProperty
+  Global UCKeyTranslateFn.ProtoUCKeyTranslate, LMGetKbdTypeFn.ProtoLMGetKbdType
+  Global EditMacReady.i              ; 0 = sin buscar, 1 = listas, -1 = no disponibles
+
+  Global EditLayoutKey.i             ; kTISPropertyUnicodeKeyLayoutData
+
+  ; Carácter de la tecla muerta del evento de teclado actual (0 si no es una)
+  Procedure.i EditMacDeadKey()
+    Protected Ev, Chars, KeyCode, Flags, Mods, Source, LayoutData, *Layout, *k, Result
+    Protected DeadState.l, Length.i
+    Protected Dim Buf.u(7)
+    Ev = CocoaMessage(0, CocoaMessage(0, 0, "NSApplication sharedApplication"), "currentEvent")
+    If Ev = 0 : ProcedureReturn 0 : EndIf
+    If CocoaMessage(0, Ev, "type") <> 10 : ProcedureReturn 0 : EndIf      ; NSEventTypeKeyDown
+    Chars = CocoaMessage(0, Ev, "characters")
+    If Chars And CocoaMessage(0, Chars, "length") > 0 : ProcedureReturn 0 : EndIf
+    KeyCode = CocoaMessage(0, Ev, "keyCode") & $FFFF
+    Flags   = CocoaMessage(0, Ev, "modifierFlags")
+    If Flags & (1 << 16) : Mods | $0400 : EndIf    ; bloqueo de mayúsculas
+    If Flags & (1 << 17) : Mods | $0200 : EndIf    ; Mayús
+    If Flags & (1 << 19) : Mods | $0800 : EndIf    ; Opción
+    If EditMacReady = 0                              ; -2 = RTLD_DEFAULT
+      EditMacReady = -1
+      TISCopyLayout    = dlsym(-2, "TISCopyCurrentKeyboardLayoutInputSource")
+      TISGetProperty   = dlsym(-2, "TISGetInputSourceProperty")
+      UCKeyTranslateFn = dlsym(-2, "UCKeyTranslate")
+      LMGetKbdTypeFn   = dlsym(-2, "LMGetKbdType")
+      *k = dlsym(-2, "kTISPropertyUnicodeKeyLayoutData")
+      If *k : EditLayoutKey = PeekI(*k) : EndIf
+      If TISCopyLayout And TISGetProperty And UCKeyTranslateFn And LMGetKbdTypeFn And EditLayoutKey
+        EditMacReady = 1
+      EndIf
+    EndIf
+    If EditMacReady <> 1 : ProcedureReturn 0 : EndIf
+    Source = TISCopyLayout()
+    If Source = 0 : ProcedureReturn 0 : EndIf
+    LayoutData = TISGetProperty(Source, EditLayoutKey)
+    If LayoutData
+      *Layout = CFDataGetBytePtr(LayoutData)
+      ; acción 0 = pulsar; opción 1 = kUCKeyTranslateNoDeadKeysMask
+      If *Layout And UCKeyTranslateFn(*Layout, KeyCode, 0, (Mods >> 8) & $FF, LMGetKbdTypeFn(), 1, @DeadState, 8, @Length, @Buf(0)) = 0 And Length > 0
+        Result = Buf(0)
+      EndIf
+    EndIf
+    CFRelease(Source)
+    ProcedureReturn Result
+  EndProcedure
+CompilerEndIf
+
+; Se llama con cada KeyDown de un campo de texto
+Procedure EditDeadKeyDown(*g.RadGadget, *e.RadEdit, Key)
+  Protected Seen = EditInputSeen, Dead, Old
+  EditInputSeen = #False
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    If Seen : ProcedureReturn : EndIf                ; tecla con texto (también la ñ)
+    Select Key
+      Case 0
+        Dead = EditMacDeadKey()
+        If Dead
+          Old = EditDeadTake(*g)
+          If Old : EditReplace(*g, *e, Chr(Old), #EditKind_Typing) : EndIf   ; dos seguidas: la primera se escribe
+          EditDeadChar = Dead : *EditDeadGadget = *g
+        EndIf
+      Case #PB_Shortcut_Shift, #PB_Shortcut_Control, #PB_Shortcut_Alt, #PB_Shortcut_Command
+        ; los modificadores solos no anulan la tecla muerta (Mayús para la mayúscula)
+      Default
+        EditDeadTake(*g)                             ; flechas, borrar...: se anula
+    EndSelect
+  CompilerEndIf
+EndProcedure
+
 ; Devuelve #True si ha procesado la tecla
 Procedure.i EditKeyDown(*g.RadGadget, *e.RadEdit)
   Protected Key  = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
   Protected Mods = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Modifiers)
   Protected Shift = Bool(Mods & #PB_Canvas_Shift), Ctrl = Bool(Mods & #EditCtrlMask)
   Protected Pos
+
+  EditDeadKeyDown(*g, *e, Key)
 
   Select Key
     Case #PB_Shortcut_Left
@@ -595,12 +728,26 @@ EndProcedure
 Procedure EditInput(*g.RadGadget, *e.RadEdit)
   Protected c    = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Input)
   Protected Mods = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Modifiers)
+  Protected Dead, Composed, Text$
+  EditInputSeen = #True
+  Dead = EditDeadTake(*g)                  ; tecla muerta pendiente (macOS)
   ; Ctrl+letra son atajos, no texto (Ctrl+Alt = AltGr en Windows, sí es texto)
   If (Mods & #EditCtrlMask) And (Mods & #PB_Canvas_Alt) = 0
     ProcedureReturn
   EndIf
   If c >= 32 And c <> 127
-    EditReplace(*g, *e, Chr(c), #EditKind_Typing)
+    Text$ = Chr(c)
+    If Dead
+      Composed = EditDeadCompose(Dead, c)
+      If Composed
+        Text$ = Chr(Composed)                ; ´ + a = á
+      ElseIf c = 32
+        Text$ = Chr(Dead)                    ; ´ + espacio = ´
+      Else
+        Text$ = Chr(Dead) + Chr(c)           ; ´ + x = ´x
+      EndIf
+    EndIf
+    EditReplace(*g, *e, Text$, #EditKind_Typing)
   EndIf
 EndProcedure
 

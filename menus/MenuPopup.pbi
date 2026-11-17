@@ -1209,7 +1209,8 @@ Procedure MenuGadgetPopupEvent()
       Mods = GetGadgetAttribute(G, #PB_Canvas_Modifiers)
       If Key = #PB_Shortcut_F10 And (Mods & #PB_Canvas_Shift) : Show = #True : EndIf
       CompilerIf Defined(PB_Shortcut_Apps, #PB_Constant)
-        If Key = #PB_Shortcut_Apps : Show = #True : EndIf
+        ; en macOS #PB_Shortcut_Apps vale 0, el mismo Key que las teclas muertas y la ñ
+        If Key = #PB_Shortcut_Apps And Key <> 0 : Show = #True : EndIf
       CompilerEndIf
       If Show
         ; con el teclado: junto a la esquina del gadget
