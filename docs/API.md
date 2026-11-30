@@ -1261,6 +1261,7 @@ Flags de los vectores: `#RadProperty_Lockable` añade el candado para bloquear l
 | `RadPropertyEventItem(#G)` | Índice de la última fila que ha cambiado el usuario. |
 | `RadGetPropertyVector(#G, Index, Component)` | Componente `#RadProperty_X`, `_Y`, `_Z` o `_W` de un vector (0 si no existe). |
 | `RadSetPropertyVector2(#G, Index, x.d, y.d)` / `…Vector3(…, z.d)` / `…Vector4(…, z.d, w.d)` | Cambia un vector. Se ignora si la fila tiene otro número de componentes. |
+| `RadSetPropertyTexts(Ninguno$, NoEncontrado$, Carpeta$ [, TodosLosArchivos$])` | Textos propios del inspector (por defecto en español): información de un recurso sin ruta (`"Ninguno"`), con una ruta que no existe (`"No encontrado"`) o que es una carpeta (`"Carpeta"`), y patrón por defecto de los selectores de archivo (`"Todos los archivos (*)\|*"`). Un texto vacío deja el actual. Afecta a todos los inspectores, también a las filas ya creadas. |
 | `RadSetPropertyVectorNames(#G, Index, Names$)` | Nombres de los componentes, separados por `\|`: `"X\|Y\|W\|H"`, `"U\|V"`… |
 | `RadSetPropertyVectorLock(#G, Index, State)` / `RadGetPropertyVectorLock(#G, Index)` | Bloquea o consulta las proporciones de un vector (aunque no tenga candado). |
 | `RadSetPropertyResourceImage(#G, Index, Image)` | Vista previa propia para un recurso (se guarda una copia). `#PB_Default` vuelve a la automática; cambiar la ruta, también. |
@@ -1372,6 +1373,7 @@ Flags propios de creación:
 | `RadMenuShortcutText(Atajo)` | Texto de un atajo `#PB_Shortcut_*`. |
 | `#RadShortcut_Primary` | Modificador principal de los atajos: `#PB_Shortcut_Command` en macOS y `#PB_Shortcut_Control` en Windows y Linux. Evita el `CompilerIf` en cada programa: `RadSetMenuItemShortcut(#Menu, #Guardar, #RadShortcut_Primary \| #PB_Shortcut_S)` es Cmd+S en el Mac y Ctrl+S en los demás. También vale con `AddKeyboardShortcut`. |
 | `RadSetMenuKeyNames(Ctrl$, Mayús$, Alt$ [, Cmd$])` | Nombres de los modificadores (por defecto `Ctrl`, `Mayús`, `Alt`). |
+| `RadSetMenuKeyName(Tecla, Nombre$)` | Nombre de una tecla `#PB_Shortcut_*` en el texto de los atajos (por defecto en español: `Intro`, `Espacio`, `Retroceso`, `Supr`, `Inicio`, `Fin`, `RePág`, `AvPág`, `Izquierda`, `Derecha`, `Arriba`, `Abajo`). `""` vuelve al nombre por defecto. Llamarla antes de poner los atajos: no cambia los ya escritos. |
 | `RadCountMenuEntries(#Menu)`, `RadGetMenuEntryInfo(#Menu, Índice)` | Recorren el modelo: `"Nivel\|Tipo\|ID\|Texto\|Atajo\|Estado\|Deshabilitado\|Grupo"` (Tipo: `Title`, `Item`, `Bar`, `Sub`; en un `Sub`, el ID es su número o -1). |
 
 #### Cambiar un menú ya creado

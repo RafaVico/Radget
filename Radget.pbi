@@ -484,6 +484,7 @@ DeclareModule Radget
   Declare   RadSetPropertyLabelWidth(Gadget, Width)
   Declare   RadSetPropertyRowHeight(Gadget, Height)
   Declare   RadSetPropertySeparatorColor(Gadget, FrontColor, BackColor)
+  Declare   RadSetPropertyTexts(None$, NotFound$, Folder$, AllFiles$ = "")
 
   ;--- Menús (fase 9): ver menus/Menu.pbi ---------------------------------------
   ; Mismas funciones que los menús de PureBasic, con el prefijo Rad, los mismos
@@ -534,6 +535,7 @@ DeclareModule Radget
   Declare.i RadGetMenuItemShortcut(Menu, ItemID)
   Declare.s RadMenuShortcutText(Shortcut)                     ; "Ctrl+Mayús+S"
   Declare   RadSetMenuKeyNames(Control$, Shift$, Alt$, Command$ = "")
+  Declare   RadSetMenuKeyName(Key, Name$)                     ; "Supr" -> "Del"...
   Declare.i RadCountMenuEntries(Menu)
   Declare.s RadGetMenuEntryInfo(Menu, Index)                  ; "Nivel|Tipo|ID|Texto|Atajo|Estado|Deshabilitado|Grupo"
   Declare   RadSetMenuItemIcon(Menu, ItemID, Image, Flags = #RadIcon_Tint, Color = #PB_Default)

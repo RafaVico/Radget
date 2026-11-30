@@ -30,7 +30,8 @@
 ;   RadSetMenuItemShortcut(#Menu, ID, Atajo [, Ventana]): escribe el texto del
 ;     atajo (tras #TAB$) y hace el AddKeyboardShortcut en la ventana del menú
 ;     (en un menú emergente, en la ventana indicada). 0 quita el atajo.
-;   RadMenuShortcutText(Atajo), RadSetMenuKeyNames(Ctrl$, Mayús$, Alt$, Cmd$)
+;   RadMenuShortcutText(Atajo), RadSetMenuKeyNames(Ctrl$, Mayús$, Alt$, Cmd$),
+;   RadSetMenuKeyName(Tecla, Nombre$) (Intro, Supr, Inicio... por defecto en español)
 ;   Cambiar un menú ya creado (archivos recientes, listas que cambian):
 ;     RadOpenSubMenu(Texto$, Imagen, IDSubmenú): el tercer parámetro (opcional)
 ;       da un número al submenú para poder cambiarlo después (no manda eventos;
@@ -757,6 +758,23 @@ Procedure RadSetMenuKeyNames(Control$, Shift$, Alt$, Command$ = "")
   MenuKeyShift$ = Shift$
   MenuKeyAlt$   = Alt$
   If Command$ <> "" : MenuKeyCmd$ = Command$ : EndIf
+EndProcedure
+
+; Nombre de una tecla en el texto de los atajos: RadSetMenuKeyName(#PB_Shortcut_Delete, "Del").
+; Nombre$ = "" vuelve al nombre por defecto. No cambia los atajos ya escritos en los menús.
+Procedure RadSetMenuKeyName(Key, Name$)
+  Protected NewMap Keep.s(), k$ = Str(Key)
+  MenuInitKeyNames()
+  If Name$ <> "" : MenuKeyNames(k$) = Name$ : ProcedureReturn : EndIf
+  CopyMap(MenuKeyNames(), Keep())
+  ClearMap(MenuKeyNames())
+  MenuInitKeyNames()                                ; nombres por defecto
+  If FindMapElement(MenuKeyNames(), k$)
+    Keep(k$) = MenuKeyNames()
+  ElseIf FindMapElement(Keep(), k$)
+    DeleteMapElement(Keep())
+  EndIf
+  CopyMap(Keep(), MenuKeyNames())
 EndProcedure
 
 ; Texto de un atajo (#PB_Shortcut_*): "Ctrl+Mayús+S" (en macOS "⇧⌘S")

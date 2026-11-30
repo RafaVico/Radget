@@ -22,6 +22,8 @@
 ;     #RadSeparator_Box (cada grupo es una caja con esquinas redondeadas). Siempre
 ;     se pliegan (clic, Espacio o Intro; Izquierda/Derecha), con animación.
 ;   - Las filas de información crecen en alto si su texto no cabe en el ancho.
+;   - Textos propios (por defecto en español) con RadSetPropertyTexts(Ninguno$,
+;     NoEncontrado$, Carpeta$, TodosLosArchivos$).
 ;
 ; Estructura: un RadScrollAreaGadget; dentro, un contenedor por grupo (la
 ; cabecera y sus filas). Plegar es reducir el alto del contenedor, que recorta sus
@@ -112,7 +114,11 @@ Global NewMap PropBoldFonts.i()
 Global PropMeasureImage.i
 Global PropDropBound.i              ; manejador de archivos soltados ya enlazado
 #PropThumbPx = 128                  ; tamaño máximo de la miniatura guardada (nítida con DPI)
-#PropAllFiles$ = "Todos los archivos (*)|*"
+; Textos propios del inspector (por defecto en español): RadSetPropertyTexts()
+Global PropAllFiles$   = "Todos los archivos (*)|*"
+Global PropTextNone$     = "Ninguno"
+Global PropTextNotFound$ = "No encontrado"
+Global PropTextFolder$   = "Carpeta"
 
 ; las miniaturas de los recursos leen PNG y JPEG (decodificadores de PureBasic)
 UsePNGImageDecoder()
@@ -699,13 +705,13 @@ Procedure PropUpdateResource(*r.RadPropRow)
   Protected Size.q, Image, Info$
   PropFreeThumb(*r)
   If *r\Text$ = ""
-    Info$ = "Ninguno"
+    Info$ = PropTextNone$
   Else
     Size = FileSize(*r\Text$)
     If Size = -1
-      Info$ = "No encontrado"
+      Info$ = PropTextNotFound$
     ElseIf Size = -2
-      Info$ = "Carpeta"
+      Info$ = PropTextFolder$
     Else
       Image = LoadImage(#PB_Any, *r\Text$)
       If Image
@@ -1640,7 +1646,7 @@ Procedure.i RadAddPropertyFile(Gadget, Label$, Path$, Pattern$ = "", Flags = 0)
   If *d = 0 : ProcedureReturn -1 : EndIf
   *r = PropNewRow(#RadProperty_File, Label$)
   If *r = 0 : ProcedureReturn -1 : EndIf
-  If Pattern$ = "" : Pattern$ = #PropAllFiles$ : EndIf
+  If Pattern$ = "" : Pattern$ = PropAllFiles$ : EndIf
   *r\Text$ = Path$ : *r\Pattern$ = Pattern$ : *r\Flags = Flags
   ProcedureReturn PropAdd(*d, *r)
 EndProcedure
@@ -1664,7 +1670,7 @@ Procedure.i RadAddPropertyResource(Gadget, Label$, Path$, Pattern$ = "")
   *r\Pattern$ = Pattern$
   *r\Text$ = Path$
   PropUpdateResource(*r)
-  If Pattern$ = "" : *r\Pattern$ = #PropAllFiles$ : EndIf
+  If Pattern$ = "" : *r\Pattern$ = PropAllFiles$ : EndIf
   ProcedureReturn PropAdd(*d, *r)
 EndProcedure
 
@@ -1974,5 +1980,38 @@ Procedure RadSetPropertySeparatorColor(Gadget, FrontColor, BackColor)
   For i = 0 To *d\Count - 1
     *r = *d\Rows(i)
     If *r\Type = #RadProperty_Separator And *r\LabelG : RedrawLater(GetRad(*r\LabelG)) : EndIf
+  Next
+EndProcedure
+
+; Textos propios del inspector: información de los recursos sin ruta, con una ruta
+; que no existe o que es una carpeta, y patrón por defecto de los selectores de
+; archivo ("Descripción|*"). Un texto vacío deja el actual. Afecta también a las
+; filas ya creadas.
+Procedure RadSetPropertyTexts(None$, NotFound$, Folder$, AllFiles$ = "")
+  Protected *d.RadPropData, *r.RadPropRow, i, New$
+  Protected OldNone$ = PropTextNone$, OldNotFound$ = PropTextNotFound$
+  Protected OldFolder$ = PropTextFolder$, OldAll$ = PropAllFiles$
+  If None$ <> ""     : PropTextNone$ = None$ : EndIf
+  If NotFound$ <> "" : PropTextNotFound$ = NotFound$ : EndIf
+  If Folder$ <> ""   : PropTextFolder$ = Folder$ : EndIf
+  If AllFiles$ <> "" : PropAllFiles$ = AllFiles$ : EndIf
+  ForEach PropDatas()
+    *d = PropDatas()
+    For i = 0 To *d\Count - 1
+      *r = *d\Rows(i)
+      If *r = 0 : Continue : EndIf
+      If *r\Pattern$ = OldAll$ : *r\Pattern$ = PropAllFiles$ : EndIf
+      If *r\Type = #RadProperty_Resource
+        New$ = ""
+        If *r\Info$ = OldNone$         : New$ = PropTextNone$
+        ElseIf *r\Info$ = OldNotFound$ : New$ = PropTextNotFound$
+        ElseIf *r\Info$ = OldFolder$   : New$ = PropTextFolder$
+        EndIf
+        If New$ <> ""
+          *r\Info$ = New$
+          If *r\Extra : RadSetGadgetText(*r\Extra, New$) : EndIf
+        EndIf
+      EndIf
+    Next
   Next
 EndProcedure
