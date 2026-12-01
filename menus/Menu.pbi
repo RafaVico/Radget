@@ -518,11 +518,59 @@ Procedure.i RadMenuTitle(Title$)
   ProcedureReturn #True
 EndProcedure
 
+; macOS: la barra nativa toma el texto tras #TAB$ como atajo de verdad
+; (PureBasic lo convierte en el equivalente de teclado del elemento) y solo lo
+; entiende escrito como "Shift+Cmd+S". Con los símbolos (⇧⌘S) o con nombres
+; traducidos enseña solo el primer carácter. Devuelve "" si la tecla no se
+; puede escribir así (entonces el atajo va con AddKeyboardShortcut y no se ve).
+CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+Procedure.s MenuMacKey(Shortcut)
+  Protected Key, Name$, Text$
+  If Shortcut = 0 : ProcedureReturn "" : EndIf
+  Key = Shortcut & ~(#PB_Shortcut_Shift | #PB_Shortcut_Control | #PB_Shortcut_Alt | #PB_Shortcut_Command)
+  MenuInitKeyNames()
+  If FindMapElement(MenuKeyNames(), Str(Key)) : Name$ = MenuKeyNames() : EndIf
+  If Len(Name$) = 1
+    If Asc(Name$) < 33 Or Asc(Name$) > 126 Or Name$ = "+" : ProcedureReturn "" : EndIf
+  ElseIf Left(Name$, 1) <> "F" Or Val(Mid(Name$, 2)) < 1 Or Str(Val(Mid(Name$, 2))) <> Mid(Name$, 2)
+    ProcedureReturn ""            ; solo letras, números, signos y F1, F2...
+  EndIf
+  If Shortcut & #PB_Shortcut_Control : Text$ + "Ctrl+" : EndIf
+  If Shortcut & #PB_Shortcut_Alt     : Text$ + "Alt+" : EndIf
+  If Shortcut & #PB_Shortcut_Shift   : Text$ + "Shift+" : EndIf
+  If Shortcut & #PB_Shortcut_Command : Text$ + "Cmd+" : EndIf
+  ProcedureReturn Text$ + Name$
+EndProcedure
+CompilerEndIf
+
+; ¿El atajo lo atiende el propio menú nativo? (macOS, si se puede escribir)
+Procedure.i MenuNativeKey(*m.RadMenu, Shortcut)
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    If *m\Native And *m\Popup = #False And MenuMacKey(Shortcut) <> "" : ProcedureReturn #True : EndIf
+  CompilerEndIf
+  ProcedureReturn #False
+EndProcedure
+
+; Texto de un elemento para el menú nativo. En macOS solo lleva atajo si es uno
+; puesto con RadSetMenuItemShortcut (un atajo escrito en el texto sería también
+; de verdad y les quitaría las teclas a los campos de texto).
+Procedure.s MenuNativeText(*m.RadMenu, *e.RadMenuEntry)
+  CompilerIf #PB_Compiler_OS = #PB_OS_MacOS
+    Protected k$
+    If *m\Popup = #False
+      If *e\Shortcut : k$ = MenuMacKey(*e\Shortcut) : EndIf
+      If k$ <> "" : ProcedureReturn *e\Text$ + #TAB$ + k$ : EndIf
+      ProcedureReturn *e\Text$
+    EndIf
+  CompilerEndIf
+  ProcedureReturn MenuFullText(*e)
+EndProcedure
+
 Procedure.i RadMenuItem(MenuItemID, Text$, Image = 0)
   Protected *m.RadMenu = *BuildMenu, *e.RadMenuEntry
   If *m = 0 : ProcedureReturn MenuItem(MenuItemID, Text$, MenuImageID(Image)) : EndIf
   *e = MenuAddEntry(*m, #MenuKind_Item, MenuItemID, Text$, Image)
-  If *m\Native And *m\Editing = #False : ProcedureReturn MenuItem(MenuItemID, Text$, *e\ImageID) : EndIf
+  If *m\Native And *m\Editing = #False : ProcedureReturn MenuItem(MenuItemID, MenuNativeText(*m, *e), *e\ImageID) : EndIf
   ProcedureReturn #True
 EndProcedure
 
@@ -589,9 +637,9 @@ Procedure RadSetMenuItemText(Menu, ItemID, Text$)
   ForEach *m\Entries()
     If *m\Entries()\Kind = #MenuKind_Item And *m\Entries()\ID = ItemID
       MenuSetText(@*m\Entries(), Text$)
+      If *m\Native : SetMenuItemText(*m\NativeNo, ItemID, MenuNativeText(*m, @*m\Entries())) : EndIf
     EndIf
   Next
-  If *m\Native : SetMenuItemText(*m\NativeNo, ItemID, Text$) : EndIf
   MenuPopupRefresh(*m)
 EndProcedure
 
@@ -824,12 +872,14 @@ Procedure RadSetMenuItemShortcut(Menu, ItemID, Shortcut, Window = -1)
         \Shortcut = Shortcut
         \ShortcutWindow = -1
         \Key$ = Key$
-        If Shortcut And w <> -1 And Done = #False
+        ; en macOS, si lo atiende el menú nativo, no se pone también en la
+        ; ventana (llegaría dos veces)
+        If Shortcut And w <> -1 And Done = #False And MenuNativeKey(*m, Shortcut) = #False
           AddKeyboardShortcut(w, Shortcut, ItemID)
           \ShortcutWindow = w
           Done = #True
         EndIf
-        If *m\Native : SetMenuItemText(*m\NativeNo, ItemID, MenuFullText(@*m\Entries())) : EndIf
+        If *m\Native : SetMenuItemText(*m\NativeNo, ItemID, MenuNativeText(*m, @*m\Entries())) : EndIf
       EndWith
     EndIf
   Next
@@ -953,7 +1003,7 @@ Procedure MenuNativeRebuild(*m.RadMenu)
         Case #MenuKind_Title
           MenuTitle(\Text$) : Lvl = *m\BaseLevel
         Case #MenuKind_Item
-          MenuItem(\ID, MenuFullText(@*m\Entries()), \ImageID)
+          MenuItem(\ID, MenuNativeText(*m, @*m\Entries()), \ImageID)
           If \State : SetMenuItemState(*m\NativeNo, \ID, \State) : EndIf
           If \Disabled : DisableMenuItem(*m\NativeNo, \ID, #True) : EndIf
         Case #MenuKind_Bar

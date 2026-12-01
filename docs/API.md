@@ -1437,6 +1437,7 @@ Los dos se anclan a la ventana. `RadMenuHeight()` (`MenuHeight()` con las macros
 - Su alto depende del tema (fuente y `PaddingY`): al cambiar de tema, de fuente o de estilo, la barra cambia de alto y el contenedor se recoloca.
 - `RadHideMenu` oculta la barra y el contenedor sube a ocupar la ventana. `RadFreeMenu` quita la barra; el contenedor y sus gadgets se quedan.
 - Los clics en el fondo del contenedor llegan a la ventana como `#PB_Event_LeftClick` / `#PB_Event_RightClick`, igual que sin él.
+- **Atajos en la barra nativa de macOS:** PureBasic toma el texto tras `#TAB$` como atajo de verdad (el equivalente de teclado del elemento) y solo lo entiende escrito como `"Shift+Cmd+S"`; con símbolos o nombres traducidos enseña solo el primer carácter. Por eso Radget le pasa los atajos de `RadSetMenuItemShortcut` en ese formato (macOS los dibuja con sus símbolos) y no hace además el `AddKeyboardShortcut`, que los mandaría dos veces. Solo letras, números, signos y teclas F; otras teclas (Intro, Supr, flechas…) van con `AddKeyboardShortcut` y no se ven en el menú. Un atajo escrito a mano en el texto del elemento no se muestra en la barra nativa, porque sería también de verdad y les quitaría las teclas a los campos de texto.
 - En macOS la barra es la del sistema salvo con `#RadMenu_Radget`. Si Radget no conoce el número de la ventana (una ventana `#PB_Any` que no está activa ni pasada a `RadApplyThemeToWindow`), también se usa la nativa.
 
 ### Aspecto
