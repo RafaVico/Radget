@@ -104,6 +104,7 @@ Repeat
 Until Event = #PB_Event_CloseWindow
 
 ; IDE Options = PureBasic 6.50 (Windows - x64)
+; CursorPosition = 9
 ; Folding = -
 ; EnableXP
 ; DPIAware

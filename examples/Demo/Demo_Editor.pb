@@ -1126,6 +1126,7 @@ Until Quit
 
 
 ; IDE Options = PureBasic 6.50 (Windows - x64)
+; CursorPosition = 11
 ; Folding = -----
 ; EnableXP
 ; DPIAware

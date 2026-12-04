@@ -268,3 +268,9 @@ Repeat
       If EventWindow() = #Win : Break : EndIf
   EndSelect
 ForEver
+
+; IDE Options = PureBasic 6.50 (Windows - x64)
+; CursorPosition = 23
+; Folding = --
+; EnableXP
+; DPIAware

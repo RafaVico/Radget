@@ -352,6 +352,8 @@ Global DrawCount.i, DrawTimeMs.i
 ; bucle de eventos, así que se dibuja directamente.
 CompilerIf #PB_Compiler_OS = #PB_OS_Windows
   Global DrawBufImg.i, DrawBufW.i, DrawBufH.i
+  Global WinDrawBuffer.i = #True       ; #False: dibujar directamente en el canvas (solo para medir)
+  Global DrawUseBuffer.i               ; este dibujado va por la imagen intermedia
 
   Procedure.i DrawBufferEnsure(pw, ph)
     If DrawBufImg = 0 Or pw > DrawBufW Or ph > DrawBufH
@@ -367,7 +369,8 @@ CompilerEndIf
 ; Salidas de las pasadas: la imagen intermedia en Windows, el canvas en las demás
 Procedure.i DrawStart2D(*g.RadGadget)
   CompilerIf #PB_Compiler_OS = #PB_OS_Windows
-    ProcedureReturn StartDrawing(ImageOutput(DrawBufImg))
+    If DrawUseBuffer : ProcedureReturn StartDrawing(ImageOutput(DrawBufImg)) : EndIf
+    ProcedureReturn StartDrawing(CanvasOutput(*g\Gadget))
   CompilerElse
     ProcedureReturn StartDrawing(CanvasOutput(*g\Gadget))
   CompilerEndIf
@@ -375,7 +378,8 @@ EndProcedure
 
 Procedure.i DrawStartVector(*g.RadGadget)
   CompilerIf #PB_Compiler_OS = #PB_OS_Windows
-    ProcedureReturn StartVectorDrawing(ImageVectorOutput(DrawBufImg))
+    If DrawUseBuffer : ProcedureReturn StartVectorDrawing(ImageVectorOutput(DrawBufImg)) : EndIf
+    ProcedureReturn StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
   CompilerElse
     ProcedureReturn StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
   CompilerEndIf
@@ -384,7 +388,7 @@ EndProcedure
 ; Windows: copia la imagen intermedia al canvas (lo que sobra queda fuera)
 Procedure DrawPresent(*g.RadGadget)
   CompilerIf #PB_Compiler_OS = #PB_OS_Windows
-    If StartDrawing(CanvasOutput(*g\Gadget))
+    If DrawUseBuffer And StartDrawing(CanvasOutput(*g\Gadget))
       DrawImage(ImageID(DrawBufImg), 0, 0)
       StopDrawing()
     EndIf
@@ -402,7 +406,10 @@ Procedure DrawOne(*g.RadGadget)
     pw = DesktopScaledX(w) : ph = DesktopScaledY(h)
     If pw < 1 : pw = 1 : EndIf
     If ph < 1 : ph = 1 : EndIf
-    If DrawBufferEnsure(pw, ph) = 0 : ProcedureReturn : EndIf
+    ; los de una sola pasada no pueden verse a medias: directamente en el canvas
+    ; (medido: ProgressBar y ScrollBar 0,54 ms por dibujado frente a 0,73)
+    DrawUseBuffer = Bool(WinDrawBuffer And *g\ShapesOnly = #False)
+    If DrawUseBuffer And DrawBufferEnsure(pw, ph) = 0 : ProcedureReturn : EndIf
   CompilerEndIf
   Start = ElapsedMilliseconds()
   DrawCount + 1
@@ -418,9 +425,11 @@ Procedure DrawOne(*g.RadGadget)
   If *g\ShapesOnly
     If DrawStartVector(*g)
       CompilerIf #PB_Compiler_OS = #PB_OS_Windows
-        VectorSourceColor(ParentBack(*g) | $FF000000)
-        AddPathBox(0, 0, MinI(pw + 2, DrawBufW), MinI(ph + 2, DrawBufH))
-        FillPath()
+        If DrawUseBuffer
+          VectorSourceColor(ParentBack(*g) | $FF000000)
+          AddPathBox(0, 0, MinI(pw + 2, DrawBufW), MinI(ph + 2, DrawBufH))
+          FillPath()
+        EndIf
         *g\Scale = pw / w
       CompilerElse
         *g\Scale = VectorOutputWidth() / w
@@ -447,7 +456,7 @@ Procedure DrawOne(*g.RadGadget)
     CompilerIf #PB_Compiler_OS = #PB_OS_Windows
       ; la imagen es compartida: con escalas fraccionarias (125 %) la última fila y
       ; columna solo se cubren en parte y se mezclarían con lo del gadget anterior
-      Box(0, 0, MinI(pw + 2, DrawBufW), MinI(ph + 2, DrawBufH), ParentBack(*g) & $FFFFFF)
+      If DrawUseBuffer : Box(0, 0, MinI(pw + 2, DrawBufW), MinI(ph + 2, DrawBufH), ParentBack(*g) & $FFFFFF) : EndIf
       *g\Scale = pw / w
     CompilerElse
       *g\Scale = OutputWidth() / w
@@ -1528,10 +1537,11 @@ Procedure PopOpenList()
 EndProcedure
 
 ; Windows: el primer gadget creado queda delante de sus hermanos y un canvas
-; pinta encima de los que se le solapan. Las partes (barras, páginas, campo de
-; edición...) se crean después que su gadget y van encima de él, así que allí se
-; suben al frente y todos los canvas recortan a sus hermanos (WS_CLIPSIBLINGS).
-; En Linux y macOS el último creado ya queda delante: no hace nada.
+; pinta encima de los que se le solapan. Allí cada gadget Radget se sube al
+; frente al crearlo (y cada parte al unirla a su dueño), así queda delante el
+; último creado, como en Linux y macOS (también sobre una OpenWindowedScreen
+; creada antes), y todos los canvas recortan a sus hermanos (WS_CLIPSIBLINGS).
+; En Linux y macOS no hace nada.
 ; Única excepción a "sin APIs" en Windows (decisión del 04/12/2026).
 Procedure WinClipSiblings(Gadget)
   CompilerIf #PB_Compiler_OS = #PB_OS_Windows
@@ -1566,6 +1576,7 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
   EndIf
   If Gadget = #PB_Any : Number = Result : Else : Number = Gadget : EndIf
   WinClipSiblings(Number)
+  WinRaiseGadget(Number)             ; Windows: el último creado delante, como en Linux y macOS
 
   OrderCounter + 1
   *g\Gadget     = Number

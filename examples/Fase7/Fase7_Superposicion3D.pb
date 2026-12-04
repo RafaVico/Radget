@@ -265,3 +265,9 @@ Repeat
     RadSetGadgetText(#Fps, Str(Fps) + " fps · 2 objetos")
   EndIf
 Until Quit
+
+; IDE Options = PureBasic 6.50 (Windows - x64)
+; CursorPosition = 29
+; Folding = -
+; EnableXP
+; DPIAware

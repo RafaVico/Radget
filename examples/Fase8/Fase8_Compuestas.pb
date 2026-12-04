@@ -134,7 +134,7 @@ Repeat
   EndSelect
 ForEver
 
-; IDE Options = PureBasic 6.50 beta 4 (Linux - x64)
+; IDE Options = PureBasic 6.50 (Windows - x64)
 ; Folding = -
 ; EnableXP
 ; DPIAware

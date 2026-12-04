@@ -36,7 +36,7 @@ Enumeration Gadgets
   #Opt2
   #Opt3
   #G7
-  #Hidden
+  #BtnHidden          ; no #Hidden: en Windows es una constante del sistema
   #Disabled
   #Panel
   #P1
@@ -63,8 +63,8 @@ RadOptionGadget(#Opt2, 200, 42, 160, 24, "4 opción B")
 RadOptionGadget(#Opt3, 200, 68, 160, 24, "4 opción C")
 RadSetGadgetState(#Opt2, #True)
 RadCheckBoxGadget(#G7, 16, 110, 160, 24, "5 casilla")
-RadButtonGadget(#Hidden, 16, 150, 160, 30, "Oculto")
-RadHideGadget(#Hidden, #True)
+RadButtonGadget(#BtnHidden, 16, 150, 160, 30, "Oculto")
+RadHideGadget(#BtnHidden, #True)
 RadButtonGadget(#Disabled, 200, 150, 160, 30, "Deshabilitado")
 RadDisableGadget(#Disabled, #True)
 
@@ -98,10 +98,15 @@ Repeat
     Case #PB_Event_Gadget
       If RadEventType() = #RadEventType_Ignored : Continue : EndIf
       Select EventGadget()
-        Case #BtnShow : RadHideGadget(#Hidden, Bool(RadGetGadgetState(#BtnShow) = 0))
+        Case #BtnShow : RadHideGadget(#BtnHidden, Bool(RadGetGadgetState(#BtnShow) = 0))
         Case #BtnEnable : RadDisableGadget(#Disabled, Bool(RadGetGadgetState(#BtnEnable) = 0))
       EndSelect
     Case #PB_Event_CloseWindow
       Break
   EndSelect
 ForEver
+
+; IDE Options = PureBasic 6.50 (Windows - x64)
+; CursorPosition = 29
+; EnableXP
+; DPIAware

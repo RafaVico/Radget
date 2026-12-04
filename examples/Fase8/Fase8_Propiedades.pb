@@ -157,3 +157,9 @@ Repeat
       Break
   EndSelect
 ForEver
+
+; IDE Options = PureBasic 6.50 (Windows - x64)
+; CursorPosition = 13
+; Folding = -
+; EnableXP
+; DPIAware
