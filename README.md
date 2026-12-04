@@ -5,10 +5,10 @@ Gadgets personalizables para PureBasic, construidos sobre `CanvasGadget`.
 - Colores, bordes redondeados o rectos, temas claro, oscuro o personalizados.
 - Se usan igual que los gadgets estándar (mismos parámetros, flags y eventos).
 - Compatibles con DPI.
-- Sin librerías ni APIs externas: solo comandos de PureBasic.
+- Sin librerías externas: solo comandos de PureBasic, salvo unas pocas llamadas al sistema donde no hay otra forma (orden de apilado de los gadgets en Windows, teclas muertas en macOS).
 - Linux, Windows y macOS.
 
-**Estado:** fase 8 (inspector de propiedades) y fase 9 (menús: barra, emergentes y contextuales, probados en Linux; faltan Windows y macOS). Ver la hoja de ruta en el proyecto.
+**Estado:** versión **1.0**. Todos los gadgets, el inspector de propiedades y los menús, probados en Linux, Windows y macOS.
 
 | Radget | Equivale a |
 |---|---|
@@ -219,7 +219,7 @@ RadSetGadgetPopupMenu(#Lista, #MenuLista)                              ; clic de
 
 ### Encima de una vista 3D
 
-Los gadgets Radget se pueden poner encima de una vista 3D (`OpenWindowedScreen` con OGRE): se ven sin parpadeo y sin restar fotogramas (probado en Linux). Los gadgets nativos quedan debajo de la vista. Las esquinas no pueden ser transparentes, así que encima del 3D conviene usar esquinas rectas con el estilo `Square` ("Chip Square", "Card Square"...). Ver `examples/Fase7/Fase7_Superposicion3D.pb`.
+Los gadgets Radget se pueden poner encima de una vista 3D (`OpenWindowedScreen` con OGRE): se ven sin parpadeo y sin restar fotogramas (probado en Linux, Windows y macOS). Los gadgets nativos pueden quedar debajo de la vista (en Linux). Las esquinas no pueden ser transparentes, así que encima del 3D conviene usar esquinas rectas con el estilo `Square` ("Chip Square", "Card Square"...). Ver `examples/Fase7/Fase7_Superposicion3D.pb`.
 
 ### Animaciones
 
@@ -314,9 +314,15 @@ examples/           programas de prueba: una carpeta por fase (Fase0…Fase9, Fa
 - Tab: en GTK el canvas no recibe Tab (el sistema la usa para pasar al control siguiente por su posición en pantalla). Mientras el foco está en un gadget Radget, Radget pone en su ventana atajos de teclado para Tab y Mayús+Tab (identificadores de menú `$5AD8` y `$5AD9`; sus `#PB_Event_Menu` también llegan al bucle) y elige el gadget siguiente por orden de creación (solo entre gadgets Radget; los nativos se alcanzan con el ratón o con Tab desde otro nativo). Al pasar el foco a un gadget nativo los quita. Un atajo propio del programa con Tab en esa ventana se pierde. `RadSetTabNavigation(#False)` los desactiva (salvo para editar celdas del ListIcon).
 - `RadListIconGadget` en modos de iconos (`#PB_ListIcon_DisplayMode`): se ve la primera columna, sin cabecera ni casillas; las flechas se mueven por la rejilla.
 - Los cambios hechos desde el programa (crear un gadget, `SetGadgetText`, `SetGadgetState`, `SetGadgetAttribute`, fuente, colores, estilos, iconos, temas, `AddGadgetItem`, `RemoveGadgetItem`...) se dibujan una sola vez, cuando el programa vuelve a procesar eventos, aunque se hagan varios seguidos. Para ello Radget envía un evento propio (`#PB_Event_FirstCustomValue + 60000`) que también llega al bucle y se puede ignorar; lo mismo con `+ 60005` (devolver el foco a un gadget tras los eventos ya encolados). `RadFlushRedraws()` dibuja ya lo pendiente (p. ej. dentro de un bucle largo que llama a `WindowEvent()` por su cuenta). `RadResizeGadget`, `RadHideGadget` y `RadSetGlobalTheme` siguen dibujando en el momento.
+- Windows: el sistema manda la rueda del ratón al gadget que tiene el foco, no al que está debajo. Radget la pasa al gadget Radget que está bajo el ratón, pero si el foco está en un gadget nativo (o en ninguno), la rueda no llega a los gadgets Radget.
+- Windows: cada gadget Radget se pone delante de los demás al crearlo, así que, como en Linux y macOS, si dos gadgets se solapan queda delante el último creado. Desde un gadget nativo, Tab sigue ese orden del sistema.
 - Al cerrar una ventana conviene liberar los gadgets con `RadFreeGadget()` (o `FreeGadget()` con las macros) para liberar su memoria interna.
 - Blanco en ejecutables de 32 bits: `RGBA(255, 255, 255, 255)` vale -1, igual que `#PB_Default`, así que pasado tal cual se entiende como "color del tema". Para un blanco opaco, usar `RGB(255, 255, 255)`. Internamente, Radget guarda ese blanco con alfa 254 (a la vista es igual), y `RadThemeGetColor` lo devuelve así. En 64 bits no pasa.
 
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
+
+## Anexo: desarrollo con ayuda de IA
+
+El código y la documentación de Radget se han desarrollado con la ayuda de Claude, el asistente de IA de Anthropic. El planteamiento, las decisiones de diseño y las pruebas en Linux, Windows y macOS son del autor, que ha revisado y probado cada cambio antes de incorporarlo.

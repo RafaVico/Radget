@@ -1,6 +1,6 @@
 # Radget — Referencia de la API
 
-Versión **0.7.1**. Funciones, constantes y eventos públicos del módulo `Radget`, ordenados por temas y gadgets.
+Versión **1.0**. Funciones, constantes y eventos públicos del módulo `Radget`, ordenados por temas y gadgets.
 
 Convenciones de esta referencia:
 
@@ -53,7 +53,7 @@ Requisitos:
 - Archivos fuente en UTF-8 con BOM.
 - Recomendado: activar *Enable DPI aware executable* en las opciones del compilador.
 
-Constante `#Radget_Version$`: versión de la librería (`"0.7.1"`).
+Constante `#Radget_Version$`: versión de la librería (`"1.0"`).
 
 ---
 
@@ -205,7 +205,7 @@ EndIf
 Formato del archivo (se puede editar a mano):
 
 ```ini
-; Tema de Radget 0.7.1
+; Tema de Radget 1.0
 [Theme]
 Name = Azul
 Font =
@@ -1319,7 +1319,7 @@ Ejemplos: `examples/Fase8/Fase8_Propiedades.pb`, `Fase8_Compuestas.pb`, `Fase8_A
 
 ## 14. Menús
 
-> **En desarrollo (fase 9).** Radget ya dibuja los **menús emergentes** (subfase 9.2) y la **barra de menú** (subfase 9.4, salvo en macOS, donde por defecto la barra es la del sistema). Funcionan como los menús de PureBasic.
+> Radget dibuja los **menús emergentes** y la **barra de menú** (salvo en macOS, donde por defecto la barra es la del sistema). Funcionan como los menús de PureBasic. Probados en Linux, Windows y macOS.
 
 Mismas funciones que la librería Menu de PureBasic, con el prefijo `Rad`, los mismos parámetros, los mismos IDs de elemento y el mismo evento (`#PB_Event_Menu` + `EventMenu()`).
 
