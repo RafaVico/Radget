@@ -67,6 +67,14 @@ EndProcedure
 Procedure LayoutWindow()
   Protected w = WindowWidth(#Win), h = WindowHeight(#Win)
   RadResizeGadget(#Split, 560, 10, w - 570, h - 240)
+  ; la fila de botones y la casilla bajan con la ventana (si no, el Splitter las tapa)
+  RadResizeGadget(#BtnContTheme,    #PB_Ignore, h - 220, #PB_Ignore, #PB_Ignore)
+  RadResizeGadget(#BtnContHide,     #PB_Ignore, h - 220, #PB_Ignore, #PB_Ignore)
+  RadResizeGadget(#BtnContDisable,  #PB_Ignore, h - 220, #PB_Ignore, #PB_Ignore)
+  RadResizeGadget(#BtnPanelDisable, #PB_Ignore, h - 220, #PB_Ignore, #PB_Ignore)
+  RadResizeGadget(#BtnAddTab,       #PB_Ignore, h - 220, #PB_Ignore, #PB_Ignore)
+  RadResizeGadget(#BtnTheme,        #PB_Ignore, h - 220, #PB_Ignore, #PB_Ignore)
+  RadResizeGadget(#ChkWheel,        #PB_Ignore, h - 178, #PB_Ignore, #PB_Ignore)
   ResizeGadget(#Log, 10, h - 140, w - 20, 130)
 EndProcedure
 
@@ -189,3 +197,8 @@ Repeat
       Break
   EndSelect
 ForEver
+
+; IDE Options = PureBasic 6.50 (Windows - x64)
+; Folding = -
+; EnableXP
+; DPIAware

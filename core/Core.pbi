@@ -344,12 +344,65 @@ EndProcedure
 ; Contadores de dibujado (ver RadGetDrawCount / RadGetDrawTime)
 Global DrawCount.i, DrawTimeMs.i
 
+; Windows enseña el canvas en cada StopDrawing: dibujar las pasadas directamente
+; en él hace que se vea un instante sin texto (parpadeo). Allí las pasadas se
+; dibujan en una imagen intermedia (24 bits, compartida, solo crece) y se copia
+; al canvas de una vez. En Linux y macOS el canvas solo se muestra al volver al
+; bucle de eventos, así que se dibuja directamente.
+CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+  Global DrawBufImg.i, DrawBufW.i, DrawBufH.i
+
+  Procedure.i DrawBufferEnsure(pw, ph)
+    If DrawBufImg = 0 Or pw > DrawBufW Or ph > DrawBufH
+      If DrawBufImg : FreeImage(DrawBufImg) : DrawBufImg = 0 : EndIf
+      DrawBufW = MaxI(pw, DrawBufW) : DrawBufH = MaxI(ph, DrawBufH)
+      DrawBufImg = CreateImage(#PB_Any, DrawBufW, DrawBufH, 24)
+      If DrawBufImg = 0 : DrawBufW = 0 : DrawBufH = 0 : EndIf
+    EndIf
+    ProcedureReturn DrawBufImg
+  EndProcedure
+CompilerEndIf
+
+; Salidas de las pasadas: la imagen intermedia en Windows, el canvas en las demás
+Procedure.i DrawStart2D(*g.RadGadget)
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    ProcedureReturn StartDrawing(ImageOutput(DrawBufImg))
+  CompilerElse
+    ProcedureReturn StartDrawing(CanvasOutput(*g\Gadget))
+  CompilerEndIf
+EndProcedure
+
+Procedure.i DrawStartVector(*g.RadGadget)
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    ProcedureReturn StartVectorDrawing(ImageVectorOutput(DrawBufImg))
+  CompilerElse
+    ProcedureReturn StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
+  CompilerEndIf
+EndProcedure
+
+; Windows: copia la imagen intermedia al canvas (lo que sobra queda fuera)
+Procedure DrawPresent(*g.RadGadget)
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    If StartDrawing(CanvasOutput(*g\Gadget))
+      DrawImage(ImageID(DrawBufImg), 0, 0)
+      StopDrawing()
+    EndIf
+  CompilerEndIf
+EndProcedure
+
 Procedure DrawOne(*g.RadGadget)
-  Protected w.d, h.d, *t.RadTheme, Start
+  Protected w.d, h.d, *t.RadTheme, Start, pw, ph
   If *g = 0 Or *g\Draw = 0 Or IsGadget(*g\Gadget) = 0 : ProcedureReturn : EndIf
   w = GadgetWidth(*g\Gadget)
   h = GadgetHeight(*g\Gadget)
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    ; tamaño en píxeles del canvas (el sistema lo escala así al crearlo)
+    pw = DesktopScaledX(w) : ph = DesktopScaledY(h)
+    If pw < 1 : pw = 1 : EndIf
+    If ph < 1 : ph = 1 : EndIf
+    If DrawBufferEnsure(pw, ph) = 0 : ProcedureReturn : EndIf
+  CompilerEndIf
   Start = ElapsedMilliseconds()
   DrawCount + 1
   TrimMeasureCaches()
@@ -361,8 +414,15 @@ Procedure DrawOne(*g.RadGadget)
   
   ; sin texto ni medidas: solo la pasada vectorial (1 salida en lugar de 3)
   If *g\ShapesOnly
-    If StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
-      *g\Scale = VectorOutputWidth() / w
+    If DrawStartVector(*g)
+      CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+        VectorSourceColor(ParentBack(*g) | $FF000000)
+        AddPathBox(0, 0, MinI(pw + 2, DrawBufW), MinI(ph + 2, DrawBufH))
+        FillPath()
+        *g\Scale = pw / w
+      CompilerElse
+        *g\Scale = VectorOutputWidth() / w
+      CompilerEndIf
       If *g\Scale <= 0 : *g\Scale = 1.0 : EndIf
       DrawScale = *g\Scale
       DrawPass = #Pass_Shapes
@@ -371,6 +431,7 @@ Procedure DrawOne(*g.RadGadget)
       ScaleCoordinates(DrawScale, DrawScale)
       *g\Draw(*g, w, h)
       StopVectorDrawing()
+      DrawPresent(*g)
     EndIf
     DrawPass = #Pass_None
     DrawBorderStyle = #RadBorder_Solid
@@ -380,8 +441,15 @@ Procedure DrawOne(*g.RadGadget)
   EndIf
 
   ; 1. medida
-  If StartDrawing(CanvasOutput(*g\Gadget))
-    *g\Scale = OutputWidth() / w
+  If DrawStart2D(*g)
+    CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+      ; la imagen es compartida: con escalas fraccionarias (125 %) la última fila y
+      ; columna solo se cubren en parte y se mezclarían con lo del gadget anterior
+      Box(0, 0, MinI(pw + 2, DrawBufW), MinI(ph + 2, DrawBufH), ParentBack(*g) & $FFFFFF)
+      *g\Scale = pw / w
+    CompilerElse
+      *g\Scale = OutputWidth() / w
+    CompilerEndIf
     If *g\Scale <= 0 : *g\Scale = 1.0 : EndIf
     DrawScale = *g\Scale
     DrawPass  = #Pass_Measure
@@ -394,7 +462,7 @@ Procedure DrawOne(*g.RadGadget)
   ProcessIconTints()                 ; iconos coloreados pedidos en la medida
   
   ; 2. formas
-  If StartVectorDrawing(CanvasVectorOutput(*g\Gadget))
+  If DrawStartVector(*g)
     DrawPass = #Pass_Shapes
     DrawOffX = 0 : DrawOffY = 0
     CurrentFontID = 0                 ; cada salida empieza con la fuente por defecto
@@ -405,7 +473,7 @@ Procedure DrawOne(*g.RadGadget)
   EndIf
   
   ; 3. texto
-  If StartDrawing(CanvasOutput(*g\Gadget))
+  If DrawStart2D(*g)
     DrawPass = #Pass_Text
     DrawOffX = 0 : DrawOffY = 0
     CurrentFontID = 0                 ; cada salida empieza con la fuente por defecto
@@ -414,6 +482,7 @@ Procedure DrawOne(*g.RadGadget)
     *g\Draw(*g, w, h)
     StopDrawing()
   EndIf
+  DrawPresent(*g)
   
   DrawPass = #Pass_None
   DrawBorderStyle = #RadBorder_Solid
@@ -1456,6 +1525,25 @@ Procedure PopOpenList()
   EndIf
 EndProcedure
 
+; Windows: el primer gadget creado queda delante de sus hermanos y un canvas
+; pinta encima de los que se le solapan. Las partes (barras, páginas, campo de
+; edición...) se crean después que su gadget y van encima de él, así que allí se
+; suben al frente y todos los canvas recortan a sus hermanos (WS_CLIPSIBLINGS).
+; En Linux y macOS el último creado ya queda delante: no hace nada.
+; Única excepción a "sin APIs" en Windows (decisión del 04/12/2026).
+Procedure WinClipSiblings(Gadget)
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    Protected hWnd = GadgetID(Gadget)
+    SetWindowLongPtr_(hWnd, #GWL_STYLE, GetWindowLongPtr_(hWnd, #GWL_STYLE) | #WS_CLIPSIBLINGS)
+  CompilerEndIf
+EndProcedure
+
+Procedure WinRaiseGadget(Gadget)
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    SetWindowPos_(GadgetID(Gadget), #HWND_TOP, 0, 0, 0, 0, #SWP_NOMOVE | #SWP_NOSIZE | #SWP_NOACTIVATE)
+  CompilerEndIf
+EndProcedure
+
 ; Crea el canvas y registra el gadget. *g debe venir de AllocateStructure().
 ; Keyboard = #False para gadgets que no reciben foco (Text, Frame...).
 ; Devuelve lo mismo que el comando estándar (número con #PB_Any, distinto de 0 si no).
@@ -1475,6 +1563,7 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
     ProcedureReturn 0
   EndIf
   If Gadget = #PB_Any : Number = Result : Else : Number = Gadget : EndIf
+  WinClipSiblings(Number)
 
   OrderCounter + 1
   *g\Gadget     = Number
@@ -1524,6 +1613,8 @@ Procedure.i CreatePart(*owner.RadGadget, *p.RadGadget, Draw)
     FreeStructure(*p)
     ProcedureReturn 0
   EndIf
+  WinClipSiblings(*p\Gadget)
+  WinRaiseGadget(*p\Gadget)
   *p\Type       = #RadType_FramePart
   *p\Owner      = *owner
   *p\Window     = -1
@@ -1564,6 +1655,7 @@ Procedure AttachPart(*owner.RadGadget, *p.RadGadget)
   Wend
   *last\NextPart = *p
   Parts(Str(*p\Gadget)) = *p
+  WinRaiseGadget(*p\Gadget)          ; Windows: encima de su dueño
 EndProcedure
 
 ;--- API pública: eventos ------------------------------------------------------------

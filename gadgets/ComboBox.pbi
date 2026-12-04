@@ -458,6 +458,16 @@ Procedure ComboEvent(*g.RadComboBox, Type)
 
     Case #PB_EventType_LeftDoubleClick
       If ComboEditable(*g) And ComboOnButton(*g) = #False : EditDoubleClick(*g, *e) : EndIf
+    Case #PB_EventType_MouseWheel
+      ; con el desplegable abierto, la rueda mueve su lista: en Windows llega al
+      ; combo (tiene el foco) aunque el ratón esté sobre el desplegable
+      If Open And *PopupList
+        *PopupList\Top = *PopupList\Top - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines
+        ListClampTop(*PopupList)
+        *PopupList\HoverItem = ListItemAtMouse(*PopupList)
+        Redraw(*PopupList)
+      EndIf
+
 
     Case #PB_EventType_RightClick
       If ComboEditable(*g) And ComboOnButton(*g) = #False : EditContextMenu(*g, *e) : EndIf

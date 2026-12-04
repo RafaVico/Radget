@@ -102,3 +102,8 @@ Repeat
     EndSelect
   EndIf
 Until Event = #PB_Event_CloseWindow
+
+; IDE Options = PureBasic 6.50 (Windows - x64)
+; Folding = -
+; EnableXP
+; DPIAware

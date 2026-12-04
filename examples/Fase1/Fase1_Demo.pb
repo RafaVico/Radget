@@ -200,7 +200,8 @@ Repeat
       Break
   EndSelect
 ForEver
-; IDE Options = PureBasic 6.50 beta 4 (Linux - x64)
+; IDE Options = PureBasic 6.50 (Windows - x64)
+; CursorPosition = 59
 ; FirstLine = 52
 ; Folding = -
 ; EnableXP
