@@ -173,8 +173,8 @@ Procedure SplitterSetAttribute(*g.RadSplitter, Attribute, Value)
   Select Attribute
     Case #PB_Splitter_FirstMinimumSize  : *g\Min1 = MaxI(Value, 0)
     Case #PB_Splitter_SecondMinimumSize : *g\Min2 = MaxI(Value, 0)
-    Case #PB_Splitter_FirstGadget       : *g\G1   = Value
-    Case #PB_Splitter_SecondGadget      : *g\G2   = Value
+    Case #PB_Splitter_FirstGadget       : *g\G1   = Value : WinRaiseWithParts(Value)
+    Case #PB_Splitter_SecondGadget      : *g\G2   = Value : WinRaiseWithParts(Value)
   EndSelect
 EndProcedure
 
@@ -209,6 +209,10 @@ Procedure.i RadSplitterGadget(Gadget, x, y, Width, Height, Gadget1, Gadget2, Fla
   *g\GetAttribute = @SplitterGetAttribute()
   Result = CreateRad(*g, Gadget, x, y, Width, #SplitterBar, 0, #False)
   If Result
+    ; Windows: con escalas fraccionarias los lados pueden pisar un píxel del
+    ; separador; delante de él, su borde no queda tapado
+    WinRaiseWithParts(Gadget1)
+    WinRaiseWithParts(Gadget2)
     If SplitterVertical(*g)
       SetRadCursor(*g, #PB_Cursor_LeftRight)
     Else

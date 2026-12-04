@@ -139,6 +139,10 @@ Structure RadGadget
   Scale.d
   Width.d
   Height.d
+  PxW.i               ; Windows: tamaño real del canvas en píxeles...
+  PxH.i
+  PxForW.d            ; ...para este tamaño lógico (se vuelve a leer si cambia)
+  PxForH.d
   ; gadgets compuestos por varios canvas
   *Owner.RadGadget    ; en una parte: el gadget al que pertenece
   *NextPart.RadGadget ; siguiente parte (lista enlazada)
@@ -402,8 +406,19 @@ Procedure DrawOne(*g.RadGadget)
   h = GadgetHeight(*g\Gadget)
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   CompilerIf #PB_Compiler_OS = #PB_OS_Windows
-    ; tamaño en píxeles del canvas (el sistema lo escala así al crearlo)
-    pw = DesktopScaledX(w) : ph = DesktopScaledY(h)
+    ; tamaño real del canvas en píxeles: con escalas fraccionarias (125 %) no
+    ; siempre coincide con DesktopScaledX/Y (un píxel de más agranda la escala:
+    ; barras cortadas abajo, líneas borrosas). Se lee una vez por tamaño.
+    If *g\PxW = 0 Or *g\PxForW <> w Or *g\PxForH <> h
+      If StartDrawing(CanvasOutput(*g\Gadget))
+        *g\PxW = OutputWidth() : *g\PxH = OutputHeight()
+        StopDrawing()
+      EndIf
+      *g\PxForW = w : *g\PxForH = h
+    EndIf
+    pw = *g\PxW : ph = *g\PxH
+    If pw < 1 : pw = DesktopScaledX(w) : EndIf
+    If ph < 1 : ph = DesktopScaledY(h) : EndIf
     If pw < 1 : pw = 1 : EndIf
     If ph < 1 : ph = 1 : EndIf
     ; los de una sola pasada no pueden verse a medias: directamente en el canvas
@@ -425,12 +440,17 @@ Procedure DrawOne(*g.RadGadget)
   If *g\ShapesOnly
     If DrawStartVector(*g)
       CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+        ; también directamente en el canvas: el canvas puede medir un píxel más
+        ; de lo que se dibuja y esa columna se quedaba con lo anterior (raya del
+        ; borde viejo al encoger un Container junto a un Splitter)
+        VectorSourceColor(ParentBack(*g) | $FF000000)
         If DrawUseBuffer
-          VectorSourceColor(ParentBack(*g) | $FF000000)
           AddPathBox(0, 0, MinI(pw + 2, DrawBufW), MinI(ph + 2, DrawBufH))
-          FillPath()
+        Else
+          AddPathBox(0, 0, pw + 2, ph + 2)
         EndIf
-        *g\Scale = pw / w
+        FillPath()
+        *g\Scale = DpiScale()   ; no pw / w: en un gadget estrecho el redondeo cambia mucho la escala
       CompilerElse
         *g\Scale = VectorOutputWidth() / w
       CompilerEndIf
@@ -457,7 +477,7 @@ Procedure DrawOne(*g.RadGadget)
       ; la imagen es compartida: con escalas fraccionarias (125 %) la última fila y
       ; columna solo se cubren en parte y se mezclarían con lo del gadget anterior
       If DrawUseBuffer : Box(0, 0, MinI(pw + 2, DrawBufW), MinI(ph + 2, DrawBufH), ParentBack(*g) & $FFFFFF) : EndIf
-      *g\Scale = pw / w
+      *g\Scale = DpiScale()   ; no pw / w: en un gadget estrecho el redondeo cambia mucho la escala
     CompilerElse
       *g\Scale = OutputWidth() / w
     CompilerEndIf
@@ -1611,6 +1631,23 @@ EndProcedure
 Procedure WinRaiseGadget(Gadget)
   CompilerIf #PB_Compiler_OS = #PB_OS_Windows
     SetWindowPos_(GadgetID(Gadget), #HWND_TOP, 0, 0, 0, 0, #SWP_NOMOVE | #SWP_NOSIZE | #SWP_NOACTIVATE)
+  CompilerEndIf
+EndProcedure
+
+; Un gadget (Radget o nativo) al frente, y sus partes encima de él
+Procedure WinRaiseWithParts(Gadget)
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    Protected *p.RadGadget
+    If IsGadget(Gadget) = 0 : ProcedureReturn : EndIf
+    WinRaiseGadget(Gadget)
+    PushMapPosition(Gadgets())
+    *p = GetRad(Gadget)
+    PopMapPosition(Gadgets())
+    If *p : *p = *p\NextPart : EndIf
+    While *p
+      If IsGadget(*p\Gadget) : WinRaiseGadget(*p\Gadget) : EndIf
+      *p = *p\NextPart
+    Wend
   CompilerEndIf
 EndProcedure
 
