@@ -190,7 +190,7 @@ Procedure SpinEvent(*g.RadSpin, Type)
       If SpinHitTest(*g) = #SpinPart_None : EditContextMenu(*g, *e) : EndIf
 
     Case #PB_EventType_MouseWheel
-      If GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) > 0
+      If RadWheelDelta() > 0
         SpinStep(*g, 1)
       Else
         SpinStep(*g, -1)

@@ -1267,9 +1267,9 @@ Procedure ListIconEvent(*g.RadListIcon, Type)
     Case #PB_EventType_MouseWheel
       If *g\Editing : IconEditEnd(*g, #True, #True) : EndIf
       If Shift
-        *g\ScrollX = *g\ScrollX - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * 40
+        *g\ScrollX = *g\ScrollX - RadWheelDelta() * 40
       Else
-        *g\Top = *g\Top - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines
+        *g\Top = *g\Top - RadWheelDelta() * WheelLines
       EndIf
       IconClamp(*g)
       *g\HoverItem = IconItemAtMouse(*g)

@@ -1078,7 +1078,7 @@ Procedure MenuViewEvent(*v.RadMenuView, Type)
 
     Case #PB_EventType_MouseWheel
       If *v\Scrollable
-        Delta = GetGadgetAttribute(*v\Gadget, #PB_Canvas_WheelDelta)
+        Delta = RadWheelDelta()
         MenuScrollTo(*v, *v\ScrollY - Delta * *v\RowH * 2)
       EndIf
 

@@ -213,7 +213,7 @@ Procedure TrackBarEvent(*g.RadTrackBar, Type)
       *g\Hover = MouseInside(*g)
       Redraw(*g)
     Case #PB_EventType_MouseWheel
-      TrackSetValue(*g, *g\State + GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta))
+      TrackSetValue(*g, *g\State + RadWheelDelta())
     Case #PB_EventType_KeyDown
       Key = GetGadgetAttribute(*g\Gadget, #PB_Canvas_Key)
       Select Key

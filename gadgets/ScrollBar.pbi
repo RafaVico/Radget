@@ -242,7 +242,7 @@ Procedure ScrollBarEvent(*g.RadScrollBar, Type)
       Redraw(*g)
 
     Case #PB_EventType_MouseWheel
-      ScrollStep(*g, -GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines * MaxI(*g\LineStep, 1))
+      ScrollStep(*g, -RadWheelDelta() * WheelLines * MaxI(*g\LineStep, 1))
   EndSelect
 EndProcedure
 

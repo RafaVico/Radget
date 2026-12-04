@@ -184,7 +184,7 @@ Procedure NumberEvent(*g.RadNumber, Type)
 
     Case #PB_EventType_MouseWheel
       If *e\ReadOnly = #False
-        If GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) > 0
+        If RadWheelDelta() > 0
           NumberSetValue(*g, *g\Value + NumberStep(*g), #True)
         Else
           NumberSetValue(*g, *g\Value - NumberStep(*g), #True)

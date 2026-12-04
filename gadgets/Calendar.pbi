@@ -292,7 +292,7 @@ Procedure CalendarEvent(*g.RadCalendar, Type)
       *g\PressPart = 0 : Redraw(*g)
 
     Case #PB_EventType_MouseWheel
-      If GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) > 0
+      If RadWheelDelta() > 0
         CalShowMonth(*g, *g\ViewY, *g\ViewM - 1)
       Else
         CalShowMonth(*g, *g\ViewY, *g\ViewM + 1)

@@ -636,6 +636,13 @@ Procedure.d CanvasMouseY(*g.RadGadget)
   ProcedureReturn ToLogical(GetGadgetAttribute(*g\Gadget, #PB_Canvas_MouseY), *g\Scale)
 EndProcedure
 
+; Paso de la rueda del evento actual. Se lee del canvas que recibió el evento:
+; la rueda puede atenderla otro gadget (su ScrollArea, o en Windows el gadget
+; que está bajo el ratón, ver CanvasEventHandler).
+Procedure.i RadWheelDelta()
+  ProcedureReturn GetGadgetAttribute(EventGadget(), #PB_Canvas_WheelDelta)
+EndProcedure
+
 ; Clic simulado (botón izquierdo pulsado y soltado) en la posición actual del
 ; ratón sobre un gadget de la ventana Window. Lo usan los desplegables en macOS:
 ; el primer clic en una ventana que no está activa solo la activa y el canvas no
@@ -1381,11 +1388,62 @@ Procedure.i WheelUser(*g.RadGadget)
   ProcedureReturn #False
 EndProcedure
 
+; Windows: la rueda llega al gadget que tiene el foco, no al que está bajo el
+; ratón (en Linux y macOS, al de debajo). Devuelve el gadget Radget visible de
+; la ventana que está bajo el ratón (el de delante: el último creado), o 0.
+Global WheelOverride.i
+
+Procedure.i WheelRectHas(*p.RadGadget, mx, my)
+  Protected x
+  If IsGadget(*p\Gadget) = 0 : ProcedureReturn #False : EndIf
+  x = GadgetX(*p\Gadget, #PB_Gadget_WindowCoordinate)
+  If mx < x Or mx >= x + GadgetWidth(*p\Gadget) : ProcedureReturn #False : EndIf
+  x = GadgetY(*p\Gadget, #PB_Gadget_WindowCoordinate)
+  ProcedureReturn Bool(my >= x And my < x + GadgetHeight(*p\Gadget))
+EndProcedure
+
+Procedure.i RadGadgetAtMouse(Window)
+  Protected *o.RadGadget, *p.RadGadget, *best.RadGadget, mx, my, Ok
+  If IsWindow(Window) = 0 : ProcedureReturn 0 : EndIf
+  mx = WindowMouseX(Window) : my = WindowMouseY(Window)
+  If mx < 0 Or my < 0 : ProcedureReturn 0 : EndIf
+  PushMapPosition(Gadgets())
+  ForEach Gadgets()
+    *o = Gadgets()
+    If *o\Window <> Window Or (*best And *o\Order < *best\Order) : Continue : EndIf
+    ; visible y dentro de sí mismo y de todos sus contenedores (y su dueño)
+    Ok = #True
+    *p = *o
+    While *p
+      If *p\Hidden Or WheelRectHas(*p, mx, my) = #False : Ok = #False : Break : EndIf
+      If *p\Owner And *p\Owner\Hidden : Ok = #False : Break : EndIf
+      *p = *p\Parent
+    Wend
+    If Ok : *best = *o : EndIf
+  Next
+  PopMapPosition(Gadgets())
+  ProcedureReturn *best
+EndProcedure
+
 Procedure CanvasEventHandler()
   Protected *g.RadGadget = GetRad(EventGadget()), *a.RadGadget
   Protected Type = EventType()
+  If WheelOverride : *MouseOverrideG = 0 : WheelOverride = #False : EndIf
   If *g = 0 : ProcedureReturn : EndIf
   If IsRadPosted() : ProcedureReturn : EndIf     ; enviado por el propio Radget
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    ; la rueda la atiende el gadget de debajo del ratón (con su posición)
+    If Type = #PB_EventType_MouseWheel And IsWindow(EventWindow())
+      *a = RadGadgetAtMouse(EventWindow())
+      If *a And *a <> *g
+        *g = *a
+        *MouseOverrideG = *g : WheelOverride = #True
+        MouseOverrideX = WindowMouseX(EventWindow()) - GadgetX(*g\Gadget, #PB_Gadget_WindowCoordinate)
+        MouseOverrideY = WindowMouseY(EventWindow()) - GadgetY(*g\Gadget, #PB_Gadget_WindowCoordinate)
+      EndIf
+      *a = 0
+    EndIf
+  CompilerEndIf
 
   If *g\Window <> EventWindow()
     *g\Window = EventWindow()

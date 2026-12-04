@@ -495,8 +495,3 @@ Repeat
       EndIf
   EndSelect
 ForEver
-; IDE Options = PureBasic 6.50 beta 4 (Linux - x64)
-; Folding = ---
-; Optimizer
-; EnableXP
-; DPIAware

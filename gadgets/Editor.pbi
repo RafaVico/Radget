@@ -751,7 +751,7 @@ Procedure EditorEvent(*g.RadEditor, Type)
       EditContextMenu(*g, *e)
 
     Case #PB_EventType_MouseWheel
-      Delta = GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta)
+      Delta = RadWheelDelta()
       If Shift
         *g\ScrollX = *g\ScrollX - Delta * 40
       Else

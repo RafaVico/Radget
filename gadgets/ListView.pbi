@@ -621,7 +621,7 @@ Procedure ListViewEvent(*g.RadListView, Type)
       *g\DoubleValid = Bool(Item <> -1 And ListButtonAtMouse(*g, Item) = -1)
 
     Case #PB_EventType_MouseWheel
-      *g\Top = *g\Top - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines
+      *g\Top = *g\Top - RadWheelDelta() * WheelLines
       ListClampTop(*g)
       *g\HoverItem = ListItemAtMouse(*g)
       Redraw(*g)

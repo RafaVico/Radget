@@ -154,10 +154,3 @@ Repeat
       Break
   EndSelect
 ForEver
-
-; IDE Options = PureBasic 6.50 beta 4 (Linux - x64)
-; CursorPosition = 107
-; FirstLine = 87
-; Folding = --
-; EnableXP
-; DPIAware

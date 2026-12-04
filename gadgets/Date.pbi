@@ -558,7 +558,7 @@ Procedure DateEvent(*g.RadDate, Type)
 
     Case #PB_EventType_MouseWheel
       If Open = #False
-        If GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) > 0 : DateStep(*g, 1) : Else : DateStep(*g, -1) : EndIf
+        If RadWheelDelta() > 0 : DateStep(*g, 1) : Else : DateStep(*g, -1) : EndIf
       EndIf
 
     Case #PB_EventType_KeyDown

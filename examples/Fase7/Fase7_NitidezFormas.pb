@@ -110,7 +110,3 @@ Repeat
       Break
   EndSelect
 ForEver
-; IDE Options = PureBasic 6.50 beta 5 - C Backend (MacOS X - arm64)
-; Optimizer
-; EnableXP
-; DPIAware

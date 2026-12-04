@@ -462,7 +462,7 @@ Procedure ComboEvent(*g.RadComboBox, Type)
       ; con el desplegable abierto, la rueda mueve su lista: en Windows llega al
       ; combo (tiene el foco) aunque el ratón esté sobre el desplegable
       If Open And *PopupList
-        *PopupList\Top = *PopupList\Top - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines
+        *PopupList\Top = *PopupList\Top - RadWheelDelta() * WheelLines
         ListClampTop(*PopupList)
         *PopupList\HoverItem = ListItemAtMouse(*PopupList)
         Redraw(*PopupList)

@@ -121,7 +121,7 @@ Procedure ScrollAreaEvent(*g.RadGadget, Type)
   If Type <> #PB_EventType_MouseWheel Or *g\Type <> #RadType_ScrollInner : ProcedureReturn : EndIf
   *a = *g\Parent
   If *a = 0 : ProcedureReturn : EndIf
-  Delta = GetGadgetAttribute(EventGadget(), #PB_Canvas_WheelDelta)
+  Delta = RadWheelDelta()
   If Delta = 0 : ProcedureReturn : EndIf
   If Delta > 0 : Delta = 1 : Else : Delta = -1 : EndIf
   

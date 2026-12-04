@@ -828,7 +828,7 @@ Procedure TreeEvent(*g.RadTree, Type)
       EndIf
 
     Case #PB_EventType_MouseWheel
-      *g\Top = *g\Top - GetGadgetAttribute(*g\Gadget, #PB_Canvas_WheelDelta) * WheelLines
+      *g\Top = *g\Top - RadWheelDelta() * WheelLines
       TreeClampTop(*g)
       TreeHit(*g, @Row) : *g\HoverRow = Row\i : *g\HoverBtn = TreeButtonAtMouse(*g, Row\i)
       Redraw(*g)
