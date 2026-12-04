@@ -42,26 +42,26 @@ Enumeration Menus
   #Plain
 EndEnumeration
 
-Enumeration MenuItems 1
-  #Cut
-  #Copy
-  #Paste
-  #Delete
-  #Save
-  #PngSmall
-  #PngLarge
-  #Svg
-  #PdfA4
-  #PdfLetter
-  #Grid
-  #Rulers
-  #SizeS
-  #SizeM
-  #SizeL
-  #About
-  #Rename
-  #Duplicate
-  #LongFirst
+Enumeration MenuItems 1   ; prefijo Item: #Delete, #Duplicate... ya existen en Windows
+  #ItemCut
+  #ItemCopy
+  #ItemPaste
+  #ItemDelete
+  #ItemSave
+  #ItemPngSmall
+  #ItemPngLarge
+  #ItemSvg
+  #ItemPdfA4
+  #ItemPdfLetter
+  #ItemGrid
+  #ItemRulers
+  #ItemSizeS
+  #ItemSizeM
+  #ItemSizeL
+  #ItemAbout
+  #ItemRename
+  #ItemDuplicate
+  #ItemLongFirst
 EndEnumeration
 
 Enumeration Gadgets
@@ -90,67 +90,67 @@ RadApplyThemeToWindow(#Win)
 
 ;--- Menú principal de pruebas ------------------------------------------------------
 RadCreatePopupImageMenu(#Popup)
-RadMenuItem(#Cut, "&Cortar", RadSymbolImage(#RadSymbol_Cut))
-RadMenuItem(#Copy, "&Copiar", RadSymbolImage(#RadSymbol_Copy))
-RadMenuItem(#Paste, "&Pegar", RadSymbolImage(#RadSymbol_Paste))
-RadMenuItem(#Delete, "&Borrar", RadSymbolImage(#RadSymbol_Delete))
+RadMenuItem(#ItemCut, "&Cortar", RadSymbolImage(#RadSymbol_Cut))
+RadMenuItem(#ItemCopy, "&Copiar", RadSymbolImage(#RadSymbol_Copy))
+RadMenuItem(#ItemPaste, "&Pegar", RadSymbolImage(#RadSymbol_Paste))
+RadMenuItem(#ItemDelete, "&Borrar", RadSymbolImage(#RadSymbol_Delete))
 RadMenuBar()
-RadMenuItem(#Save, "&Guardar", RadSymbolImage(#RadSymbol_Save))
+RadMenuItem(#ItemSave, "&Guardar", RadSymbolImage(#RadSymbol_Save))
 RadOpenSubMenu("&Exportar", RadSymbolImage(#RadSymbol_File))
   RadOpenSubMenu("Imagen PNG")
-    RadMenuItem(#PngSmall, "Pequeña (512 px)")
-    RadMenuItem(#PngLarge, "Grande (2048 px)")
+    RadMenuItem(#ItemPngSmall, "Pequeña (512 px)")
+    RadMenuItem(#ItemPngLarge, "Grande (2048 px)")
   RadCloseSubMenu()
-  RadMenuItem(#Svg, "Vectorial SVG")
+  RadMenuItem(#ItemSvg, "Vectorial SVG")
   RadOpenSubMenu("Documento PDF")
-    RadMenuItem(#PdfA4, "A4")
-    RadMenuItem(#PdfLetter, "Carta (EE. UU.)")
+    RadMenuItem(#ItemPdfA4, "A4")
+    RadMenuItem(#ItemPdfLetter, "Carta (EE. UU.)")
   RadCloseSubMenu()
 RadCloseSubMenu()
 RadMenuBar()
 RadOpenSubMenu("&Opciones", RadSymbolImage(#RadSymbol_Settings))
-  RadMenuItem(#Grid, "Mostrar rejilla")
-  RadMenuItem(#Rulers, "Mostrar reglas")
+  RadMenuItem(#ItemGrid, "Mostrar rejilla")
+  RadMenuItem(#ItemRulers, "Mostrar reglas")
   RadMenuBar()
-  RadMenuItem(#SizeS, "Tamaño pequeño")
-  RadMenuItem(#SizeM, "Tamaño mediano")
-  RadMenuItem(#SizeL, "Tamaño grande")
+  RadMenuItem(#ItemSizeS, "Tamaño pequeño")
+  RadMenuItem(#ItemSizeM, "Tamaño mediano")
+  RadMenuItem(#ItemSizeL, "Tamaño grande")
 RadCloseSubMenu()
-RadMenuItem(#Rename, "&Renombrar", RadSymbolImage(#RadSymbol_Edit))
-RadMenuItem(#Duplicate, "Duplicar (deshabilitado)")
+RadMenuItem(#ItemRename, "&Renombrar", RadSymbolImage(#RadSymbol_Edit))
+RadMenuItem(#ItemDuplicate, "Duplicar (deshabilitado)")
 RadMenuBar()
-RadMenuItem(#About, "&Acerca de…", RadSymbolImage(#RadSymbol_Info))
+RadMenuItem(#ItemAbout, "&Acerca de…", RadSymbolImage(#RadSymbol_Info))
 
 ; Cortar, Copiar, Pegar y Borrar: solo el texto (sin ventana), para no quitarle
 ; esas teclas al campo de texto. Guardar y Renombrar: atajos de verdad.
-RadSetMenuItemShortcut(#Popup, #Cut, #RadShortcut_Primary | #PB_Shortcut_X)
-RadSetMenuItemShortcut(#Popup, #Copy, #RadShortcut_Primary | #PB_Shortcut_C)
-RadSetMenuItemShortcut(#Popup, #Paste, #RadShortcut_Primary | #PB_Shortcut_V)
-RadSetMenuItemShortcut(#Popup, #Delete, #PB_Shortcut_Delete)
-RadSetMenuItemShortcut(#Popup, #Save, #RadShortcut_Primary | #PB_Shortcut_S, #Win)
-RadSetMenuItemShortcut(#Popup, #Rename, #PB_Shortcut_F2, #Win)
-RadDisableMenuItem(#Popup, #Duplicate, #True)
-RadDisableMenuItem(#Popup, #Paste, #True)
-RadSetMenuItemState(#Popup, #Rulers, 1)
-RadSetMenuItemGroup(#Popup, #SizeS, 1)
-RadSetMenuItemGroup(#Popup, #SizeM, 1)
-RadSetMenuItemGroup(#Popup, #SizeL, 1)
-RadSetMenuItemState(#Popup, #SizeM, 1)
-RadBindMenuEvent(#Popup, #About, @OnAbout())
+RadSetMenuItemShortcut(#Popup, #ItemCut, #RadShortcut_Primary | #PB_Shortcut_X)
+RadSetMenuItemShortcut(#Popup, #ItemCopy, #RadShortcut_Primary | #PB_Shortcut_C)
+RadSetMenuItemShortcut(#Popup, #ItemPaste, #RadShortcut_Primary | #PB_Shortcut_V)
+RadSetMenuItemShortcut(#Popup, #ItemDelete, #PB_Shortcut_Delete)
+RadSetMenuItemShortcut(#Popup, #ItemSave, #RadShortcut_Primary | #PB_Shortcut_S, #Win)
+RadSetMenuItemShortcut(#Popup, #ItemRename, #PB_Shortcut_F2, #Win)
+RadDisableMenuItem(#Popup, #ItemDuplicate, #True)
+RadDisableMenuItem(#Popup, #ItemPaste, #True)
+RadSetMenuItemState(#Popup, #ItemRulers, 1)
+RadSetMenuItemGroup(#Popup, #ItemSizeS, 1)
+RadSetMenuItemGroup(#Popup, #ItemSizeM, 1)
+RadSetMenuItemGroup(#Popup, #ItemSizeL, 1)
+RadSetMenuItemState(#Popup, #ItemSizeM, 1)
+RadBindMenuEvent(#Popup, #ItemAbout, @OnAbout())
 
 ;--- Menú largo (desplazamiento) ---------------------------------------------------------
 RadCreatePopupMenu(#Long)
 For i = 0 To 59
-  RadMenuItem(#LongFirst + i, "Elemento número " + Str(i + 1))
+  RadMenuItem(#ItemLongFirst + i, "Elemento número " + Str(i + 1))
   If i % 10 = 9 And i < 59 : RadMenuBar() : EndIf
 Next
 
 ;--- Menú sin imágenes ----------------------------------------------------------------------
 RadCreatePopupMenu(#Plain)
-RadMenuItem(#Cut, "Cortar" + #TAB$ + RadMenuShortcutText(#RadShortcut_Primary | #PB_Shortcut_X))
-RadMenuItem(#Copy, "Copiar" + #TAB$ + RadMenuShortcutText(#RadShortcut_Primary | #PB_Shortcut_C))
+RadMenuItem(#ItemCut, "Cortar" + #TAB$ + RadMenuShortcutText(#RadShortcut_Primary | #PB_Shortcut_X))
+RadMenuItem(#ItemCopy, "Copiar" + #TAB$ + RadMenuShortcutText(#RadShortcut_Primary | #PB_Shortcut_C))
 RadMenuBar()
-RadMenuItem(#About, "Acerca de…")
+RadMenuItem(#ItemAbout, "Acerca de…")
 
 ;--- Gadgets ----------------------------------------------------------------------------------
 RadContainerGadget(#Area, 10, 10, 400, 260, #PB_Container_Single)
@@ -169,19 +169,19 @@ Repeat
   Event = WaitWindowEvent()
   Select Event
     Case #PB_Event_Menu
-      If EventMenu() >= #Cut And EventMenu() < #LongFirst + 60
+      If EventMenu() >= #ItemCut And EventMenu() < #ItemLongFirst + 60
         AddLog("Menú " + Str(EventMenu()) + " (ventana " + Str(EventWindow()) + ", marca Radget: " + Str(Bool(EventData() = #RadMenuEventTag)) + ")")
         Select EventMenu()
-          Case #Grid
-            RadSetMenuItemState(#Popup, #Grid, Bool(RadGetMenuItemState(#Popup, #Grid) = 0))
-            AddLog("  rejilla: " + Str(RadGetMenuItemState(#Popup, #Grid)))
-          Case #Rulers
-            RadSetMenuItemState(#Popup, #Rulers, Bool(RadGetMenuItemState(#Popup, #Rulers) = 0))
-            AddLog("  reglas: " + Str(RadGetMenuItemState(#Popup, #Rulers)))
-          Case #SizeS, #SizeM, #SizeL
-            AddLog("  tamaño: S=" + Str(RadGetMenuItemState(#Popup, #SizeS)) + " M=" + Str(RadGetMenuItemState(#Popup, #SizeM)) + " L=" + Str(RadGetMenuItemState(#Popup, #SizeL)))
-          Case #Copy
-            RadDisableMenuItem(#Popup, #Paste, #False)
+          Case #ItemGrid
+            RadSetMenuItemState(#Popup, #ItemGrid, Bool(RadGetMenuItemState(#Popup, #ItemGrid) = 0))
+            AddLog("  rejilla: " + Str(RadGetMenuItemState(#Popup, #ItemGrid)))
+          Case #ItemRulers
+            RadSetMenuItemState(#Popup, #ItemRulers, Bool(RadGetMenuItemState(#Popup, #ItemRulers) = 0))
+            AddLog("  reglas: " + Str(RadGetMenuItemState(#Popup, #ItemRulers)))
+          Case #ItemSizeS, #ItemSizeM, #ItemSizeL
+            AddLog("  tamaño: S=" + Str(RadGetMenuItemState(#Popup, #ItemSizeS)) + " M=" + Str(RadGetMenuItemState(#Popup, #ItemSizeM)) + " L=" + Str(RadGetMenuItemState(#Popup, #ItemSizeL)))
+          Case #ItemCopy
+            RadDisableMenuItem(#Popup, #ItemPaste, #False)
             AddLog("  ya se puede pegar")
         EndSelect
       EndIf
@@ -217,3 +217,8 @@ Repeat
       Break
   EndSelect
 ForEver
+
+; IDE Options = PureBasic 6.50 (Windows - x64)
+; Folding = -
+; EnableXP
+; DPIAware

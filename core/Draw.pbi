@@ -304,7 +304,14 @@ EndProcedure
 ; tamaño (ImgW = 0) se dibuja cuadrada al tamaño de la caja.
 Procedure DrawImageFit(ImageID, ImgW.d, ImgH.d, x.d, y.d, w.d, h.d, Alpha = 255)
   Protected k.d, iw.d, ih.d
-  If DrawPass <> #Pass_Shapes Or ImageID = 0 Or w <= 0 Or h <= 0 : ProcedureReturn : EndIf
+  If ImageID = 0 Or w <= 0 Or h <= 0 : ProcedureReturn : EndIf
+  If DrawPass <> #Pass_Shapes
+    CompilerIf #PB_Compiler_OS <> #PB_OS_Windows
+      ProcedureReturn
+    CompilerElse
+      If DrawPass <> #Pass_Text : ProcedureReturn : EndIf
+    CompilerEndIf
+  EndIf
   If ImgW > 0 And ImgH > 0
     k  = MinD(1.0, MinD(w / ImgW, h / ImgH))
     iw = ImgW * k
@@ -313,6 +320,19 @@ Procedure DrawImageFit(ImageID, ImgW.d, ImgH.d, x.d, y.d, w.d, h.d, Alpha = 255)
     iw = MinD(w, h)
     ih = iw
   EndIf
+  CompilerIf #PB_Compiler_OS = #PB_OS_Windows
+    ; Windows dibuja las imágenes vectoriales desplazadas medio píxel y
+    ; suavizadas aunque vayan a su tamaño (iconos borrosos). Una imagen que se
+    ; dibuja a su tamaño en píxeles va en la pasada de texto, en píxeles enteros.
+    ; Los gadgets de una sola pasada (sin pasada de texto) siguen en vectorial.
+    If DrawImages2D And ImgW > 0 And ImgH > 0 And Abs(iw * DrawScale - ImgW) < 0.01 And Abs(ih * DrawScale - ImgH) < 0.01
+      If DrawPass = #Pass_Text
+        DrawAlphaImage(ImageID, ToPixel(x + (w - iw) / 2 - DrawOffX), ToPixel(y + (h - ih) / 2 - DrawOffY), Alpha)
+      EndIf
+      ProcedureReturn
+    EndIf
+    If DrawPass <> #Pass_Shapes : ProcedureReturn : EndIf
+  CompilerEndIf
   MovePathCursor(x + (w - iw) / 2, y + (h - ih) / 2)
   DrawVectorImage(ImageID, Alpha, iw, ih)
 EndProcedure

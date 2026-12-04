@@ -967,7 +967,9 @@ Procedure MenuHoverResolve(*v.RadMenuView)
   Protected Row
   If MenuIsOpenView(*v) = #False Or IsWindow(*v\Win) = 0 : ProcedureReturn : EndIf
   If WindowMouseX(*v\Win) < 0 Or WindowMouseY(*v\Win) < 0 : ProcedureReturn : EndIf   ; está en otro nivel
-  Row = MenuRowAt(*v, CanvasMouseY(*v))
+  ; fuera de un evento del canvas: en Windows #PB_Canvas_MouseY es la posición
+  ; del último evento, no la actual (el canvas ocupa toda la ventana del nivel)
+  Row = MenuRowAt(*v, WindowMouseY(*v\Win))
   If Row >= 0
     MenuSetHot(*v, Row)
     SelectElement(*v\Rows(), Row)
@@ -991,7 +993,7 @@ Procedure MenuTimerHandler()
     Case #RadTimer_MenuScroll
       *v = *MenuScrollView
       If MenuIsOpenView(*v) = #False : MenuStopScroll() : ProcedureReturn : EndIf
-      If WindowMouseX(*v\Win) < 0 Or MenuRowAt(*v, CanvasMouseY(*v)) <> -2 - Bool(MenuScrollDir > 0)
+      If WindowMouseX(*v\Win) < 0 Or MenuRowAt(*v, WindowMouseY(*v\Win)) <> -2 - Bool(MenuScrollDir > 0)
         MenuStopScroll()
       Else
         MenuScrollTo(*v, *v\ScrollY + MenuScrollDir * 6)

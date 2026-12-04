@@ -267,6 +267,7 @@ EndEnumeration
 
 Global DrawPass.i = #Pass_None
 Global DrawOffX.d, DrawOffY.d   ; desplazamiento del texto (partes de gadgets compuestos)
+Global DrawImages2D.i            ; Windows: imágenes a su tamaño en la pasada de texto (ver DrawImageFit)
 Global DrawBorderStyle.i        ; #RadBorder_* del gadget que se dibuja (DrawRoundBox)
 Global CurrentFontID.i
 Global NewList Tape.d()         ; cinta de medidas de texto
@@ -412,6 +413,7 @@ Procedure DrawOne(*g.RadGadget)
   *t = ThemeOf(*g)
   DrawBorderStyle = *t\Value[#RadValue_BorderStyle]
   
+  DrawImages2D = Bool(*g\ShapesOnly = #False)
   ; sin texto ni medidas: solo la pasada vectorial (1 salida en lugar de 3)
   If *g\ShapesOnly
     If DrawStartVector(*g)
