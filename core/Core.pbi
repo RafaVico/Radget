@@ -557,6 +557,15 @@ Global NewMap PendingRedraw.i()
 Global RedrawPosted.i               ; ya hay un #RadEvent_Redraw en la cola
 Global RefreshPending.i             ; hay que repintar todos los gadgets
 
+; Ventanas abiertas con RadOpenWindow: se abren invisibles y se muestran cuando
+; sus gadgets ya están dibujados (sin el fondo blanco del sistema ni canvas vacíos)
+Structure RadPendingShow
+  Passes.i                          ; pasadas de redibujado esperadas
+  NoActivate.i
+EndStructure
+Global NewMap PendingShow.RadPendingShow()   ; Str(ventana)
+#PendingShowMaxPasses = 3           ; si algo se sigue redibujando (animaciones), se muestra igual
+
 Procedure PostRedrawEvent()
   If RedrawPosted = #False
     RedrawPosted = #True
@@ -593,23 +602,72 @@ Procedure RefreshAllNow()
   Next
 EndProcedure
 
+; Muestra las ventanas de RadOpenWindow cuando ya no queda nada por dibujar
+; (los primeros dibujados pueden pedir otros) o tras unas pasadas como mucho
+Procedure ShowPendingWindows()
+  Protected NewList Show.i(), w
+  If MapSize(PendingShow()) = 0 : ProcedureReturn : EndIf
+  ForEach PendingShow()
+    PendingShow()\Passes + 1
+    If (MapSize(PendingRedraw()) = 0 And RefreshPending = #False) Or PendingShow()\Passes >= #PendingShowMaxPasses
+      AddElement(Show()) : Show() = Val(MapKey(PendingShow()))
+    EndIf
+  Next
+  ForEach Show()
+    w = Show()
+    If FindMapElement(PendingShow(), Str(w))
+      If IsWindow(w)
+        If PendingShow()\NoActivate
+          HideWindow(w, #False, #PB_Window_NoActivate)
+        Else
+          HideWindow(w, #False)
+        EndIf
+      EndIf
+      DeleteMapElement(PendingShow())
+    EndIf
+  Next
+  If MapSize(PendingShow()) : PostRedrawEvent() : EndIf
+EndProcedure
+
 Procedure PendingRedrawHandler()
   Protected NewMap Copy.i()
   RedrawPosted = #False
   If RefreshPending
     RefreshAllNow()
-    ProcedureReturn
+  Else
+    CopyMap(PendingRedraw(), Copy())
+    ClearMap(PendingRedraw())
+    ForEach Copy()
+      If FindMapElement(Gadgets(), MapKey(Copy())) And Gadgets() = Copy()
+        Redraw(Copy())
+      EndIf
+    Next
   EndIf
-  CopyMap(PendingRedraw(), Copy())
-  ClearMap(PendingRedraw())
-  ForEach Copy()
-    If FindMapElement(Gadgets(), MapKey(Copy())) And Gadgets() = Copy()
-      Redraw(Copy())
-    EndIf
-  Next
+  ShowPendingWindows()
 EndProcedure
 
 BindEvent(#RadEvent_Redraw, @PendingRedrawHandler())
+
+; Como OpenWindow (mismos parámetros y resultado), con el fondo del tema global
+; puesto (RadApplyThemeToWindow) y mostrándose ya pintada: se abre invisible y
+; aparece tras el primer dibujado de sus gadgets, al volver al bucle de eventos.
+; Con #PB_Window_Invisible queda oculta (la muestra el programa). Con
+; #PB_Window_Maximize o #PB_Window_Minimize se muestra al momento, como el nativo.
+Procedure.i RadOpenWindow(Window, x, y, Width, Height, Title$, Flags = #PB_Window_SystemMenu, ParentID = 0)
+  Protected Result, w, Defer
+  Defer = Bool(Flags & (#PB_Window_Invisible | #PB_Window_Maximize | #PB_Window_Minimize) = 0)
+  If Defer : Flags | #PB_Window_Invisible : EndIf
+  Result = OpenWindow(Window, x, y, Width, Height, Title$, Flags, ParentID)
+  If Result = 0 : ProcedureReturn 0 : EndIf
+  If Window = #PB_Any : w = Result : Else : w = Window : EndIf
+  RadApplyThemeToWindow(w)
+  If Defer
+    PendingShow(Str(w))\Passes = 0
+    PendingShow()\NoActivate = Bool(Flags & #PB_Window_NoActivate)
+    PostRedrawEvent()
+  EndIf
+  ProcedureReturn Result
+EndProcedure
 
 ; Tema, estilos o colores cambiados: los temas resueltos se invalidan ya y el
 ; repintado se hace al volver a procesar eventos
@@ -1651,6 +1709,15 @@ Procedure WinRaiseWithParts(Gadget)
   CompilerEndIf
 EndProcedure
 
+; Relleno de un canvas recién creado con el color que quedará detrás del gadget
+Procedure PrefillCanvas(*g.RadGadget)
+  Protected Color = ParentBack(*g) & $FFFFFF
+  If StartDrawing(CanvasOutput(*g\Gadget))
+    Box(0, 0, OutputWidth(), OutputHeight(), Color)
+    StopDrawing()
+  EndIf
+EndProcedure
+
 ; Crea el canvas y registra el gadget. *g debe venir de AllocateStructure().
 ; Keyboard = #False para gadgets que no reciben foco (Text, Frame...).
 ; Devuelve lo mismo que el comando estándar (número con #PB_Any, distinto de 0 si no).
@@ -1705,6 +1772,13 @@ Procedure.i CreateRad(*g.RadGadget, Gadget, x, y, Width, Height, CanvasFlags = 0
   LastCreatedList  = *g\GadgetList
   *LastCreatedParent = *g\Parent
   LastCreatedGroup = 0
+
+  ; el canvas nace blanco y su primer dibujado se aplaza: se rellena ya con el
+  ; fondo que tendrá detrás (sin destello en el tema oscuro). No hace falta en
+  ; una ventana de RadOpenWindow que aún no se ve.
+  If *g\Window = -1 Or FindMapElement(PendingShow(), Str(*g\Window)) = 0
+    PrefillCanvas(*g)
+  EndIf
 
   ; primer dibujado aplazado: lo que el programa configure justo después
   ; (texto, estado, estilo, icono...) se dibuja todo de una vez

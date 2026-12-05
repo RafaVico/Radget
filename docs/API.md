@@ -35,8 +35,8 @@ Convenciones de esta referencia:
 XIncludeFile "Radget.pbi"
 UseModule Radget                    ; o anteponer Radget:: a cada nombre
 
-OpenWindow(0, 0, 0, 320, 120, "Radget", #PB_Window_SystemMenu | #PB_Window_ScreenCentered)
-RadApplyThemeToWindow(0)            ; fondo de la ventana = fondo del tema
+RadOpenWindow(0, 0, 0, 320, 120, "Radget", #PB_Window_SystemMenu | #PB_Window_ScreenCentered)
+                                    ; fondo del tema; aparece ya pintada
 RadButtonGadget(1, 10, 10, 150, 32, "Aceptar", #PB_Button_Default)
 
 Repeat
@@ -176,6 +176,9 @@ Están en unidades lógicas, sin escalar.
 | `RadSetGadgetTheme(Gadget, Name$)` | Tema de un gadget. En un contenedor lo heredan los hijos. `""` vuelve al global. |
 | `RadGetGadgetTheme(Gadget)` | Tema propio del gadget (`""` si usa el global). |
 | `RadApplyThemeToWindow(Window [, Name$])` | Pone `#RadColor_WindowBack` como fondo de la ventana. Sin él, las esquinas redondeadas no se funden con la ventana. `Name$ = ""` usa el tema global. |
+| `RadOpenWindow(Window, x, y, Width, Height, Title$ [, Flags [, ParentID]])` | Como `OpenWindow` (mismos parámetros y resultado), con `RadApplyThemeToWindow` ya hecho y **sin destello**: la ventana se abre invisible y aparece cuando sus gadgets están dibujados, al volver al bucle de eventos (como mucho tres pasadas de redibujado). Con `#PB_Window_Invisible` queda oculta y la muestra el programa; con `#PB_Window_Maximize` o `#PB_Window_Minimize` se muestra al momento. Respeta `#PB_Window_NoActivate`. Con `RadgetMacros.pbi`, `OpenWindow` es `RadOpenWindow`. |
+
+Con `OpenWindow` nativo, la ventana se ve un instante con el fondo del sistema (blanco) antes de `RadApplyThemeToWindow`. Los gadgets Radget nuevos, en cualquier ventana, se rellenan al crearse con el fondo que tendrán detrás, así que no se ven en blanco hasta su primer dibujado.
 
 ```purebasic
 RadThemeCopy("Azul", "Dark")

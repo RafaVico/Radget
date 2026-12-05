@@ -84,6 +84,7 @@ DeclareModule Radget
   Declare   RadSetGadgetTheme(Gadget, Name$)
   Declare.s RadGetGadgetTheme(Gadget)
   Declare   RadApplyThemeToWindow(Window, Name$ = "")
+  Declare.i RadOpenWindow(Window, x, y, Width, Height, Title$, Flags = #PB_Window_SystemMenu, ParentID = 0)  ; se muestra ya pintada
   Declare.s RadThemeGetFont(Name$)
   Declare.s RadThemeColorName(ColorType)       ; "Accent" para #RadColor_Accent...
   Declare.s RadThemeValueName(ValueType)       ; "Radius" para #RadValue_Radius...

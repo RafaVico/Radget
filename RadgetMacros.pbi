@@ -13,6 +13,13 @@
 ; Se irán añadiendo macros según se implementen los gadgets.
 ;==============================================================================
 
+;--- Ventanas ------------------------------------------------------------------
+
+; Con el fondo del tema y mostrándose ya pintada (ver RadOpenWindow)
+Macro OpenWindow(Window, x, y, Width, Height, Title, Flags = #PB_Window_SystemMenu, ParentID = 0)
+  Radget::RadOpenWindow(Window, x, y, Width, Height, Title, Flags, ParentID)
+EndMacro
+
 ;--- Gadgets -------------------------------------------------------------------
 
 Macro ButtonGadget(Gadget, x, y, Width, Height, Text, Flags = 0)

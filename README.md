@@ -54,8 +54,7 @@ La referencia completa de funciones, constantes, eventos y atributos está en [`
 ```purebasic
 XIncludeFile "Radget.pbi"
 
-OpenWindow(0, 0, 0, 300, 100, "Radget", #PB_Window_SystemMenu | #PB_Window_ScreenCentered)
-RadApplyThemeToWindow(0)
+RadOpenWindow(0, 0, 0, 300, 100, "Radget", #PB_Window_SystemMenu | #PB_Window_ScreenCentered)
 RadButtonGadget(0, 10, 10, 150, 32, "Aceptar", #PB_Button_Default)
 
 Repeat
@@ -84,6 +83,7 @@ Las funciones genéricas (`SetGadgetText`, `DisableGadget`, …) detectan si el 
 ```purebasic
 RadSetGlobalTheme("Dark")                      ; "Light" (por defecto) o "Dark"
 RadApplyThemeToWindow(0)                       ; color de fondo de la ventana
+                                               ; (RadOpenWindow ya lo pone, sin destello)
 
 RadThemeCopy("MiTema", "Light")                ; tema propio a partir de otro
 RadThemeSetValue("MiTema", #RadValue_Radius, 0)
