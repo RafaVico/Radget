@@ -6,7 +6,9 @@
 *.dylib
 *.o
 
-# Archivos de PureBasic
+# Archivos de PureBasic (project.cfg lo crea el IDE en cualquier carpeta)
+project.cfg
+**/project.cfg
 *.pb.cfg
 *.pbi.cfg
 purebasic.out
